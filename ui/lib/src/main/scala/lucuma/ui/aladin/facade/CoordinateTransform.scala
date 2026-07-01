@@ -1,0 +1,191 @@
+// Copyright (c) 2016-2025 Association of Universities for Research in Astronomy, Inc. (AURA)
+// For license information see LICENSE or https://opensource.org/licenses/BSD-3-Clause
+
+package lucuma.ui.aladin.facade
+
+/**
+ * Coordinate transformation utilities for converting between P/Q offset coordinates
+ * and RA/Dec celestial coordinates using proper spherical geometry.
+ *
+ * P/Q Coordinate System:
+ * - Origin: (baseRa, baseDec)
+ * - P axis: Increases to the WEST (negative RA direction)
+ * - Q axis: Increases to the NORTH (positive Dec direction)
+ * - Units: Microarcseconds (μas)
+ *
+ * RA/Dec Coordinate System:
+ * - Spherical celestial coordinates
+ * - RA: Right Ascension in degrees [0, 360)
+ * - Dec: Declination in degrees [-90, 90]
+ *
+ * Mathematical Approach:
+ * This implementation uses proper spherical trigonometry (great circle formulas)
+ * to ensure accurate transformations at ALL declinations, including near the poles.
+ * It follows the same approach as Aladin Lite's Circle rendering (Circle.js:237-245).
+ */
+object CoordinateTransform {
+
+  private val MICROARCSEC_PER_DEGREE = 3600.0 * 1000000.0
+  private val MICROARCSEC_PER_RADIAN = MICROARCSEC_PER_DEGREE * 180.0 / Math.PI
+
+  /**
+   * Convert P/Q microarcsecond offsets to RA/Dec celestial coordinates using
+   * proper spherical geometry.
+   *
+   * This function uses great circle formulas to compute the new position on the
+   * celestial sphere given offsets in the P/Q plane. This approach is accurate
+   * at all declinations, including near the poles.
+   *
+   * Mathematical Details:
+   * 1. Convert P/Q offsets to angular distance and position angle
+   * 2. Apply spherical trigonometry to compute new position:
+   *    - sin(dec') = sin(dec₀)·cos(d) + cos(dec₀)·sin(d)·cos(θ)
+   *    - ra' = ra₀ + atan2(sin(θ)·sin(d)·cos(dec₀), cos(d) - sin(dec₀)·sin(dec'))
+   *    where d is angular distance, θ is position angle
+   *
+   * This matches the approach used in Aladin Lite's Circle.js (lines 237-245).
+   *
+   * @param microArcSecP P offset in microarcseconds (positive = west)
+   * @param microArcSecQ Q offset in microarcseconds (positive = north)
+   * @param baseRa Base RA in degrees (center of P/Q coordinate system)
+   * @param baseDec Base Dec in degrees (center of P/Q coordinate system)
+   * @return Tuple of (RA, Dec) in degrees
+   *
+   * @example
+   * {{{
+   * // 1000 arcseconds west and north from (180°, 45°)
+   * val (ra, dec) = offsetToRaDec(1000_000_000, 1000_000_000, 180.0, 45.0)
+   * }}}
+   */
+  def offsetToRaDec(
+    microArcSecP: Double,
+    microArcSecQ: Double,
+    baseRa:       Double,
+    baseDec:      Double
+  ): (Double, Double) = {
+    // Convert microarcseconds to radians
+    val offsetP_rad = microArcSecP / MICROARCSEC_PER_RADIAN
+    val offsetQ_rad = microArcSecQ / MICROARCSEC_PER_RADIAN
+
+    // Compute angular distance and position angle
+    // P is west (negative RA), Q is north (positive Dec)
+    val angularDistance = Math.sqrt(offsetP_rad * offsetP_rad + offsetQ_rad * offsetQ_rad)
+
+    // Handle zero offset case
+    if (angularDistance == 0.0) {
+      return (baseRa, baseDec)
+    }
+
+    // Position angle: measured from north (Q axis) through east
+    // atan2(-P, Q) gives angle from north, with P positive = west
+    val positionAngle = Math.atan2(-offsetP_rad, offsetQ_rad)
+
+    // Convert base coordinates to radians
+    val baseDecRad = Math.toRadians(baseDec)
+    val baseRaRad  = Math.toRadians(baseRa)
+
+    // Great circle formula for new declination
+    // sin(dec') = sin(dec₀)·cos(d) + cos(dec₀)·sin(d)·cos(θ)
+    val newDecRad = Math.asin(
+      Math.sin(baseDecRad) * Math.cos(angularDistance) +
+        Math.cos(baseDecRad) * Math.sin(angularDistance) * Math.cos(positionAngle)
+    )
+
+    // Great circle formula for new RA
+    // ra' = ra₀ + atan2(sin(θ)·sin(d)·cos(dec₀), cos(d) - sin(dec₀)·sin(dec'))
+    val newRaRad = baseRaRad + Math.atan2(
+      Math.sin(positionAngle) * Math.sin(angularDistance) * Math.cos(baseDecRad),
+      Math.cos(angularDistance) - Math.sin(baseDecRad) * Math.sin(newDecRad)
+    )
+
+    // Convert back to degrees and normalize RA to [0, 360)
+    val newRa  = Math.toDegrees(newRaRad) % 360.0
+    val newDec = Math.toDegrees(newDecRad)
+
+    (if (newRa < 0) newRa + 360.0 else newRa, newDec)
+  }
+
+  /**
+   * Convert RA/Dec celestial coordinates to P/Q microarcsecond offsets using
+   * proper spherical geometry.
+   *
+   * This is the inverse of offsetToRaDec, using spherical distance and position
+   * angle formulas to compute the P/Q offsets from a given RA/Dec position.
+   *
+   * Mathematical Details:
+   * 1. Compute angular distance using spherical law of cosines:
+   *    cos(d) = sin(dec₀)·sin(dec) + cos(dec₀)·cos(dec)·cos(Δra)
+   * 2. Compute position angle:
+   *    θ = atan2(sin(Δra)·cos(dec), cos(dec₀)·sin(dec) - sin(dec₀)·cos(dec)·cos(Δra))
+   * 3. Convert to P/Q offsets:
+   *    P = -d·sin(θ)  (negative because P increases west)
+   *    Q = d·cos(θ)   (positive because Q increases north)
+   *
+   * @param ra RA in degrees
+   * @param dec Dec in degrees
+   * @param baseRa Base RA in degrees (center of P/Q coordinate system)
+   * @param baseDec Base Dec in degrees (center of P/Q coordinate system)
+   * @return Tuple of (P, Q) offsets in microarcseconds
+   *
+   * @example
+   * {{{
+   * // Convert (179°, 45.5°) to offsets from base (180°, 45°)
+   * val (p, q) = raDecToOffset(179.0, 45.5, 180.0, 45.0)
+   * }}}
+   */
+  def raDecToOffset(
+    ra:      Double,
+    dec:     Double,
+    baseRa:  Double,
+    baseDec: Double
+  ): (Double, Double) = {
+    // Convert to radians
+    val raRad     = Math.toRadians(ra)
+    val decRad    = Math.toRadians(dec)
+    val baseRaRad = Math.toRadians(baseRa)
+    val baseDecRad = Math.toRadians(baseDec)
+
+    // Compute RA difference, handling wraparound
+    val deltaRa = raRad - baseRaRad
+
+    // Handle identical positions
+    if (deltaRa == 0.0 && dec == baseDec) {
+      return (0.0, 0.0)
+    }
+
+    // Compute angular distance using spherical law of cosines
+    // cos(d) = sin(dec₀)·sin(dec) + cos(dec₀)·cos(dec)·cos(Δra)
+    val cosAngularDistance =
+      Math.sin(baseDecRad) * Math.sin(decRad) +
+        Math.cos(baseDecRad) * Math.cos(decRad) * Math.cos(deltaRa)
+
+    // Clamp to valid range to avoid NaN from acos
+    val clampedCos = Math.max(-1.0, Math.min(1.0, cosAngularDistance))
+    val angularDistance = Math.acos(clampedCos)
+
+    // Handle zero distance case (might occur due to rounding)
+    if (angularDistance == 0.0) {
+      return (0.0, 0.0)
+    }
+
+    // Compute position angle from base to target
+    // θ = atan2(sin(Δra)·cos(dec), cos(dec₀)·sin(dec) - sin(dec₀)·cos(dec)·cos(Δra))
+    val positionAngle = Math.atan2(
+      Math.sin(deltaRa) * Math.cos(decRad),
+      Math.cos(baseDecRad) * Math.sin(decRad) -
+        Math.sin(baseDecRad) * Math.cos(decRad) * Math.cos(deltaRa)
+    )
+
+    // Convert to P/Q offsets
+    // P increases to the west (negative RA direction), so negate the sine component
+    // Q increases to the north (positive Dec direction)
+    val offsetQ_rad = angularDistance * Math.cos(positionAngle)
+    val offsetP_rad = -angularDistance * Math.sin(positionAngle)
+
+    // Convert to microarcseconds
+    val pOffset = offsetP_rad * MICROARCSEC_PER_RADIAN
+    val qOffset = offsetQ_rad * MICROARCSEC_PER_RADIAN
+
+    (pOffset, qOffset)
+  }
+}

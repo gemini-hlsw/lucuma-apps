@@ -1,5 +1,164 @@
 @use './lucuma-ui-common.scss' as lucumaUICommon;
 
+// CSS Variables for Visualization Elements
+// These provide unified styling for both SVG and canvas rendering
+:root {
+  // GMOS Elements
+  --viz-gmos-science-ccd-display: none;
+  --viz-gmos-science-ccd-stroke: cyan;
+  --viz-gmos-science-ccd-stroke-width: 1px;
+  --viz-gmos-science-ccd-fill-opacity: 0.1;
+  --viz-gmos-science-ccd-alpha: 1.0;
+
+  --viz-gmos-fpu-display: none;
+  --viz-gmos-fpu-stroke: blue;
+  --viz-gmos-fpu-stroke-width: 0.8px;
+  --viz-gmos-fpu-fill: lightgray;
+  --viz-gmos-fpu-fill-opacity: 0.1;
+  --viz-gmos-fpu-alpha: 1.0;
+
+  --viz-gmos-patrol-field-display: none;
+  --viz-gmos-patrol-field-stroke: hsl(120deg 100% 50%);
+  --viz-gmos-patrol-field-stroke-width: 1px;
+  --viz-gmos-patrol-field-stroke-dasharray: 10;
+  --viz-gmos-patrol-field-alpha: 1.0;
+
+  --viz-gmos-probe-arm-display: none;
+  --viz-gmos-probe-arm-stroke: hsl(0deg 67.9% 41.6%);
+  --viz-gmos-probe-arm-alpha: 1.0;
+
+  --viz-gmos-candidates-area-display: none;
+  --viz-gmos-candidates-area-stroke: lightgreen;
+  --viz-gmos-candidates-area-stroke-width: 0.4px;
+  --viz-gmos-candidates-area-stroke-dasharray: 1.5;
+  --viz-gmos-candidates-area-fill-opacity: 0;
+  --viz-gmos-candidates-area-alpha: 1.0;
+
+  // Flamingos2 Elements
+  --viz-flamingos2-science-ccd-display: none;
+  --viz-flamingos2-science-ccd-stroke: cyan;
+  --viz-flamingos2-science-ccd-stroke-width: 1px;
+  --viz-flamingos2-science-ccd-fill-opacity: 0.1;
+  --viz-flamingos2-science-ccd-alpha: 1.0;
+
+  --viz-flamingos2-fpu-display: none;
+  --viz-flamingos2-fpu-stroke: blue;
+  --viz-flamingos2-fpu-stroke-width: 0.8px;
+  --viz-flamingos2-fpu-fill: lightgray;
+  --viz-flamingos2-fpu-fill-opacity: 0.1;
+  --viz-flamingos2-fpu-alpha: 1.0;
+
+  --viz-flamingos2-patrol-field-display: none;
+  --viz-flamingos2-patrol-field-stroke: hsl(120deg 100% 50%);
+  --viz-flamingos2-patrol-field-stroke-width: 1px;
+  --viz-flamingos2-patrol-field-stroke-dasharray: 10;
+  --viz-flamingos2-patrol-field-alpha: 1.0;
+
+  --viz-flamingos2-probe-arm-display: none;
+  --viz-flamingos2-probe-arm-stroke: hsl(0deg 67.9% 41.6%);
+  --viz-flamingos2-probe-arm-alpha: 1.0;
+
+  --viz-flamingos2-candidates-area-display: none;
+  --viz-flamingos2-candidates-area-stroke: lightgreen;
+  --viz-flamingos2-candidates-area-stroke-width: 0.4px;
+  --viz-flamingos2-candidates-area-stroke-dasharray: 1.5;
+  --viz-flamingos2-candidates-area-fill-opacity: 0;
+  --viz-flamingos2-candidates-area-alpha: 1.0;
+
+  // Target Elements
+  --viz-guide-star-target-display: inline;
+  --viz-guide-star-target-stroke: hsl(9deg 100% 83.9% / 80%);
+  --viz-guide-star-target-stroke-width: 1px;
+  --viz-guide-star-target-fill: none;
+  --viz-guide-star-target-alpha: 1.0;
+
+  --viz-guide-star-candidate-target-display: none;
+  --viz-guide-star-candidate-target-stroke: hsl(9deg 100% 83.9% / 80%);
+  --viz-guide-star-candidate-target-stroke-width: 1px;
+  --viz-guide-star-candidate-target-fill: none;
+  --viz-guide-star-candidate-target-alpha: 1.0;
+
+  --viz-science-target-display: inline;
+  --viz-science-target-stroke: hsl(240deg 100% 60.2%);
+  --viz-science-target-stroke-width: 1px;
+  --viz-science-target-fill: hsl(240deg 100% 60.2%);
+  --viz-science-target-alpha: 1.0;
+
+  --viz-crosshair-target-display: inline;
+  --viz-crosshair-target-stroke: hsl(84deg 100% 29.2%);
+  --viz-crosshair-target-stroke-width: 2px;
+  --viz-crosshair-target-alpha: 1.0;
+
+  --viz-offset-position-display: inline;
+  --viz-offset-position-stroke-width: 1.5px;
+  --viz-offset-position-stroke-dasharray: 0 1.5 0;
+  --viz-offset-position-stroke-linejoin: bevel;
+  --viz-offset-position-fill: none;
+  --viz-offset-position-alpha: 1.0;
+
+  // UI Elements
+  --viz-patrol-field-intersection-display: inline;
+  --viz-patrol-field-intersection-stroke: hsl(120deg 100% 50%);
+  --viz-patrol-field-intersection-stroke-width: 1.5px;
+  --viz-patrol-field-intersection-stroke-dasharray: 3;
+  --viz-patrol-field-intersection-alpha: 1.0;
+
+  --viz-viz-svg-border-display: inline;
+  --viz-viz-svg-border-stroke: yellow;
+  --viz-viz-svg-border-stroke-width: 2px;
+  --viz-viz-svg-border-stroke-dasharray: 1;
+  --viz-viz-svg-border-alpha: 1.0;
+
+  --viz-viz-svg-center-display: none;
+  --viz-viz-svg-center-stroke: green;
+  --viz-viz-svg-center-stroke-width: 2px;
+  --viz-viz-svg-center-stroke-dasharray: 2;
+  --viz-viz-svg-center-alpha: 1.0;
+
+  // Blind Offset Target
+  --viz-blind-offset-target-display: inline;
+  --viz-blind-offset-target-stroke: purple;
+  --viz-blind-offset-target-stroke-width: 1px;
+  --viz-blind-offset-target-fill: hsl(300deg 100% 25% / 20%);
+  --viz-blind-offset-target-alpha: 1.0;
+
+  // Debug Patrol Field - Base (science target)
+  --viz-patrol-field-base-display: inline;
+  --viz-patrol-field-base-stroke: hsl(240deg 100% 60.2%);
+  --viz-patrol-field-base-stroke-width: 1px;
+  --viz-patrol-field-base-fill: none;
+  --viz-patrol-field-base-alpha: 1.0;
+
+  // Debug Patrol Field - Blind Offset
+  --viz-patrol-field-blind-offset-display: inline;
+  --viz-patrol-field-blind-offset-stroke: purple;
+  --viz-patrol-field-blind-offset-stroke-width: 1px;
+  --viz-patrol-field-blind-offset-fill: none;
+  --viz-patrol-field-blind-offset-alpha: 1.0;
+
+  // Debug Patrol Field - Acquisition Offset
+  --viz-patrol-field-acquisition-offset-display: inline;
+  --viz-patrol-field-acquisition-offset-stroke: hsl(9deg 70% 63.9%);
+  --viz-patrol-field-acquisition-offset-stroke-width: 1px;
+  --viz-patrol-field-acquisition-offset-fill: none;
+  --viz-patrol-field-acquisition-offset-alpha: 1.0;
+
+  // Debug Patrol Field - Science Offset
+  --viz-patrol-field-science-offset-display: inline;
+  --viz-patrol-field-science-offset-stroke: hsl(181deg 100% 41%);
+  --viz-patrol-field-science-offset-stroke-width: 1px;
+  --viz-patrol-field-science-offset-fill: none;
+  --viz-patrol-field-science-offset-alpha: 1.0;
+
+  // Debug Patrol Field - Intersected
+  --viz-patrol-field-debug-intersected-display: inline;
+  --viz-patrol-field-debug-intersected-stroke: hsl(330deg 100% 50%);
+  --viz-patrol-field-debug-intersected-stroke-width: 2.5px;
+  --viz-patrol-field-debug-intersected-fill: none;
+  --viz-patrol-field-debug-intersected-alpha: 1.0;
+}
+
+
 .visualization-tooltip {
   animation: fadeIn 250ms;
 
