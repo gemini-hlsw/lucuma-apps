@@ -12,7 +12,7 @@ import org.scalajs.dom.CanvasRenderingContext2D
  * Extension methods to draw JTS geometries to HTML5 Canvas Similar to JtsDemo's toAwt() but for
  * JavaScript Canvas
  */
-trait ToCanvasOps {
+trait ToCanvasOps:
 
   extension (jts: JtsShape)
     /**
@@ -33,33 +33,31 @@ trait ToCanvasOps {
       baseRa:  Double,
       baseDec: Double
     ): Unit =
-      jts.g match {
+      jts.g match
         case p: Polygon =>
           drawPolygon(ctx, p, aladin, baseRa, baseDec)
 
         case mp: MultiPolygon =>
-          (0 until mp.getNumGeometries).foreach { i =>
-            val geom = mp.getGeometryN(i).asInstanceOf[Polygon]
-            drawPolygon(ctx, geom, aladin, baseRa, baseDec)
-          }
+          (0 until mp.getNumGeometries).foreach: i =>
+            drawPolygon(ctx, mp.getGeometryN(i).asInstanceOf[Polygon], aladin, baseRa, baseDec)
 
         case gc: GeometryCollection =>
-          (0 until gc.getNumGeometries).foreach { i =>
-            val geom = gc.getGeometryN(i)
-            geom match {
-              case p: Polygon       => drawPolygon(ctx, p, aladin, baseRa, baseDec)
+          (0 until gc.getNumGeometries).foreach: i =>
+            gc.getGeometryN(i) match
+              case p: Polygon       =>
+                drawPolygon(ctx, p, aladin, baseRa, baseDec)
               case mp: MultiPolygon =>
-                (0 until mp.getNumGeometries).foreach { j =>
-                  val poly = mp.getGeometryN(j).asInstanceOf[Polygon]
-                  drawPolygon(ctx, poly, aladin, baseRa, baseDec)
-                }
+                (0 until mp.getNumGeometries).foreach: j =>
+                  drawPolygon(ctx,
+                              mp.getGeometryN(j).asInstanceOf[Polygon],
+                              aladin,
+                              baseRa,
+                              baseDec
+                  )
               case _                => // Skip non-polygon geometries for now
-            }
-          }
 
         case _ =>
           dom.console.warn(s"CanvasJts: Unsupported geometry type: ${jts.g.getGeometryType}")
-      }
 
   // Use common coordinate transformation utility
   private def offsetToRaDec(
@@ -76,19 +74,16 @@ trait ToCanvasOps {
     aladin:  JsAladin,
     baseRa:  Double,
     baseDec: Double
-  ): Unit = {
+  ): Unit =
     ctx.beginPath()
 
-    // Draw exterior ring
     drawLineString(ctx, polygon.getExteriorRing, aladin, baseRa, baseDec, close = true)
 
-    // Draw interior rings (holes)
-    (0 until polygon.getNumInteriorRing).foreach { i =>
+    // Interior rings (holes)
+    (0 until polygon.getNumInteriorRing).foreach: i =>
       drawLineString(ctx, polygon.getInteriorRingN(i), aladin, baseRa, baseDec, close = true)
-    }
 
     ctx.stroke()
-  }
 
   private def drawLineString(
     ctx:        CanvasRenderingContext2D,
@@ -97,34 +92,22 @@ trait ToCanvasOps {
     baseRa:     Double,
     baseDec:    Double,
     close:      Boolean
-  ): Unit = {
+  ): Unit =
     val coords = lineString.getCoordinates
 
-    if (coords.isEmpty) return
+    coords.headOption.foreach: first =>
+      val (ra0, dec0) = offsetToRaDec(first.x, first.y, baseRa, baseDec)
+      val pix0        = aladin.world2pix(ra0, dec0)
 
-    // First coordinate
-    val first       = coords.head
-    val (ra0, dec0) = offsetToRaDec(first.x, first.y, baseRa, baseDec)
-    val pix0        = aladin.world2pix(ra0, dec0)
+      if pix0.length >= 2 then
+        ctx.moveTo(pix0(0), pix0(1))
 
-    if (pix0.length >= 2) {
-      ctx.moveTo(pix0(0), pix0(1))
+        coords.tail.foreach: coord =>
+          val (ra, dec) = offsetToRaDec(coord.x, coord.y, baseRa, baseDec)
+          val pix       = aladin.world2pix(ra, dec)
 
-      // Remaining coordinates
-      coords.tail.foreach { coord =>
-        val (ra, dec) = offsetToRaDec(coord.x, coord.y, baseRa, baseDec)
-        val pix       = aladin.world2pix(ra, dec)
+          if pix.length >= 2 then ctx.lineTo(pix(0), pix(1))
 
-        if (pix.length >= 2) {
-          ctx.lineTo(pix(0), pix(1))
-        }
-      }
-
-      if (close) {
-        ctx.closePath()
-      }
-    }
-  }
-}
+        if close then ctx.closePath()
 
 object canvasJts extends ToCanvasOps

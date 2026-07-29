@@ -17,11 +17,11 @@ class CoordinateTransformSuite extends munit.FunSuite:
 
   // Helper for round-trip testing
   def testRoundTrip(
-    pOffset:  Double,
-    qOffset:  Double,
-    baseRa:   Double,
-    baseDec:  Double,
-    testName: String,
+    pOffset:   Double,
+    qOffset:   Double,
+    baseRa:    Double,
+    baseDec:   Double,
+    testName:  String,
     tolerance: Double = 100.0 // 100 microarcseconds = 0.0001 arcsec default
   ): Unit =
     test(s"Round-trip: $testName"):
@@ -60,7 +60,7 @@ class CoordinateTransformSuite extends munit.FunSuite:
   )
 
   testRoundTrip(
-    pOffset = 0.0,            // no west offset
+    pOffset = 0.0,           // no west offset
     qOffset = 100_000_000.0, // 100 arcsec north
     baseRa = 180.0,
     baseDec = 0.0,
@@ -284,8 +284,8 @@ class CoordinateTransformSuite extends munit.FunSuite:
 
   // Test consistency between forward and reverse at multiple scales
   test("Consistency across multiple scales"):
-    val scales = List(1.0, 10.0, 100.0, 1000.0, 10000.0) // microarcseconds
-    val baseRa = 180.0
+    val scales  = List(1.0, 10.0, 100.0, 1000.0, 10000.0) // microarcseconds
+    val baseRa  = 180.0
     val baseDec = 60.0
 
     scales.foreach: scale =>

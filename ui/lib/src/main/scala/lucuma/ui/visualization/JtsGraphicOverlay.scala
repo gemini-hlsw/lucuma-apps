@@ -39,7 +39,7 @@ object JtsGraphicOverlay:
       shapeExpr.eval match
         case jts: JtsShape =>
           // Use unified CSS variable-based styling
-          val style = CssCanvasUtils.extractStyle(css)
+          val style   = CssCanvasUtils.extractStyle(css)
           val overlay = A.graphicOverlay(
             OverlayOptions(
               color = style.stroke,
@@ -52,10 +52,10 @@ object JtsGraphicOverlay:
 
           val footprints = polygonArrays.toList.map(A.polygon).widen[AladinOverlay.Shapes]
 
-          if (footprints.nonEmpty) {
+          if footprints.nonEmpty then
             overlay.addFootprints(footprints.toJSArray)
             (overlay :: overlays).reverse
-          } else overlays
+          else overlays
 
         case _ =>
           overlays

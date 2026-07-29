@@ -12,7 +12,7 @@ import scala.scalajs.js
 /**
  * Converts JTS geometries to Aladin polygon coordinate arrays
  */
-object JtsToAladinPolygon {
+object JtsToAladinPolygon:
 
   // Use common coordinate transformation utility
   private def offsetToRaDec(
@@ -27,23 +27,19 @@ object JtsToAladinPolygon {
     coord:   Coordinate,
     baseRa:  Double,
     baseDec: Double
-  ): js.Array[Double] = {
+  ): js.Array[Double] =
     val (ra, dec) = offsetToRaDec(coord.x, coord.y, baseRa, baseDec)
     js.Array(ra, dec)
-  }
 
   private def lineStringToRaDecArray(
     lineString: LineString,
     baseRa:     Double,
     baseDec:    Double
-  ): js.Array[js.Array[Double]] = {
-    val coords = lineString.getCoordinates
+  ): js.Array[js.Array[Double]] =
     val result = js.Array[js.Array[Double]]()
-    coords.foreach { coord =>
+    lineString.getCoordinates.foreach: coord =>
       result.push(coordinateToRaDec(coord, baseRa, baseDec))
-    }
     result
-  }
 
   /**
    * Convert JTS Polygon to Aladin polygon coordinate
@@ -63,38 +59,32 @@ object JtsToAladinPolygon {
     jts:     JtsShape,
     baseRa:  Double,
     baseDec: Double
-  ): js.Array[js.Array[js.Array[Double]]] = {
+  ): js.Array[js.Array[js.Array[Double]]] =
     val result = js.Array[js.Array[js.Array[Double]]]()
 
-    jts.g match {
+    jts.g match
       case p: Polygon =>
         result.push(polygonToRaDecArray(p, baseRa, baseDec))
 
       case mp: MultiPolygon =>
-        (0 until mp.getNumGeometries).foreach { i =>
-          val geom = mp.getGeometryN(i).asInstanceOf[Polygon]
-          result.push(polygonToRaDecArray(geom, baseRa, baseDec))
-        }
+        (0 until mp.getNumGeometries).foreach: i =>
+          result.push(
+            polygonToRaDecArray(mp.getGeometryN(i).asInstanceOf[Polygon], baseRa, baseDec)
+          )
 
       case gc: GeometryCollection =>
-        (0 until gc.getNumGeometries).foreach { i =>
-          val geom = gc.getGeometryN(i)
-          geom match {
+        (0 until gc.getNumGeometries).foreach: i =>
+          gc.getGeometryN(i) match
             case p: Polygon       =>
               result.push(polygonToRaDecArray(p, baseRa, baseDec))
             case mp: MultiPolygon =>
-              (0 until mp.getNumGeometries).foreach { j =>
-                val poly = mp.getGeometryN(j).asInstanceOf[Polygon]
-                result.push(polygonToRaDecArray(poly, baseRa, baseDec))
-              }
+              (0 until mp.getNumGeometries).foreach: j =>
+                result
+                  .push(
+                    polygonToRaDecArray(mp.getGeometryN(j).asInstanceOf[Polygon], baseRa, baseDec)
+                  )
             case _                => // Skip non-polygon geometries
-          }
-        }
 
-      case _ =>
-      // Unsupported geometry type
-    }
+      case _ => // Unsupported geometry type
 
     result
-  }
-}

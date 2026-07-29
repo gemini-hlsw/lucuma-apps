@@ -45,24 +45,21 @@ object JtsCatalogDrawFunction:
    * using canvas drawing operations
    */
   def apply(aladin: JsAladin): CatalogOptions.DrawFunction =
-    (source: AladinSource, ctx: CanvasRenderingContext2D, _: SourceDraw) => {
+    (source: AladinSource, ctx: CanvasRenderingContext2D, _: SourceDraw) =>
       ctx.save()
-      try {
+      try
         val data                = source.data.asInstanceOf[VizShape]
         val (jts, css, ra, dec) = (data.jtsShape, data.css, data.baseRa, data.baseDec)
 
         // Apply styling from CSS
-        val facadeCtx = ctx
-        facadeCtx.strokeStyle = CssCanvasUtils.extractColor(css)
-        facadeCtx.lineWidth = CssCanvasUtils.extractLineWidth(css)
-        facadeCtx.globalAlpha = CssCanvasUtils.extractAlpha(css)
-        facadeCtx.setLineDash(CssCanvasUtils.extractLineDash(css))
+        ctx.strokeStyle = CssCanvasUtils.extractColor(css)
+        ctx.lineWidth = CssCanvasUtils.extractLineWidth(css)
+        ctx.globalAlpha = CssCanvasUtils.extractAlpha(css)
+        ctx.setLineDash(CssCanvasUtils.extractLineDash(css))
 
         // Draw the JTS geometry
-        jts.drawPolygonToCanvas(facadeCtx, aladin, ra, dec)
-      } catch {
+        jts.drawPolygonToCanvas(ctx, aladin, ra, dec)
+      catch
         case e: Exception =>
           dom.console.error(s"Error drawing JTS shape: ${e.getMessage}")
-      }
       ctx.restore()
-    }
