@@ -1,4 +1,4 @@
-// Copyright (c) 2016-2025 Association of Universities for Research in Astronomy, Inc. (AURA)
+// Copyright (c) 2016-2026 Association of Universities for Research in Astronomy, Inc. (AURA)
 // For license information see LICENSE or https://opensource.org/licenses/BSD-3-Clause
 
 package lucuma.ui.aladin.facade
@@ -6,6 +6,7 @@ package lucuma.ui.aladin.facade
 import lucuma.core.geom.jts.JtsShape
 import org.locationtech.jts.geom.*
 import org.scalajs.dom
+import org.scalajs.dom.CanvasFillRule
 import org.scalajs.dom.CanvasRenderingContext2D
 
 /**
@@ -16,43 +17,45 @@ trait ToCanvasOps:
 
   extension (jts: JtsShape)
     /**
-     * Draw a JTS Polygon to Canvas using Aladin's coordinate system
-     *
-     * @param ctx
-     *   Canvas rendering context
-     * @param aladin
-     *   Aladin instance for world2pix coordinate conversion
-     * @param baseRa
-     *   Base RA in degrees (center of coordinate system)
-     * @param baseDec
-     *   Base Dec in degrees (center of coordinate system)
+     * Draw a JTS geometry to Canvas using Aladin's coordinate system. The base RA/Dec (degrees) is
+     * the center of the P/Q offset frame the geometry lives in. Each polygon is stroked and, when
+     * the style has a fill, filled with the evenodd rule so interior rings stay unfilled, matching
+     * the SVG overlay.
      */
     def drawPolygonToCanvas(
       ctx:     CanvasRenderingContext2D,
       aladin:  JsAladin,
       baseRa:  Double,
-      baseDec: Double
+      baseDec: Double,
+      style:   CanvasStyle = CanvasStyle()
     ): Unit =
       jts.g match
         case p: Polygon =>
-          drawPolygon(ctx, p, aladin, baseRa, baseDec)
+          drawPolygon(ctx, p, aladin, baseRa, baseDec, style)
 
         case mp: MultiPolygon =>
           (0 until mp.getNumGeometries).foreach: i =>
-            drawPolygon(ctx, mp.getGeometryN(i).asInstanceOf[Polygon], aladin, baseRa, baseDec)
+            drawPolygon(ctx,
+                        mp.getGeometryN(i).asInstanceOf[Polygon],
+                        aladin,
+                        baseRa,
+                        baseDec,
+                        style
+            )
 
         case gc: GeometryCollection =>
           (0 until gc.getNumGeometries).foreach: i =>
             gc.getGeometryN(i) match
               case p: Polygon       =>
-                drawPolygon(ctx, p, aladin, baseRa, baseDec)
+                drawPolygon(ctx, p, aladin, baseRa, baseDec, style)
               case mp: MultiPolygon =>
                 (0 until mp.getNumGeometries).foreach: j =>
                   drawPolygon(ctx,
                               mp.getGeometryN(j).asInstanceOf[Polygon],
                               aladin,
                               baseRa,
-                              baseDec
+                              baseDec,
+                              style
                   )
               case _                => // Skip non-polygon geometries for now
 
@@ -73,15 +76,22 @@ trait ToCanvasOps:
     polygon: Polygon,
     aladin:  JsAladin,
     baseRa:  Double,
-    baseDec: Double
+    baseDec: Double,
+    style:   CanvasStyle
   ): Unit =
     ctx.beginPath()
 
     drawLineString(ctx, polygon.getExteriorRing, aladin, baseRa, baseDec, close = true)
 
-    // Interior rings (holes)
+    // Interior rings (holes) become subpaths; evenodd leaves them unfilled
     (0 until polygon.getNumInteriorRing).foreach: i =>
       drawLineString(ctx, polygon.getInteriorRingN(i), aladin, baseRa, baseDec, close = true)
+
+    if style.hasFill then
+      ctx.fillStyle = style.fill
+      ctx.globalAlpha = style.alpha * style.fillOpacity
+      ctx.fill(CanvasFillRule.evenodd)
+      ctx.globalAlpha = style.alpha
 
     ctx.stroke()
 

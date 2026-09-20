@@ -1,4 +1,4 @@
-// Copyright (c) 2016-2025 Association of Universities for Research in Astronomy, Inc. (AURA)
+// Copyright (c) 2016-2026 Association of Universities for Research in Astronomy, Inc. (AURA)
 // For license information see LICENSE or https://opensource.org/licenses/BSD-3-Clause
 
 package lucuma.ui.aladin
@@ -158,7 +158,7 @@ class CoordinateTransformSuite extends munit.FunSuite:
     baseRa = 180.0,
     baseDec = 45.0,
     "Small offsets (1 arcsec) at mid-latitude",
-    tolerance = 5.0 // Small tolerance for 1 arcsec offsets
+    tolerance = 5.0        // Small tolerance for 1 arcsec offsets
   )
 
   testRoundTrip(
@@ -167,7 +167,7 @@ class CoordinateTransformSuite extends munit.FunSuite:
     baseRa = 180.0,
     baseDec = 45.0,
     "Tiny offsets (0.1 arcsec) at mid-latitude",
-    tolerance = 30.0 // Looser tolerance for very small offsets
+    tolerance = 30.0     // Looser tolerance for very small offsets
   )
 
   // Test large offsets

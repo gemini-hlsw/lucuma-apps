@@ -1,9 +1,9 @@
-// Copyright (c) 2016-2025 Association of Universities for Research in Astronomy, Inc. (AURA)
+// Copyright (c) 2016-2026 Association of Universities for Research in Astronomy, Inc. (AURA)
 // For license information see LICENSE or https://opensource.org/licenses/BSD-3-Clause
 
 package lucuma.ui.visualization
 
-import cats.data.NonEmptyMap
+import cats.data.NonEmptyList
 import lucuma.core.geom.ShapeExpression
 import lucuma.core.math.Angle
 import lucuma.core.math.Offset
@@ -31,13 +31,12 @@ class JtsHitTestingSuite extends munit.FunSuite:
   private def square(x: Double, y: Double, half: Double): ShapeExpression =
     ShapeExpression.Rectangle(atJtsPoint(x - half, y - half), atJtsPoint(x + half, y + half))
 
-  // Two disjoint squares, 5 arcsec either side of the base position. Css ordering puts
-  // `first` ahead of `second` in the NonEmptyMap.
+  // Two disjoint squares, 5 arcsec either side of the base position, in drawing order.
   private val FirstCss  = Css("aaa-first")
   private val SecondCss = Css("zzz-second")
 
-  private val shapes: NonEmptyMap[Css, ShapeExpression] =
-    NonEmptyMap.of(
+  private val shapes: NonEmptyList[(Css, ShapeExpression)] =
+    NonEmptyList.of(
       FirstCss  -> square(-5 * ArcSec, -5 * ArcSec, ArcSec),
       SecondCss -> square(5 * ArcSec, 5 * ArcSec, ArcSec)
     )
@@ -47,12 +46,12 @@ class JtsHitTestingSuite extends munit.FunSuite:
     val (ra, dec) = CoordinateTransform.offsetToRaDec(p, q, BaseRa, BaseDec)
     JtsHitTesting.findShapeAtPoint(ra, dec, shapes, BaseRa, BaseDec).map(_._1)
 
-  test("finds a shape that is first in the map"):
+  test("finds a shape that is first in the list"):
     assertEquals(hitAt(-5 * ArcSec, -5 * ArcSec), Some(FirstCss))
 
   // Regression: `collectFirst` with a total pattern stopped at the first entry, so any
   // shape after the first was unreachable and this returned None.
-  test("finds a shape that is not first in the map"):
+  test("finds a shape that is not first in the list"):
     assertEquals(hitAt(5 * ArcSec, 5 * ArcSec), Some(SecondCss))
 
   test("returns None when no shape contains the point"):
@@ -60,7 +59,7 @@ class JtsHitTestingSuite extends munit.FunSuite:
 
   test("containsPoint agrees with findShapeAtPoint"):
     val (ra, dec) = CoordinateTransform.offsetToRaDec(5 * ArcSec, 5 * ArcSec, BaseRa, BaseDec)
-    val second    = shapes.lookup(SecondCss).get
+    val second    = shapes.find(_._1 == SecondCss).get
 
     JtsHitTesting.findShapeAtPoint(ra, dec, shapes, BaseRa, BaseDec) match
       case Some((css, jts)) =>

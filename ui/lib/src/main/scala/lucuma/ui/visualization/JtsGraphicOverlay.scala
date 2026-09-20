@@ -1,9 +1,9 @@
-// Copyright (c) 2016-2025 Association of Universities for Research in Astronomy, Inc. (AURA)
+// Copyright (c) 2016-2026 Association of Universities for Research in Astronomy, Inc. (AURA)
 // For license information see LICENSE or https://opensource.org/licenses/BSD-3-Clause
 
 package lucuma.ui.visualization
 
-import cats.data.NonEmptyMap
+import cats.data.NonEmptyList
 import cats.syntax.all.*
 import lucuma.core.geom.ShapeExpression
 import lucuma.core.geom.jts.JtsShape
@@ -25,15 +25,16 @@ object JtsGraphicOverlay:
   /**
    * Create a GraphicOverlay from JTS shapes
    *
-   * creates one overlay per CSS class because Aladin's GraphicOverlay applies styling uniformly to
-   * all shapes in the overlay.
+   * Creates one overlay per shape because Aladin's GraphicOverlay applies styling uniformly to all
+   * shapes in the overlay. Aladin footprints have no holes or labels, so interior rings and shape
+   * labels are dropped on this path.
    */
   def createOverlays(
-    shapes:  NonEmptyMap[Css, ShapeExpression],
+    shapes:  NonEmptyList[(Css, ShapeExpression)],
     baseRa:  Double,
     baseDec: Double
   ): List[AladinOverlay] =
-    shapes.toNel.foldLeft(List.empty[AladinOverlay]): (overlays, shapes) =>
+    shapes.foldLeft(List.empty[AladinOverlay]): (overlays, shapes) =>
       val (css, shapeExpr) = shapes
 
       shapeExpr.eval match

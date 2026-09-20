@@ -1,9 +1,9 @@
-// Copyright (c) 2016-2025 Association of Universities for Research in Astronomy, Inc. (AURA)
+// Copyright (c) 2016-2026 Association of Universities for Research in Astronomy, Inc. (AURA)
 // For license information see LICENSE or https://opensource.org/licenses/BSD-3-Clause
 
 package lucuma.ui.visualization
 
-import cats.data.NonEmptyMap
+import cats.data.NonEmptyList
 import cats.syntax.all.*
 import lucuma.core.geom.ShapeExpression
 import lucuma.core.geom.jts.JtsShape
@@ -40,7 +40,7 @@ object JtsHitTesting:
    * @param dec
    *   Clicked/hovered Dec in degrees
    * @param shapes
-   *   Map of CSS to shape expressions
+   *   Shapes with their CSS, in drawing order; the first hit wins
    * @param baseRa
    *   Base RA in degrees
    * @param baseDec
@@ -51,7 +51,7 @@ object JtsHitTesting:
   def findShapeAtPoint(
     ra:      Double,
     dec:     Double,
-    shapes:  NonEmptyMap[Css, ShapeExpression],
+    shapes:  NonEmptyList[(Css, ShapeExpression)],
     baseRa:  Double,
     baseDec: Double
   ): Option[(Css, JtsShape)] =
@@ -61,7 +61,7 @@ object JtsHitTesting:
     // Create JTS point for hit testing
     val clickPoint = geometryFactory.createPoint(new Coordinate(pOffset, qOffset))
 
-    shapes.toNel.collectFirstSome: (css, shapeExpr) =>
+    shapes.collectFirstSome: (css, shapeExpr) =>
       shapeExpr.eval match
         case jts: JtsShape if jts.g.contains(clickPoint) => (css, jts).some
         case _                                           => none

@@ -1,4 +1,4 @@
-// Copyright (c) 2016-2025 Association of Universities for Research in Astronomy, Inc. (AURA)
+// Copyright (c) 2016-2026 Association of Universities for Research in Astronomy, Inc. (AURA)
 // For license information see LICENSE or https://opensource.org/licenses/BSD-3-Clause
 
 package lucuma.ui.aladin.facade
@@ -27,7 +27,8 @@ case class CanvasStyle(
   strokeDasharray: List[Double] = List.empty,
   strokeLinejoin:  String = "miter",
   alpha:           Double = 1.0
-)
+):
+  def hasFill: Boolean = fill.nonEmpty && fill != "none"
 
 /**
  * Cache for CSS variable reads to improve performance
@@ -115,7 +116,7 @@ object CssCanvasUtils:
    */
   private def parseDashArray(value: String): List[Double] =
     if value.isEmpty || value == "none" then List.empty
-    else value.split(",").toList.flatMap(_.trim.toDoubleOption)
+    else value.trim.split("[,\\s]+").toList.flatMap(_.toDoubleOption)
 
   /**
    * Update cache with new style
