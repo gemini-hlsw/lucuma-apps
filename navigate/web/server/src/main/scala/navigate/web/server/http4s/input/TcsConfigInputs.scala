@@ -22,6 +22,7 @@ import navigate.model.GuiderConfig
 import navigate.model.InstrumentSpecifics
 import navigate.model.Origin
 import navigate.model.ResetPointing
+import navigate.model.RestoreM1Figure
 import navigate.model.RotatorTrackConfig
 import navigate.model.ShortcircuitMountFilter
 import navigate.model.ShortcircuitTargetFilter
@@ -194,7 +195,8 @@ object SlewOptionsInput:
             BooleanBinding("autoparkPwfs2", rAutoparkPwfs2),
             BooleanBinding("autoparkOiwfs", rAutoparkOiwfs),
             BooleanBinding("autoparkGems", rAutoparkGems),
-            BooleanBinding("autoparkAowfs", rAutoparkAowfs)
+            BooleanBinding("autoparkAowfs", rAutoparkAowfs),
+            BooleanBinding("restoreM1Figure", rRestoreM1Figure)
           ) =>
         (
           rZeroChopThrow.map(ZeroChopThrow.apply),
@@ -212,5 +214,6 @@ object SlewOptionsInput:
           rAutoparkPwfs2.map(AutoparkPwfs2.apply),
           rAutoparkOiwfs.map(AutoparkOiwfs.apply),
           rAutoparkGems.map(AutoparkGems.apply),
-          rAutoparkAowfs.map(AutoparkAowfs.apply)
+          rAutoparkAowfs.map(AutoparkAowfs.apply),
+          rRestoreM1Figure.map(RestoreM1Figure.apply)
         ).parMapN(SlewOptions.apply)

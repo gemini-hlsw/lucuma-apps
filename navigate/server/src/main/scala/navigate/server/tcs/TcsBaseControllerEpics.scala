@@ -70,6 +70,7 @@ import navigate.model.Origin
 import navigate.model.PointingCorrections
 import navigate.model.PwfsMechsState
 import navigate.model.ResetPointing
+import navigate.model.RestoreM1Figure
 import navigate.model.RotatorAngle
 import navigate.model.RotatorAngle.given
 import navigate.model.RotatorTrackConfig
@@ -487,7 +488,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   /**
    * The settings that go in the TCS command with the targets because of Altair. The AO flag is not
-   * one of them, it is set before (see `setUseAo`). There is no Altair at GS, so by default there
+   * one of them, it is set before (see `setAoMode`). There is no Altair at GS, so by default there
    * are none.
    */
   protected def altairTcsConfig(@unused config: TcsConfig): TcsCommands[F] => TcsCommands[F] =
@@ -546,7 +547,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
              .attempt
              .map(_.toOption.flatten.getOrElse(PwfsFilter.Neutral))
     r   <- (
-             setUseAo(config)(sys.tcsEpics.startCommand(timeout)).post *>
+             setAoMode(config, false)(sys.tcsEpics.startCommand(timeout)).post *>
                selectOiwfs(config) *>
                VerifiedEpics.liftF(Temporal[F].sleep(OiwfsSelectionDelay)) *>
                applyTcsConfig(config, p1f, p2f)(
@@ -577,9 +578,10 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
              .verifiedRun(ConnectionTimeout)
              .attempt
              .map(_.toOption.flatten.getOrElse(PwfsFilter.Neutral))
+    rf  <- mustRestoreM1Figure(tcsConfig, slewOptions)
     r   <- (
              selectOiwfsT(tcsConfig)
-               .andThen(setUseAo(tcsConfig))
+               .andThen(setAoMode(tcsConfig, rf))
                .andThen(
                  _.wrapsCommand
                    .azimuth(UnwrapMode.Auto)
@@ -1448,14 +1450,40 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   // Time to wait after selecting the OIWFS in the AG Sequencer, to let the values propagate to TCS.
   private val OiwfsSelectionDelay: Duration = 1500.milliseconds
 
+  private val AoModel: String    = "AO"
+  private val NonAoModel: String = "non-AO"
+
   /**
-   * Set the AO flag. It must go in a TCS command that is applied before the one with the targets,
-   * as TCC does. The TCS checks the guide star against the AO flag it already has, not the one that
-   * comes with it in the same command, so with the flag left on by a previous configuration it
-   * rejects a PWFS2 target as an AOWFS target out of bounds (REL-4159).
+   * Whether the M1 figure saved for non AO observations must be restored: only if the slew option
+   * asks for it, the configuration does not use AO, and the TCS has a valid saved model that is not
+   * already the non AO one, as in TCC.
    */
-  private def setUseAo(tcsConfig: TcsConfig)(c: TcsCommands[F]): TcsCommands[F] =
-    c.aoConfigCommand.useAo(usesAo(tcsConfig))
+  private def mustRestoreM1Figure(tcsConfig: TcsConfig, slewOptions: SlewOptions): F[Boolean] =
+    if (RestoreM1Figure.value(slewOptions.restoreM1Figure) && !usesAo(tcsConfig))
+      for {
+        name  <- sys.tcsEpics.status.m1SavedModelName.verifiedRun(ConnectionTimeout)
+        valid <- sys.tcsEpics.status.m1SavedModelValid.verifiedRun(ConnectionTimeout)
+      } yield name =!= NonAoModel && valid === "Valid"
+    else false.pure[F]
+
+  /**
+   * Set the AO flag and the file where the TCS saves the M1 figure, AO or non AO, optionally after
+   * restoring the non AO figure. They are all part of the same setting.
+   *
+   * It must go in a TCS command that is applied before the one with the targets, as TCC does. The
+   * TCS checks the guide star against the AO flag it already has, not the one that comes with it in
+   * the same command, so with the flag left on by a previous configuration it rejects a PWFS2
+   * target as an AOWFS target out of bounds (REL-4159).
+   */
+  private def setAoMode(tcsConfig: TcsConfig, restoreM1Figure: Boolean)(
+    c: TcsCommands[F]
+  ): TcsCommands[F] = {
+    val restored = if (restoreM1Figure) c.m1Commands.loadModel(NonAoModel) else c
+    restored.m1Commands
+      .saveModel(if (usesAo(tcsConfig)) AoModel else NonAoModel)
+      .aoConfigCommand
+      .useAo(usesAo(tcsConfig))
+  }
 
   private def selectOiwfsT(tcsConfig: TcsConfig)(c: TcsCommands[F]): TcsCommands[F] =
     c.oiwfsSelectCommand
@@ -1742,7 +1770,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
                .verifiedRun(ConnectionTimeout)
                .attempt
                .map(_.toOption.flatten.getOrElse(PwfsFilter.Neutral))
-      r   <- (setUseAo(config)(sys.tcsEpics.startCommand(timeout)).post *>
+      r   <- (setAoMode(config, false)(sys.tcsEpics.startCommand(timeout)).post *>
                selectOiwfs(config) *>
                VerifiedEpics.liftF(Temporal[F].sleep(OiwfsSelectionDelay)) *>
                applyTcsConfig(config, p1f, p2f)(sys.tcsEpics.startCommand(TcsConfigTimeout)).post)

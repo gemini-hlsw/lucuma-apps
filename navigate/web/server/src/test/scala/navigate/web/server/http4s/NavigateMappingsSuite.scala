@@ -207,6 +207,7 @@ class NavigateMappingsSuite extends CatsEffectSuite {
                 |    autoparkOiwfs: true
                 |    autoparkGems: true
                 |    autoparkAowfs: true
+                |    restoreM1Figure: true
                 |  },
                 |  config: {
                 |    sourceATarget: {
@@ -310,6 +311,7 @@ class NavigateMappingsSuite extends CatsEffectSuite {
                 |    autoparkOiwfs: true
                 |    autoparkGems: true
                 |    autoparkAowfs: true
+                |    restoreM1Figure: true
                 |  },
                 |  config: {
                 |    sourceATarget: {
@@ -413,6 +415,7 @@ class NavigateMappingsSuite extends CatsEffectSuite {
           |    autoparkOiwfs: true
           |    autoparkGems: true
           |    autoparkAowfs: true
+          |    restoreM1Figure: true
           |  },
           |  config: {
           |    sourceATarget: {
@@ -495,6 +498,7 @@ class NavigateMappingsSuite extends CatsEffectSuite {
           |    autoparkOiwfs: true
           |    autoparkGems: true
           |    autoparkAowfs: true
+          |    restoreM1Figure: true
           |  },
           |  config: {
           |    sourceATarget: {

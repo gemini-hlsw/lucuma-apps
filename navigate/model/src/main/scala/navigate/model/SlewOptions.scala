@@ -21,6 +21,7 @@ object AutoparkPwfs2            extends NewType[Boolean]
 object AutoparkOiwfs            extends NewType[Boolean]
 object AutoparkGems             extends NewType[Boolean]
 object AutoparkAowfs            extends NewType[Boolean]
+object RestoreM1Figure          extends NewType[Boolean]
 
 case class SlewOptions(
   zeroChopThrow:            ZeroChopThrow.Type,
@@ -38,7 +39,8 @@ case class SlewOptions(
   autoparkPwfs2:            AutoparkPwfs2.Type,
   autoparkOiwfs:            AutoparkOiwfs.Type,
   autoparkGems:             AutoparkGems.Type,
-  autoparkAowfs:            AutoparkAowfs.Type
+  autoparkAowfs:            AutoparkAowfs.Type,
+  restoreM1Figure:          RestoreM1Figure.Type
 )
 
 object SlewOptions {
@@ -58,6 +60,7 @@ object SlewOptions {
     AutoparkPwfs2(false),
     AutoparkOiwfs(false),
     AutoparkGems(false),
-    AutoparkAowfs(false)
+    AutoparkAowfs(false),
+    RestoreM1Figure(false)
   )
 }

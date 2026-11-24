@@ -72,6 +72,7 @@ import navigate.model.MechSystemState
 import navigate.model.Origin
 import navigate.model.PwfsMechsState
 import navigate.model.ResetPointing
+import navigate.model.RestoreM1Figure
 import navigate.model.RotatorAngle
 import navigate.model.RotatorAngle.*
 import navigate.model.RotatorTrackConfig
@@ -306,7 +307,8 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       AutoparkPwfs2(false),
       AutoparkOiwfs(false),
       AutoparkGems(false),
-      AutoparkAowfs(false)
+      AutoparkAowfs(false),
+      RestoreM1Figure(false)
     )
 
     for {
@@ -388,7 +390,8 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       AutoparkPwfs2(false),
       AutoparkOiwfs(false),
       AutoparkGems(false),
-      AutoparkAowfs(false)
+      AutoparkAowfs(false),
+      RestoreM1Figure(false)
     )
     for {
       (st, ctr) <- createController(Site.GN)
@@ -400,6 +403,93 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     } yield {
       assertEquals(on, "Yes".some)
       assertEquals(off, "No".some)
+    }
+  }
+
+  epicsTest("TCS config sets the file where the M1 figure is saved, AO or non AO") {
+    for {
+      (st, ctr) <- createController(Site.GN)
+      _         <- ctr.tcsConfig(aoNgsConfig)(GuideConfig.defaultGuideConfig)
+      ao        <- st.tcs.get.map(_.m1Cmds.saveModelFile.value)
+      _         <- ctr.tcsConfig(gnConfig(none, none, none))(GuideConfig.defaultGuideConfig)
+      nonAo     <- st.tcs.get.map(_.m1Cmds.saveModelFile.value)
+    } yield {
+      assertEquals(ao, "AO".some)
+      assertEquals(nonAo, "non-AO".some)
+    }
+  }
+
+  epicsTest("TCS config at GS sets the M1 figure to be saved as non AO") {
+    for {
+      (st, ctr) <- createController(Site.GS)
+      _         <- ctr.tcsConfig(gnConfig(none, none, none))(GuideConfig.defaultGuideConfig)
+      s         <- st.tcs.get
+    } yield assertEquals(s.m1Cmds.saveModelFile.value, "non-AO".some)
+  }
+
+  epicsTest("Restore target sets the file where the M1 figure is saved") {
+    for {
+      (st, ctr) <- createController(Site.GN)
+      _         <- ctr.restoreTarget(aoNgsConfig)
+      ao        <- st.tcs.get.map(_.m1Cmds.saveModelFile.value)
+      _         <- ctr.restoreTarget(gnConfig(none, none, none))
+      nonAo     <- st.tcs.get.map(_.m1Cmds.saveModelFile.value)
+    } yield {
+      assertEquals(ao, "AO".some)
+      assertEquals(nonAo, "non-AO".some)
+    }
+  }
+
+  // Runs a slew with the given saved M1 model in the TCS, and returns the model that was restored
+  private def slewRestoring(
+    config:  TcsConfig,
+    restore: Boolean,
+    name:    String,
+    valid:   String
+  )(using Dispatcher[IO]): IO[(Option[String], Option[String])] =
+    for {
+      (st, ctr) <- createController(Site.GN)
+      _         <- st.ags.update(_.focus(_.gnirsPort.value).replace(3.some))
+      _         <- st.tcs.update(
+                     _.focus(_.m1Cmds.savedModelName.value)
+                       .replace(name.some)
+                       .focus(_.m1Cmds.savedModelValid.value)
+                       .replace(valid.some)
+                   )
+      _         <- ctr.slew(SlewOptions.default.copy(restoreM1Figure = RestoreM1Figure(restore)), config)
+      s         <- st.tcs.get
+    } yield (s.m1Cmds.loadModelFile.value, s.m1Cmds.saveModelFile.value)
+
+  epicsTest("Slew restores the non AO figure if the option is set") {
+    slewRestoring(gnConfig(none, none, none), true, "AO", "Valid").map { (loaded, saved) =>
+      assertEquals(loaded, "non-AO".some)
+      assertEquals(saved, "non-AO".some)
+    }
+  }
+
+  epicsTest("Slew does not restore the figure if the option is not set") {
+    slewRestoring(gnConfig(none, none, none), false, "AO", "Valid").map { (loaded, saved) =>
+      assertEquals(loaded, none)
+      assertEquals(saved, "non-AO".some)
+    }
+  }
+
+  epicsTest("Slew does not restore the figure if the saved model is already non AO") {
+    slewRestoring(gnConfig(none, none, none), true, "non-AO", "Valid").map((loaded, _) =>
+      assertEquals(loaded, none)
+    )
+  }
+
+  epicsTest("Slew does not restore the figure if the saved model is not valid") {
+    slewRestoring(gnConfig(none, none, none), true, "AO", "Invalid").map((loaded, _) =>
+      assertEquals(loaded, none)
+    )
+  }
+
+  epicsTest("Slew with Altair does not restore the figure, and saves it as AO") {
+    slewRestoring(aoNgsConfig, true, "non-AO", "Valid").map { (loaded, saved) =>
+      assertEquals(loaded, none)
+      assertEquals(saved, "AO".some)
     }
   }
 
@@ -606,7 +696,8 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       AutoparkPwfs2(true),
       AutoparkOiwfs(false),
       AutoparkGems(true),
-      AutoparkAowfs(false)
+      AutoparkAowfs(false),
+      RestoreM1Figure(false)
     )
 
     val instrumentSpecifics: InstrumentSpecifics = InstrumentSpecifics(

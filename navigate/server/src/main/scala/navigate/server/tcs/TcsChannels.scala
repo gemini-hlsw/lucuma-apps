@@ -167,13 +167,15 @@ object TcsChannels {
   }
 
   case class M1Channels[F[_]](
-    telltale:      TelltaleChannel[F],
-    park:          Channel[F, String],
-    figUpdates:    Channel[F, String],
-    zero:          Channel[F, String],
-    loadModelFile: Channel[F, String],
-    saveModelFile: Channel[F, String],
-    aoEnable:      Channel[F, BinaryOnOffCapitalized]
+    telltale:        TelltaleChannel[F],
+    park:            Channel[F, String],
+    figUpdates:      Channel[F, String],
+    zero:            Channel[F, String],
+    loadModelFile:   Channel[F, String],
+    saveModelFile:   Channel[F, String],
+    aoEnable:        Channel[F, BinaryOnOffCapitalized],
+    savedModelName:  Channel[F, String],
+    savedModelValid: Channel[F, String]
   )
 
   object M1Channels {
@@ -189,6 +191,8 @@ object TcsChannels {
       ld  <- service.getChannel[String](tcsTop.value, "m1ModelRestore.A")
       sv  <- service.getChannel[String](tcsTop.value, "m1ModelSave.A")
       ao  <- service.getChannel[BinaryOnOffCapitalized](m1Top.value, "aosOn.VAL")
+      mn  <- service.getChannel[String](tcsTop.value, "drives:m1ModelName.VAL")
+      mv  <- service.getChannel[String](tcsTop.value, "drives:m1ModelValid.VAL")
     } yield M1Channels(
       tt,
       prk,
@@ -196,7 +200,9 @@ object TcsChannels {
       zr,
       ld,
       sv,
-      ao
+      ao,
+      mn,
+      mv
     )
   }
 

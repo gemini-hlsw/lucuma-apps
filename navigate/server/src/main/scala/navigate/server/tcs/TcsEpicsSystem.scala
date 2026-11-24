@@ -202,6 +202,8 @@ object TcsEpicsSystem {
     def absorbTipTilt: VerifiedEpics[F, F, Int]
     def m1GuideSource: VerifiedEpics[F, F, String]
     def m1Guide: VerifiedEpics[F, F, BinaryOnOff]
+    def m1SavedModelName: VerifiedEpics[F, F, String]
+    def m1SavedModelValid: VerifiedEpics[F, F, String]
     def m2p1Guide: VerifiedEpics[F, F, String]
     def m2p2Guide: VerifiedEpics[F, F, String]
     def m2oiGuide: VerifiedEpics[F, F, String]
@@ -354,6 +356,10 @@ object TcsEpicsSystem {
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m1Source)
         override def m1Guide: VerifiedEpics[F, F, BinaryOnOff]      =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m1State)
+        override def m1SavedModelName: VerifiedEpics[F, F, String]  =
+          VerifiedEpics.readChannel(channels.telltale, channels.m1Channels.savedModelName)
+        override def m1SavedModelValid: VerifiedEpics[F, F, String] =
+          VerifiedEpics.readChannel(channels.telltale, channels.m1Channels.savedModelValid)
         override def m2p1Guide: VerifiedEpics[F, F, String]         =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m2P1Guide)
         override def m2p2Guide: VerifiedEpics[F, F, String]         =

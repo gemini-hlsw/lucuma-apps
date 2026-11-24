@@ -125,7 +125,8 @@ class NavigateEngineSpec extends CatsEffectSuite {
     AutoparkPwfs2(true),
     AutoparkOiwfs(false),
     AutoparkGems(true),
-    AutoparkAowfs(false)
+    AutoparkAowfs(false),
+    RestoreM1Figure(false)
   )
 
   val wfsTracking = TrackingConfig(true, false, false, true)

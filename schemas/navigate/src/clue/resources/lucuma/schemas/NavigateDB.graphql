@@ -515,6 +515,7 @@ input SlewOptionsInput {
   autoparkOiwfs: Boolean!
   autoparkGems: Boolean!
   autoparkAowfs: Boolean!
+  restoreM1Figure: Boolean!
 }
 enum ParkStatus {
   NOT_PARKED
