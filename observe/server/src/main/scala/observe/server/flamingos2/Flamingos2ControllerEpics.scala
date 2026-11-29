@@ -63,7 +63,6 @@ trait Flamingos2Encoders {
 
   given EncodeEpicsValue[Flamingos2Filter, Option[String]] =
     EncodeEpicsValue.applyO {
-      case Flamingos2Filter.Y      => "YJH_G0818"
       case Flamingos2Filter.J      => "J_G0802"
       case Flamingos2Filter.H      => "H_G0803"
       case Flamingos2Filter.JH     => "JH_G0816"
@@ -187,7 +186,7 @@ object Flamingos2ControllerEpics extends Flamingos2Encoders {
   }
 
   def filterInLyotWheel(filter: Flamingos2Filter): Boolean = filter match {
-    case Flamingos2Filter.Y | Flamingos2Filter.JLow => true
-    case _                                          => false
+    case Flamingos2Filter.JLow => true
+    case _                     => false
   }
 }

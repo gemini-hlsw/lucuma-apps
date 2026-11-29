@@ -281,7 +281,7 @@ object Flamingos2DaytimeSetup:
     Flamingos2DynamicConfig(
       Flamingos2ReadMode.Bright.recommendedExposureTime,
       none,
-      Flamingos2Filter.Y,
+      Flamingos2Filter.J,
       Flamingos2ReadMode.Bright,
       Flamingos2LyotWheel.F16,
       Flamingos2FpuMask.Imaging,
