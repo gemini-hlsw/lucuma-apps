@@ -215,7 +215,7 @@ object ObsActions:
 
   /** What an undo stack entry of `cloneGroup` holds. */
   enum GroupCloneEdit:
-    /** The first edit: adds the copy. */
+    /** The Duplicate itself, before any undo or redo: adds the copy. */
     case Insert(copy: GroupClone)
 
     /** Undo and redo: removes the copy when present, otherwise puts `snapshot` back. */
