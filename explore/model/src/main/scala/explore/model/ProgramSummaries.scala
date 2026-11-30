@@ -300,6 +300,11 @@ case class ProgramSummaries(
       .toMap
   end groupsChildren
 
+  // Observation calibration groups don't count, since they're allowed in a group with
+  // observations-per-night limits.
+  def hasSubgroups(groupId: Group.Id): Boolean =
+    groupsChildren.get(groupId.some).orEmpty.exists(_.exists(!_.isObsCalibration))
+
   // Inactive, Undefined and Suspended observations won't be scheduled, so they don't count towards
   // the elements an OR group can choose from. Subgroups always count.
   def schedulableChildrenCount(groupId: Option[Group.Id]): Int =

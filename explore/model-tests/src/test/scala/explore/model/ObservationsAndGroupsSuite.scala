@@ -32,6 +32,8 @@ class ObservationsAndGroupsSuite extends ScalaCheckSuite:
       none,
       false,
       false,
+      none,
+      none,
       false,
       Nil,
       parent.map(groupId),

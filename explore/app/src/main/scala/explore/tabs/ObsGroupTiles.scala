@@ -27,6 +27,7 @@ case class ObsGroupTiles(
   group:          UndoSetter[Group],
   groupWarnings:  Option[NonEmptySet[GroupWarning]],
   childCount:     Int,
+  hasSubgroups:   Boolean,
   resize:         UseResizeDetectorReturn,
   defaultLayouts: LayoutsMap,
   layouts:        LayoutsMap,
@@ -53,6 +54,7 @@ object ObsGroupTiles
               props.group,
               props.groupWarnings,
               props.childCount,
+              props.hasSubgroups,
               props.group.get.system || props.readonly
             )
               .withKey(props.group.get.id.toString)
