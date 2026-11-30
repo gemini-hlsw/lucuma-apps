@@ -12,9 +12,7 @@ import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.ScorpioFilter
 import lucuma.core.enums.ScorpioVisReadoutMode
-import lucuma.core.math.Offset
 import lucuma.core.model.ExposureTimeMode
-import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.util.Enumerated
 import lucuma.core.util.TimeSpan
 import lucuma.schemas.model.ObservingMode
@@ -62,46 +60,35 @@ object ScorpioBlockTimeline:
   ) derives Eq:
     val duration: TimeSpan = end -| start
 
-  /** Steps at the same offset share a `label`. */
   final case class Step(
-    index:           Int,
-    label:           String,
-    telescopeConfig: TelescopeConfig,
-    start:           TimeSpan,
-    end:             TimeSpan,
-    segments:        List[Segment]
+    index:    Int,
+    start:    TimeSpan,
+    end:      TimeSpan,
+    segments: List[Segment]
   ) derives Eq:
     val duration: TimeSpan = end -| start
 
   def apply(
-    exposures:        NonEmptyMap[ScorpioFilter, Exposures],
-    telescopeConfigs: NonEmptyList[TelescopeConfig],
-    readout:          TimeSpan = ReadoutTime,
-    write:            TimeSpan = WriteTime
+    exposures: NonEmptyMap[ScorpioFilter, Exposures],
+    stepCount: PosInt,
+    readout:   TimeSpan = ReadoutTime,
+    write:     TimeSpan = WriteTime
   ): ScorpioBlockTimeline =
     val channels: List[(ScorpioFilter, Exposures)] = exposures.toSortedMap.toList
 
     val stepDuration: TimeSpan =
       channels.map(_._2.duration(readout, write)).maximumOption.orEmpty
 
-    val labels: NonEmptyList[String] = stepLabels(telescopeConfigs.map(_.offset))
-
     ScorpioBlockTimeline:
-      telescopeConfigs
-        .zip(labels)
-        .zipWithIndex
-        .map:
-          case ((telescopeConfig, label), index) =>
-            val start: TimeSpan = stepDuration *| index
-            Step(
-              index,
-              label,
-              telescopeConfig,
-              start,
-              start +| stepDuration,
-              channels.flatMap: (channel, exp) =>
-                channelSegments(channel, exp, index, start, readout, write)
-            )
+      NonEmptyList(0, List.range(1, stepCount.value)).map: index =>
+        val start: TimeSpan = stepDuration *| index
+        Step(
+          index,
+          start,
+          start +| stepDuration,
+          channels.flatMap: (channel, exp) =>
+            channelSegments(channel, exp, index, start, readout, write)
+        )
 
   /** None when a channel is not in time and count mode, as its exposures are then unknown. */
   def fromMode(mode: ObservingMode.ScorpioLongSlit): Option[ScorpioBlockTimeline] =
@@ -117,7 +104,7 @@ object ScorpioBlockTimeline:
           ScorpioFilter.I -> i,
           ScorpioFilter.Z -> z
         ),
-        mode.telescopeConfigs.telescopeConfigs
+        PosInt.unsafeFrom(mode.telescopeConfigs.specs.length)
       )
 
   private def channelSegments(
@@ -143,12 +130,3 @@ object ScorpioBlockTimeline:
           val end: TimeSpan = start +| duration
           end -> Segment(channel, stepIndex, exposureIndex, exposures.count, kind, start, end)
       ._2
-
-  // A, B, ... in order of first appearance; past Z the labels carry on as A1, B1, ...
-  private def stepLabels(offsets: NonEmptyList[Offset]): NonEmptyList[String] =
-    val distinct: List[Offset] =
-      offsets.foldLeft(List.empty[Offset])((acc, o) => if acc.contains_(o) then acc else acc :+ o)
-    offsets.map: offset =>
-      val position: Int  = distinct.indexWhere(_ === offset)
-      val letter: String = ('A' + position % 26).toChar.toString
-      if position < 26 then letter else s"$letter${position / 26}"
