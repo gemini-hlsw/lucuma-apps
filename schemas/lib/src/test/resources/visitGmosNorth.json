@@ -60,7 +60,8 @@
                               "microarcseconds": 0
                             }
                           },
-                          "guiding": "ENABLED"
+                          "guiding": "ENABLED",
+                          "purpose": "OBJECT"
                         },
                         "observeClass": "SCIENCE",
                         "datasets": {

@@ -17,5 +17,6 @@ object TelescopeConfigSubquery extends GraphQLSubquery.Typed[ObservationDB, Tele
         {
           offset $OffsetSubquery
           guiding
+          purpose
         }
       """

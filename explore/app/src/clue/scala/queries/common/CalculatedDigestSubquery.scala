@@ -75,6 +75,7 @@ object SequenceDigestSubquery extends GraphQLSubquery.Typed[ObservationDB, Seque
         telescopeConfigs {
           offset $OffsetSubquery
           guiding
+          purpose
         }
         steps {
           bias $StepDigestSubquery

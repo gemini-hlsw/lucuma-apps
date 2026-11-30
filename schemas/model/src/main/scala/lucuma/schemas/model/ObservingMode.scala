@@ -26,7 +26,7 @@ import lucuma.core.model.ExposureTimeMode
 import lucuma.core.model.GmosIfuAnalysis
 import lucuma.core.model.SlitTelescopeConfigs
 import lucuma.core.model.TelluricType
-import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.core.model.sequence.flamingos2.Flamingos2AcquisitionMode
 import lucuma.core.model.sequence.gnirs.GnirsAcquisitionMode
 import lucuma.core.model.sequence.gnirs.GnirsFocusMotorStepsValue
@@ -40,7 +40,7 @@ import lucuma.itc.ItcGhostDetector
 import lucuma.odb.json.angle.decoder.given
 import lucuma.odb.json.coordinates.query.given
 import lucuma.odb.json.offset.decoder.given
-import lucuma.odb.json.stepconfig.given
+import lucuma.odb.json.telescopeConfigSpec.decoder.given
 import lucuma.odb.json.tellurictype.decoder.given
 import lucuma.odb.json.time.decoder.given
 import lucuma.odb.json.wavelength
@@ -602,24 +602,24 @@ object ObservingMode:
     explicitRoi:               Option[GmosRoi],
     defaultWavelengthDithers:  NonEmptyList[WavelengthDither],
     explicitWavelengthDithers: Option[NonEmptyList[WavelengthDither]],
-    defaultTelescopeConfigs:   NonEmptyList[TelescopeConfig],
-    explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfig]],
+    defaultTelescopeConfigs:   NonEmptyList[TelescopeConfigSpec],
+    explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfigSpec]],
     exposureTimeMode:          ExposureTimeMode,
     acquisition:               GmosNorthMos.Acquisition
   ) extends ObservingMode(Instrument.GmosNorth.some) derives Eq:
-    val xBin: GmosXBinning                                =
+    val xBin: GmosXBinning                                  =
       explicitXBin.getOrElse(defaultXBin)
-    val yBin: GmosYBinning                                =
+    val yBin: GmosYBinning                                  =
       explicitYBin.getOrElse(defaultYBin)
-    val ampReadMode: GmosAmpReadMode                      =
+    val ampReadMode: GmosAmpReadMode                        =
       explicitAmpReadMode.getOrElse(defaultAmpReadMode)
-    val ampGain: GmosAmpGain                              =
+    val ampGain: GmosAmpGain                                =
       explicitAmpGain.getOrElse(defaultAmpGain)
-    val roi: GmosRoi                                      =
+    val roi: GmosRoi                                        =
       explicitRoi.getOrElse(defaultRoi)
-    val wavelengthDithers: NonEmptyList[WavelengthDither] =
+    val wavelengthDithers: NonEmptyList[WavelengthDither]   =
       explicitWavelengthDithers.getOrElse(defaultWavelengthDithers)
-    val telescopeConfigs: NonEmptyList[TelescopeConfig]   =
+    val telescopeConfigs: NonEmptyList[TelescopeConfigSpec] =
       explicitTelescopeConfigs.getOrElse(defaultTelescopeConfigs)
 
     val telescopeConfigPresets: TelescopeConfigPresets =
@@ -680,55 +680,55 @@ object ObservingMode:
 
     given Decoder[GmosNorthMos] = deriveDecoder
 
-    val initialGrating: Lens[GmosNorthMos, GmosNorthGrating]                                  =
+    val initialGrating: Lens[GmosNorthMos, GmosNorthGrating]                                    =
       Focus[GmosNorthMos](_.initialGrating)
-    val grating: Lens[GmosNorthMos, GmosNorthGrating]                                         =
+    val grating: Lens[GmosNorthMos, GmosNorthGrating]                                           =
       Focus[GmosNorthMos](_.grating)
-    val initialFilter: Lens[GmosNorthMos, Option[GmosNorthFilter]]                            =
+    val initialFilter: Lens[GmosNorthMos, Option[GmosNorthFilter]]                              =
       Focus[GmosNorthMos](_.initialFilter)
-    val filter: Lens[GmosNorthMos, Option[GmosNorthFilter]]                                   =
+    val filter: Lens[GmosNorthMos, Option[GmosNorthFilter]]                                     =
       Focus[GmosNorthMos](_.filter)
-    val initialSlitWidth: Lens[GmosNorthMos, GmosCustomSlitWidth]                             =
+    val initialSlitWidth: Lens[GmosNorthMos, GmosCustomSlitWidth]                               =
       Focus[GmosNorthMos](_.initialSlitWidth)
-    val customMask: Lens[GmosNorthMos, GmosCustomMask]                                        =
+    val customMask: Lens[GmosNorthMos, GmosCustomMask]                                          =
       Focus[GmosNorthMos](_.customMask)
-    val initialCentralWavelength: Lens[GmosNorthMos, CentralWavelength]                       =
+    val initialCentralWavelength: Lens[GmosNorthMos, CentralWavelength]                         =
       Focus[GmosNorthMos](_.initialCentralWavelength)
-    val centralWavelength: Lens[GmosNorthMos, CentralWavelength]                              =
+    val centralWavelength: Lens[GmosNorthMos, CentralWavelength]                                =
       Focus[GmosNorthMos](_.centralWavelength)
-    val acquisitionType: Lens[GmosNorthMos, GmosMosAcquisitionType]                           =
+    val acquisitionType: Lens[GmosNorthMos, GmosMosAcquisitionType]                             =
       Focus[GmosNorthMos](_.acquisitionType)
-    val defaultXBin: Lens[GmosNorthMos, GmosXBinning]                                         =
+    val defaultXBin: Lens[GmosNorthMos, GmosXBinning]                                           =
       Focus[GmosNorthMos](_.defaultXBin)
-    val explicitXBin: Lens[GmosNorthMos, Option[GmosXBinning]]                                =
+    val explicitXBin: Lens[GmosNorthMos, Option[GmosXBinning]]                                  =
       Focus[GmosNorthMos](_.explicitXBin)
-    val defaultYBin: Lens[GmosNorthMos, GmosYBinning]                                         =
+    val defaultYBin: Lens[GmosNorthMos, GmosYBinning]                                           =
       Focus[GmosNorthMos](_.defaultYBin)
-    val explicitYBin: Lens[GmosNorthMos, Option[GmosYBinning]]                                =
+    val explicitYBin: Lens[GmosNorthMos, Option[GmosYBinning]]                                  =
       Focus[GmosNorthMos](_.explicitYBin)
-    val defaultAmpReadMode: Lens[GmosNorthMos, GmosAmpReadMode]                               =
+    val defaultAmpReadMode: Lens[GmosNorthMos, GmosAmpReadMode]                                 =
       Focus[GmosNorthMos](_.defaultAmpReadMode)
-    val explicitAmpReadMode: Lens[GmosNorthMos, Option[GmosAmpReadMode]]                      =
+    val explicitAmpReadMode: Lens[GmosNorthMos, Option[GmosAmpReadMode]]                        =
       Focus[GmosNorthMos](_.explicitAmpReadMode)
-    val defaultAmpGain: Lens[GmosNorthMos, GmosAmpGain]                                       =
+    val defaultAmpGain: Lens[GmosNorthMos, GmosAmpGain]                                         =
       Focus[GmosNorthMos](_.defaultAmpGain)
-    val explicitAmpGain: Lens[GmosNorthMos, Option[GmosAmpGain]]                              =
+    val explicitAmpGain: Lens[GmosNorthMos, Option[GmosAmpGain]]                                =
       Focus[GmosNorthMos](_.explicitAmpGain)
-    val defaultRoi: Lens[GmosNorthMos, GmosRoi]                                               =
+    val defaultRoi: Lens[GmosNorthMos, GmosRoi]                                                 =
       Focus[GmosNorthMos](_.defaultRoi)
-    val explicitRoi: Lens[GmosNorthMos, Option[GmosRoi]]                                      =
+    val explicitRoi: Lens[GmosNorthMos, Option[GmosRoi]]                                        =
       Focus[GmosNorthMos](_.explicitRoi)
-    val defaultWavelengthDithers: Lens[GmosNorthMos, NonEmptyList[WavelengthDither]]          =
+    val defaultWavelengthDithers: Lens[GmosNorthMos, NonEmptyList[WavelengthDither]]            =
       Focus[GmosNorthMos](_.defaultWavelengthDithers)
-    val explicitWavelengthDithers: Lens[GmosNorthMos, Option[NonEmptyList[WavelengthDither]]] =
+    val explicitWavelengthDithers: Lens[GmosNorthMos, Option[NonEmptyList[WavelengthDither]]]   =
       Focus[GmosNorthMos](_.explicitWavelengthDithers)
-    val defaultTelescopeConfigs: Lens[GmosNorthMos, NonEmptyList[TelescopeConfig]]            =
+    val defaultTelescopeConfigs: Lens[GmosNorthMos, NonEmptyList[TelescopeConfigSpec]]          =
       Focus[GmosNorthMos](_.defaultTelescopeConfigs)
-    val explicitTelescopeConfigs: Lens[GmosNorthMos, Option[NonEmptyList[TelescopeConfig]]]   =
+    val explicitTelescopeConfigs: Lens[GmosNorthMos, Option[NonEmptyList[TelescopeConfigSpec]]] =
       Focus[GmosNorthMos](_.explicitTelescopeConfigs)
-    val exposureTimeMode: Lens[GmosNorthMos, ExposureTimeMode]                                =
+    val exposureTimeMode: Lens[GmosNorthMos, ExposureTimeMode]                                  =
       Focus[GmosNorthMos](_.exposureTimeMode)
-    val acquisition: Lens[GmosNorthMos, GmosNorthMos.Acquisition]                             =
+    val acquisition: Lens[GmosNorthMos, GmosNorthMos.Acquisition]                               =
       Focus[GmosNorthMos](_.acquisition)
 
   case class GmosSouthMos(
@@ -753,24 +753,24 @@ object ObservingMode:
     explicitRoi:               Option[GmosRoi],
     defaultWavelengthDithers:  NonEmptyList[WavelengthDither],
     explicitWavelengthDithers: Option[NonEmptyList[WavelengthDither]],
-    defaultTelescopeConfigs:   NonEmptyList[TelescopeConfig],
-    explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfig]],
+    defaultTelescopeConfigs:   NonEmptyList[TelescopeConfigSpec],
+    explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfigSpec]],
     exposureTimeMode:          ExposureTimeMode,
     acquisition:               GmosSouthMos.Acquisition
   ) extends ObservingMode(Instrument.GmosSouth.some) derives Eq:
-    val xBin: GmosXBinning                                =
+    val xBin: GmosXBinning                                  =
       explicitXBin.getOrElse(defaultXBin)
-    val yBin: GmosYBinning                                =
+    val yBin: GmosYBinning                                  =
       explicitYBin.getOrElse(defaultYBin)
-    val ampReadMode: GmosAmpReadMode                      =
+    val ampReadMode: GmosAmpReadMode                        =
       explicitAmpReadMode.getOrElse(defaultAmpReadMode)
-    val ampGain: GmosAmpGain                              =
+    val ampGain: GmosAmpGain                                =
       explicitAmpGain.getOrElse(defaultAmpGain)
-    val roi: GmosRoi                                      =
+    val roi: GmosRoi                                        =
       explicitRoi.getOrElse(defaultRoi)
-    val wavelengthDithers: NonEmptyList[WavelengthDither] =
+    val wavelengthDithers: NonEmptyList[WavelengthDither]   =
       explicitWavelengthDithers.getOrElse(defaultWavelengthDithers)
-    val telescopeConfigs: NonEmptyList[TelescopeConfig]   =
+    val telescopeConfigs: NonEmptyList[TelescopeConfigSpec] =
       explicitTelescopeConfigs.getOrElse(defaultTelescopeConfigs)
 
     val telescopeConfigPresets: TelescopeConfigPresets =
@@ -831,55 +831,55 @@ object ObservingMode:
 
     given Decoder[GmosSouthMos] = deriveDecoder
 
-    val initialGrating: Lens[GmosSouthMos, GmosSouthGrating]                                  =
+    val initialGrating: Lens[GmosSouthMos, GmosSouthGrating]                                    =
       Focus[GmosSouthMos](_.initialGrating)
-    val grating: Lens[GmosSouthMos, GmosSouthGrating]                                         =
+    val grating: Lens[GmosSouthMos, GmosSouthGrating]                                           =
       Focus[GmosSouthMos](_.grating)
-    val initialFilter: Lens[GmosSouthMos, Option[GmosSouthFilter]]                            =
+    val initialFilter: Lens[GmosSouthMos, Option[GmosSouthFilter]]                              =
       Focus[GmosSouthMos](_.initialFilter)
-    val filter: Lens[GmosSouthMos, Option[GmosSouthFilter]]                                   =
+    val filter: Lens[GmosSouthMos, Option[GmosSouthFilter]]                                     =
       Focus[GmosSouthMos](_.filter)
-    val initialSlitWidth: Lens[GmosSouthMos, GmosCustomSlitWidth]                             =
+    val initialSlitWidth: Lens[GmosSouthMos, GmosCustomSlitWidth]                               =
       Focus[GmosSouthMos](_.initialSlitWidth)
-    val customMask: Lens[GmosSouthMos, GmosCustomMask]                                        =
+    val customMask: Lens[GmosSouthMos, GmosCustomMask]                                          =
       Focus[GmosSouthMos](_.customMask)
-    val initialCentralWavelength: Lens[GmosSouthMos, CentralWavelength]                       =
+    val initialCentralWavelength: Lens[GmosSouthMos, CentralWavelength]                         =
       Focus[GmosSouthMos](_.initialCentralWavelength)
-    val centralWavelength: Lens[GmosSouthMos, CentralWavelength]                              =
+    val centralWavelength: Lens[GmosSouthMos, CentralWavelength]                                =
       Focus[GmosSouthMos](_.centralWavelength)
-    val acquisitionType: Lens[GmosSouthMos, GmosMosAcquisitionType]                           =
+    val acquisitionType: Lens[GmosSouthMos, GmosMosAcquisitionType]                             =
       Focus[GmosSouthMos](_.acquisitionType)
-    val defaultXBin: Lens[GmosSouthMos, GmosXBinning]                                         =
+    val defaultXBin: Lens[GmosSouthMos, GmosXBinning]                                           =
       Focus[GmosSouthMos](_.defaultXBin)
-    val explicitXBin: Lens[GmosSouthMos, Option[GmosXBinning]]                                =
+    val explicitXBin: Lens[GmosSouthMos, Option[GmosXBinning]]                                  =
       Focus[GmosSouthMos](_.explicitXBin)
-    val defaultYBin: Lens[GmosSouthMos, GmosYBinning]                                         =
+    val defaultYBin: Lens[GmosSouthMos, GmosYBinning]                                           =
       Focus[GmosSouthMos](_.defaultYBin)
-    val explicitYBin: Lens[GmosSouthMos, Option[GmosYBinning]]                                =
+    val explicitYBin: Lens[GmosSouthMos, Option[GmosYBinning]]                                  =
       Focus[GmosSouthMos](_.explicitYBin)
-    val defaultAmpReadMode: Lens[GmosSouthMos, GmosAmpReadMode]                               =
+    val defaultAmpReadMode: Lens[GmosSouthMos, GmosAmpReadMode]                                 =
       Focus[GmosSouthMos](_.defaultAmpReadMode)
-    val explicitAmpReadMode: Lens[GmosSouthMos, Option[GmosAmpReadMode]]                      =
+    val explicitAmpReadMode: Lens[GmosSouthMos, Option[GmosAmpReadMode]]                        =
       Focus[GmosSouthMos](_.explicitAmpReadMode)
-    val defaultAmpGain: Lens[GmosSouthMos, GmosAmpGain]                                       =
+    val defaultAmpGain: Lens[GmosSouthMos, GmosAmpGain]                                         =
       Focus[GmosSouthMos](_.defaultAmpGain)
-    val explicitAmpGain: Lens[GmosSouthMos, Option[GmosAmpGain]]                              =
+    val explicitAmpGain: Lens[GmosSouthMos, Option[GmosAmpGain]]                                =
       Focus[GmosSouthMos](_.explicitAmpGain)
-    val defaultRoi: Lens[GmosSouthMos, GmosRoi]                                               =
+    val defaultRoi: Lens[GmosSouthMos, GmosRoi]                                                 =
       Focus[GmosSouthMos](_.defaultRoi)
-    val explicitRoi: Lens[GmosSouthMos, Option[GmosRoi]]                                      =
+    val explicitRoi: Lens[GmosSouthMos, Option[GmosRoi]]                                        =
       Focus[GmosSouthMos](_.explicitRoi)
-    val defaultWavelengthDithers: Lens[GmosSouthMos, NonEmptyList[WavelengthDither]]          =
+    val defaultWavelengthDithers: Lens[GmosSouthMos, NonEmptyList[WavelengthDither]]            =
       Focus[GmosSouthMos](_.defaultWavelengthDithers)
-    val explicitWavelengthDithers: Lens[GmosSouthMos, Option[NonEmptyList[WavelengthDither]]] =
+    val explicitWavelengthDithers: Lens[GmosSouthMos, Option[NonEmptyList[WavelengthDither]]]   =
       Focus[GmosSouthMos](_.explicitWavelengthDithers)
-    val defaultTelescopeConfigs: Lens[GmosSouthMos, NonEmptyList[TelescopeConfig]]            =
+    val defaultTelescopeConfigs: Lens[GmosSouthMos, NonEmptyList[TelescopeConfigSpec]]          =
       Focus[GmosSouthMos](_.defaultTelescopeConfigs)
-    val explicitTelescopeConfigs: Lens[GmosSouthMos, Option[NonEmptyList[TelescopeConfig]]]   =
+    val explicitTelescopeConfigs: Lens[GmosSouthMos, Option[NonEmptyList[TelescopeConfigSpec]]] =
       Focus[GmosSouthMos](_.explicitTelescopeConfigs)
-    val exposureTimeMode: Lens[GmosSouthMos, ExposureTimeMode]                                =
+    val exposureTimeMode: Lens[GmosSouthMos, ExposureTimeMode]                                  =
       Focus[GmosSouthMos](_.exposureTimeMode)
-    val acquisition: Lens[GmosSouthMos, GmosSouthMos.Acquisition]                             =
+    val acquisition: Lens[GmosSouthMos, GmosSouthMos.Acquisition]                               =
       Focus[GmosSouthMos](_.acquisition)
 
   case class GmosNorthIfu(
@@ -905,26 +905,26 @@ object ObservingMode:
     explicitRoi:               Option[GmosRoi],
     defaultWavelengthDithers:  NonEmptyList[WavelengthDither],
     explicitWavelengthDithers: Option[NonEmptyList[WavelengthDither]],
-    defaultTelescopeConfigs:   NonEmptyList[TelescopeConfig],
-    explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfig]],
+    defaultTelescopeConfigs:   NonEmptyList[TelescopeConfigSpec],
+    explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfigSpec]],
     exposureTimeMode:          ExposureTimeMode,
     acquisition:               GmosNorthIfu.Acquisition
   ) extends ObservingMode(Instrument.GmosNorth.some) derives Eq:
-    val ifuAnalysis: GmosIfuAnalysis                      =
+    val ifuAnalysis: GmosIfuAnalysis                        =
       explicitIfuAnalysis.getOrElse(defaultIfuAnalysis)
-    val xBin: GmosXBinning                                =
+    val xBin: GmosXBinning                                  =
       explicitXBin.getOrElse(defaultXBin)
-    val yBin: GmosYBinning                                =
+    val yBin: GmosYBinning                                  =
       explicitYBin.getOrElse(defaultYBin)
-    val ampReadMode: GmosAmpReadMode                      =
+    val ampReadMode: GmosAmpReadMode                        =
       explicitAmpReadMode.getOrElse(defaultAmpReadMode)
-    val ampGain: GmosAmpGain                              =
+    val ampGain: GmosAmpGain                                =
       explicitAmpGain.getOrElse(defaultAmpGain)
-    val roi: GmosRoi                                      =
+    val roi: GmosRoi                                        =
       explicitRoi.getOrElse(defaultRoi)
-    val wavelengthDithers: NonEmptyList[WavelengthDither] =
+    val wavelengthDithers: NonEmptyList[WavelengthDither]   =
       explicitWavelengthDithers.getOrElse(defaultWavelengthDithers)
-    val telescopeConfigs: NonEmptyList[TelescopeConfig]   =
+    val telescopeConfigs: NonEmptyList[TelescopeConfigSpec] =
       explicitTelescopeConfigs.getOrElse(defaultTelescopeConfigs)
 
     val telescopeConfigPresets: TelescopeConfigPresets =
@@ -997,57 +997,57 @@ object ObservingMode:
 
     given Decoder[GmosNorthIfu] = deriveDecoder
 
-    val initialGrating: Lens[GmosNorthIfu, GmosNorthGrating]                                  =
+    val initialGrating: Lens[GmosNorthIfu, GmosNorthGrating]                                    =
       Focus[GmosNorthIfu](_.initialGrating)
-    val grating: Lens[GmosNorthIfu, GmosNorthGrating]                                         =
+    val grating: Lens[GmosNorthIfu, GmosNorthGrating]                                           =
       Focus[GmosNorthIfu](_.grating)
-    val initialFilter: Lens[GmosNorthIfu, Option[GmosNorthFilter]]                            =
+    val initialFilter: Lens[GmosNorthIfu, Option[GmosNorthFilter]]                              =
       Focus[GmosNorthIfu](_.initialFilter)
-    val filter: Lens[GmosNorthIfu, Option[GmosNorthFilter]]                                   =
+    val filter: Lens[GmosNorthIfu, Option[GmosNorthFilter]]                                     =
       Focus[GmosNorthIfu](_.filter)
-    val initialFpu: Lens[GmosNorthIfu, GmosNorthIfuFpu]                                       =
+    val initialFpu: Lens[GmosNorthIfu, GmosNorthIfuFpu]                                         =
       Focus[GmosNorthIfu](_.initialFpu)
-    val fpu: Lens[GmosNorthIfu, GmosNorthIfuFpu]                                              =
+    val fpu: Lens[GmosNorthIfu, GmosNorthIfuFpu]                                                =
       Focus[GmosNorthIfu](_.fpu)
-    val initialCentralWavelength: Lens[GmosNorthIfu, CentralWavelength]                       =
+    val initialCentralWavelength: Lens[GmosNorthIfu, CentralWavelength]                         =
       Focus[GmosNorthIfu](_.initialCentralWavelength)
-    val centralWavelength: Lens[GmosNorthIfu, CentralWavelength]                              =
+    val centralWavelength: Lens[GmosNorthIfu, CentralWavelength]                                =
       Focus[GmosNorthIfu](_.centralWavelength)
-    val defaultIfuAnalysis: Lens[GmosNorthIfu, GmosIfuAnalysis]                               =
+    val defaultIfuAnalysis: Lens[GmosNorthIfu, GmosIfuAnalysis]                                 =
       Focus[GmosNorthIfu](_.defaultIfuAnalysis)
-    val explicitIfuAnalysis: Lens[GmosNorthIfu, Option[GmosIfuAnalysis]]                      =
+    val explicitIfuAnalysis: Lens[GmosNorthIfu, Option[GmosIfuAnalysis]]                        =
       Focus[GmosNorthIfu](_.explicitIfuAnalysis)
-    val defaultXBin: Lens[GmosNorthIfu, GmosXBinning]                                         =
+    val defaultXBin: Lens[GmosNorthIfu, GmosXBinning]                                           =
       Focus[GmosNorthIfu](_.defaultXBin)
-    val explicitXBin: Lens[GmosNorthIfu, Option[GmosXBinning]]                                =
+    val explicitXBin: Lens[GmosNorthIfu, Option[GmosXBinning]]                                  =
       Focus[GmosNorthIfu](_.explicitXBin)
-    val defaultYBin: Lens[GmosNorthIfu, GmosYBinning]                                         =
+    val defaultYBin: Lens[GmosNorthIfu, GmosYBinning]                                           =
       Focus[GmosNorthIfu](_.defaultYBin)
-    val explicitYBin: Lens[GmosNorthIfu, Option[GmosYBinning]]                                =
+    val explicitYBin: Lens[GmosNorthIfu, Option[GmosYBinning]]                                  =
       Focus[GmosNorthIfu](_.explicitYBin)
-    val defaultAmpReadMode: Lens[GmosNorthIfu, GmosAmpReadMode]                               =
+    val defaultAmpReadMode: Lens[GmosNorthIfu, GmosAmpReadMode]                                 =
       Focus[GmosNorthIfu](_.defaultAmpReadMode)
-    val explicitAmpReadMode: Lens[GmosNorthIfu, Option[GmosAmpReadMode]]                      =
+    val explicitAmpReadMode: Lens[GmosNorthIfu, Option[GmosAmpReadMode]]                        =
       Focus[GmosNorthIfu](_.explicitAmpReadMode)
-    val defaultAmpGain: Lens[GmosNorthIfu, GmosAmpGain]                                       =
+    val defaultAmpGain: Lens[GmosNorthIfu, GmosAmpGain]                                         =
       Focus[GmosNorthIfu](_.defaultAmpGain)
-    val explicitAmpGain: Lens[GmosNorthIfu, Option[GmosAmpGain]]                              =
+    val explicitAmpGain: Lens[GmosNorthIfu, Option[GmosAmpGain]]                                =
       Focus[GmosNorthIfu](_.explicitAmpGain)
-    val defaultRoi: Lens[GmosNorthIfu, GmosRoi]                                               =
+    val defaultRoi: Lens[GmosNorthIfu, GmosRoi]                                                 =
       Focus[GmosNorthIfu](_.defaultRoi)
-    val explicitRoi: Lens[GmosNorthIfu, Option[GmosRoi]]                                      =
+    val explicitRoi: Lens[GmosNorthIfu, Option[GmosRoi]]                                        =
       Focus[GmosNorthIfu](_.explicitRoi)
-    val defaultWavelengthDithers: Lens[GmosNorthIfu, NonEmptyList[WavelengthDither]]          =
+    val defaultWavelengthDithers: Lens[GmosNorthIfu, NonEmptyList[WavelengthDither]]            =
       Focus[GmosNorthIfu](_.defaultWavelengthDithers)
-    val explicitWavelengthDithers: Lens[GmosNorthIfu, Option[NonEmptyList[WavelengthDither]]] =
+    val explicitWavelengthDithers: Lens[GmosNorthIfu, Option[NonEmptyList[WavelengthDither]]]   =
       Focus[GmosNorthIfu](_.explicitWavelengthDithers)
-    val defaultTelescopeConfigs: Lens[GmosNorthIfu, NonEmptyList[TelescopeConfig]]            =
+    val defaultTelescopeConfigs: Lens[GmosNorthIfu, NonEmptyList[TelescopeConfigSpec]]          =
       Focus[GmosNorthIfu](_.defaultTelescopeConfigs)
-    val explicitTelescopeConfigs: Lens[GmosNorthIfu, Option[NonEmptyList[TelescopeConfig]]]   =
+    val explicitTelescopeConfigs: Lens[GmosNorthIfu, Option[NonEmptyList[TelescopeConfigSpec]]] =
       Focus[GmosNorthIfu](_.explicitTelescopeConfigs)
-    val exposureTimeMode: Lens[GmosNorthIfu, ExposureTimeMode]                                =
+    val exposureTimeMode: Lens[GmosNorthIfu, ExposureTimeMode]                                  =
       Focus[GmosNorthIfu](_.exposureTimeMode)
-    val acquisition: Lens[GmosNorthIfu, GmosNorthIfu.Acquisition]                             =
+    val acquisition: Lens[GmosNorthIfu, GmosNorthIfu.Acquisition]                               =
       Focus[GmosNorthIfu](_.acquisition)
 
   case class GmosSouthIfu(
@@ -1073,26 +1073,26 @@ object ObservingMode:
     explicitRoi:               Option[GmosRoi],
     defaultWavelengthDithers:  NonEmptyList[WavelengthDither],
     explicitWavelengthDithers: Option[NonEmptyList[WavelengthDither]],
-    defaultTelescopeConfigs:   NonEmptyList[TelescopeConfig],
-    explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfig]],
+    defaultTelescopeConfigs:   NonEmptyList[TelescopeConfigSpec],
+    explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfigSpec]],
     exposureTimeMode:          ExposureTimeMode,
     acquisition:               GmosSouthIfu.Acquisition
   ) extends ObservingMode(Instrument.GmosSouth.some) derives Eq:
-    val ifuAnalysis: GmosIfuAnalysis                      =
+    val ifuAnalysis: GmosIfuAnalysis                        =
       explicitIfuAnalysis.getOrElse(defaultIfuAnalysis)
-    val xBin: GmosXBinning                                =
+    val xBin: GmosXBinning                                  =
       explicitXBin.getOrElse(defaultXBin)
-    val yBin: GmosYBinning                                =
+    val yBin: GmosYBinning                                  =
       explicitYBin.getOrElse(defaultYBin)
-    val ampReadMode: GmosAmpReadMode                      =
+    val ampReadMode: GmosAmpReadMode                        =
       explicitAmpReadMode.getOrElse(defaultAmpReadMode)
-    val ampGain: GmosAmpGain                              =
+    val ampGain: GmosAmpGain                                =
       explicitAmpGain.getOrElse(defaultAmpGain)
-    val roi: GmosRoi                                      =
+    val roi: GmosRoi                                        =
       explicitRoi.getOrElse(defaultRoi)
-    val wavelengthDithers: NonEmptyList[WavelengthDither] =
+    val wavelengthDithers: NonEmptyList[WavelengthDither]   =
       explicitWavelengthDithers.getOrElse(defaultWavelengthDithers)
-    val telescopeConfigs: NonEmptyList[TelescopeConfig]   =
+    val telescopeConfigs: NonEmptyList[TelescopeConfigSpec] =
       explicitTelescopeConfigs.getOrElse(defaultTelescopeConfigs)
 
     val telescopeConfigPresets: TelescopeConfigPresets =
@@ -1165,57 +1165,57 @@ object ObservingMode:
 
     given Decoder[GmosSouthIfu] = deriveDecoder
 
-    val initialGrating: Lens[GmosSouthIfu, GmosSouthGrating]                                  =
+    val initialGrating: Lens[GmosSouthIfu, GmosSouthGrating]                                    =
       Focus[GmosSouthIfu](_.initialGrating)
-    val grating: Lens[GmosSouthIfu, GmosSouthGrating]                                         =
+    val grating: Lens[GmosSouthIfu, GmosSouthGrating]                                           =
       Focus[GmosSouthIfu](_.grating)
-    val initialFilter: Lens[GmosSouthIfu, Option[GmosSouthFilter]]                            =
+    val initialFilter: Lens[GmosSouthIfu, Option[GmosSouthFilter]]                              =
       Focus[GmosSouthIfu](_.initialFilter)
-    val filter: Lens[GmosSouthIfu, Option[GmosSouthFilter]]                                   =
+    val filter: Lens[GmosSouthIfu, Option[GmosSouthFilter]]                                     =
       Focus[GmosSouthIfu](_.filter)
-    val initialFpu: Lens[GmosSouthIfu, GmosSouthIfuFpu]                                       =
+    val initialFpu: Lens[GmosSouthIfu, GmosSouthIfuFpu]                                         =
       Focus[GmosSouthIfu](_.initialFpu)
-    val fpu: Lens[GmosSouthIfu, GmosSouthIfuFpu]                                              =
+    val fpu: Lens[GmosSouthIfu, GmosSouthIfuFpu]                                                =
       Focus[GmosSouthIfu](_.fpu)
-    val initialCentralWavelength: Lens[GmosSouthIfu, CentralWavelength]                       =
+    val initialCentralWavelength: Lens[GmosSouthIfu, CentralWavelength]                         =
       Focus[GmosSouthIfu](_.initialCentralWavelength)
-    val centralWavelength: Lens[GmosSouthIfu, CentralWavelength]                              =
+    val centralWavelength: Lens[GmosSouthIfu, CentralWavelength]                                =
       Focus[GmosSouthIfu](_.centralWavelength)
-    val defaultIfuAnalysis: Lens[GmosSouthIfu, GmosIfuAnalysis]                               =
+    val defaultIfuAnalysis: Lens[GmosSouthIfu, GmosIfuAnalysis]                                 =
       Focus[GmosSouthIfu](_.defaultIfuAnalysis)
-    val explicitIfuAnalysis: Lens[GmosSouthIfu, Option[GmosIfuAnalysis]]                      =
+    val explicitIfuAnalysis: Lens[GmosSouthIfu, Option[GmosIfuAnalysis]]                        =
       Focus[GmosSouthIfu](_.explicitIfuAnalysis)
-    val defaultXBin: Lens[GmosSouthIfu, GmosXBinning]                                         =
+    val defaultXBin: Lens[GmosSouthIfu, GmosXBinning]                                           =
       Focus[GmosSouthIfu](_.defaultXBin)
-    val explicitXBin: Lens[GmosSouthIfu, Option[GmosXBinning]]                                =
+    val explicitXBin: Lens[GmosSouthIfu, Option[GmosXBinning]]                                  =
       Focus[GmosSouthIfu](_.explicitXBin)
-    val defaultYBin: Lens[GmosSouthIfu, GmosYBinning]                                         =
+    val defaultYBin: Lens[GmosSouthIfu, GmosYBinning]                                           =
       Focus[GmosSouthIfu](_.defaultYBin)
-    val explicitYBin: Lens[GmosSouthIfu, Option[GmosYBinning]]                                =
+    val explicitYBin: Lens[GmosSouthIfu, Option[GmosYBinning]]                                  =
       Focus[GmosSouthIfu](_.explicitYBin)
-    val defaultAmpReadMode: Lens[GmosSouthIfu, GmosAmpReadMode]                               =
+    val defaultAmpReadMode: Lens[GmosSouthIfu, GmosAmpReadMode]                                 =
       Focus[GmosSouthIfu](_.defaultAmpReadMode)
-    val explicitAmpReadMode: Lens[GmosSouthIfu, Option[GmosAmpReadMode]]                      =
+    val explicitAmpReadMode: Lens[GmosSouthIfu, Option[GmosAmpReadMode]]                        =
       Focus[GmosSouthIfu](_.explicitAmpReadMode)
-    val defaultAmpGain: Lens[GmosSouthIfu, GmosAmpGain]                                       =
+    val defaultAmpGain: Lens[GmosSouthIfu, GmosAmpGain]                                         =
       Focus[GmosSouthIfu](_.defaultAmpGain)
-    val explicitAmpGain: Lens[GmosSouthIfu, Option[GmosAmpGain]]                              =
+    val explicitAmpGain: Lens[GmosSouthIfu, Option[GmosAmpGain]]                                =
       Focus[GmosSouthIfu](_.explicitAmpGain)
-    val defaultRoi: Lens[GmosSouthIfu, GmosRoi]                                               =
+    val defaultRoi: Lens[GmosSouthIfu, GmosRoi]                                                 =
       Focus[GmosSouthIfu](_.defaultRoi)
-    val explicitRoi: Lens[GmosSouthIfu, Option[GmosRoi]]                                      =
+    val explicitRoi: Lens[GmosSouthIfu, Option[GmosRoi]]                                        =
       Focus[GmosSouthIfu](_.explicitRoi)
-    val defaultWavelengthDithers: Lens[GmosSouthIfu, NonEmptyList[WavelengthDither]]          =
+    val defaultWavelengthDithers: Lens[GmosSouthIfu, NonEmptyList[WavelengthDither]]            =
       Focus[GmosSouthIfu](_.defaultWavelengthDithers)
-    val explicitWavelengthDithers: Lens[GmosSouthIfu, Option[NonEmptyList[WavelengthDither]]] =
+    val explicitWavelengthDithers: Lens[GmosSouthIfu, Option[NonEmptyList[WavelengthDither]]]   =
       Focus[GmosSouthIfu](_.explicitWavelengthDithers)
-    val defaultTelescopeConfigs: Lens[GmosSouthIfu, NonEmptyList[TelescopeConfig]]            =
+    val defaultTelescopeConfigs: Lens[GmosSouthIfu, NonEmptyList[TelescopeConfigSpec]]          =
       Focus[GmosSouthIfu](_.defaultTelescopeConfigs)
-    val explicitTelescopeConfigs: Lens[GmosSouthIfu, Option[NonEmptyList[TelescopeConfig]]]   =
+    val explicitTelescopeConfigs: Lens[GmosSouthIfu, Option[NonEmptyList[TelescopeConfigSpec]]] =
       Focus[GmosSouthIfu](_.explicitTelescopeConfigs)
-    val exposureTimeMode: Lens[GmosSouthIfu, ExposureTimeMode]                                =
+    val exposureTimeMode: Lens[GmosSouthIfu, ExposureTimeMode]                                  =
       Focus[GmosSouthIfu](_.exposureTimeMode)
-    val acquisition: Lens[GmosSouthIfu, GmosSouthIfu.Acquisition]                             =
+    val acquisition: Lens[GmosSouthIfu, GmosSouthIfu.Acquisition]                               =
       Focus[GmosSouthIfu](_.acquisition)
 
   case class GmosNorthImaging(
@@ -1820,14 +1820,14 @@ object ObservingMode:
     case class Svc(
       defaultExposure:          TimeSpan,
       explicitExposure:         Option[TimeSpan],
-      defaultTelescopeConfigs:  NonEmptyList[TelescopeConfig],
-      explicitTelescopeConfigs: Option[NonEmptyList[TelescopeConfig]]
+      defaultTelescopeConfigs:  NonEmptyList[TelescopeConfigSpec],
+      explicitTelescopeConfigs: Option[NonEmptyList[TelescopeConfigSpec]]
     ) derives Decoder,
           Eq:
       val exposure: TimeSpan =
         explicitExposure.getOrElse(defaultExposure)
 
-      val telescopeConfigs: NonEmptyList[TelescopeConfig] =
+      val telescopeConfigs: NonEmptyList[TelescopeConfigSpec] =
         explicitTelescopeConfigs.getOrElse(defaultTelescopeConfigs)
 
       def isCustomized: Boolean =
@@ -1838,13 +1838,13 @@ object ObservingMode:
         copy(explicitExposure = none, explicitTelescopeConfigs = none)
 
     object Svc:
-      val defaultExposure: Lens[Svc, TimeSpan]                                       =
+      val defaultExposure: Lens[Svc, TimeSpan]                                           =
         Focus[Svc](_.defaultExposure)
-      val explicitExposure: Lens[Svc, Option[TimeSpan]]                              =
+      val explicitExposure: Lens[Svc, Option[TimeSpan]]                                  =
         Focus[Svc](_.explicitExposure)
-      val defaultTelescopeConfigs: Lens[Svc, NonEmptyList[TelescopeConfig]]          =
+      val defaultTelescopeConfigs: Lens[Svc, NonEmptyList[TelescopeConfigSpec]]          =
         Focus[Svc](_.defaultTelescopeConfigs)
-      val explicitTelescopeConfigs: Lens[Svc, Option[NonEmptyList[TelescopeConfig]]] =
+      val explicitTelescopeConfigs: Lens[Svc, Option[NonEmptyList[TelescopeConfigSpec]]] =
         Focus[Svc](_.explicitTelescopeConfigs)
 
       // Client-side defaults for IGRINS-2 SVC.
@@ -2207,7 +2207,7 @@ object ObservingMode:
     filter:                    GnirsFilter,
     initialFpu:                GnirsFpuIfu,
     fpu:                       GnirsFpuIfu,
-    telescopeConfigs:          NonEmptyList[TelescopeConfig],
+    telescopeConfigs:          NonEmptyList[TelescopeConfigSpec],
     initialPrism:              GnirsPrism,
     prism:                     GnirsPrism,
     initialCamera:             GnirsCamera,
@@ -2283,7 +2283,7 @@ object ObservingMode:
       Focus[GnirsIfu](_.initialFpu)
     val fpu: Lens[GnirsIfu, GnirsFpuIfu]                                                      =
       Focus[GnirsIfu](_.fpu)
-    val telescopeConfigs: Lens[GnirsIfu, NonEmptyList[TelescopeConfig]]                       =
+    val telescopeConfigs: Lens[GnirsIfu, NonEmptyList[TelescopeConfigSpec]]                   =
       Focus[GnirsIfu](_.telescopeConfigs)
     val initialPrism: Lens[GnirsIfu, GnirsPrism]                                              =
       Focus[GnirsIfu](_.initialPrism)

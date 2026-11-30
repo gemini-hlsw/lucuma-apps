@@ -6,6 +6,7 @@ package observe.server.tcs
 import cats.syntax.all.*
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.LightSinkName
+import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.StepGuideState
 import lucuma.core.math.Offset
 import lucuma.core.model.sequence.TelescopeConfig
@@ -20,7 +21,7 @@ class TcsSouthSuite extends munit.FunSuite {
         TcsSouth
           .config(
             Instrument.GmosSouth,
-            TelescopeConfig(Offset.Zero, guiding),
+            TelescopeConfig(Offset.Zero, guiding, OffsetPurpose.Object),
             LightPath(LightSource.Sky, LightSinkName.Gmos),
             none,
             none

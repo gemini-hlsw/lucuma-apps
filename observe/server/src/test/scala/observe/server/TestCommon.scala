@@ -32,6 +32,7 @@ import lucuma.core.enums.GmosXBinning
 import lucuma.core.enums.GmosYBinning
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.MosPreImaging
+import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.SequenceType
 import lucuma.core.enums.Site
 import lucuma.core.enums.SkyBackground
@@ -355,7 +356,7 @@ object TestCommon {
   val stepCfg1: StepConfig = StepConfig.Science
 
   val telescopeCfg1: CoreTelescopeConfig =
-    CoreTelescopeConfig(Offset.Zero, StepGuideState.Enabled)
+    CoreTelescopeConfig(Offset.Zero, StepGuideState.Enabled, OffsetPurpose.Object)
 
   val defaultTargetEnvironment: TargetEnvironment =
     TargetEnvironment(

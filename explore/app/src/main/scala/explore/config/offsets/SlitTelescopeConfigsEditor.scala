@@ -13,7 +13,7 @@ import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.SlitOffsetPreset
 import lucuma.core.model.SlitTelescopeConfigs
-import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.core.util.Display
 import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
@@ -46,16 +46,16 @@ object SlitTelescopeConfigsEditor:
       // The preset is not stored on the odb
       val activePreset: Option[P] = props.presets.keyOf(value.get)
 
-      val alongSlitView: Option[View[NonEmptyList[TelescopeConfig]]] =
+      val alongSlitView: Option[View[NonEmptyList[TelescopeConfigSpec]]] =
         value
           .zoom(SlitTelescopeConfigs.alongSlit.andThen(SlitTelescopeConfigs.AlongSlit.value))
-          .zoom(_.map(_.toTelescopeConfig))(mod =>
+          .zoom(_.map(_.toTelescopeConfigSpec))(mod =>
             alongSlitTcs =>
-              mod(alongSlitTcs.map(_.toTelescopeConfig)).map(_.toTelescopeConfigAlongSlit)
+              mod(alongSlitTcs.map(_.toTelescopeConfigSpec)).map(_.toTelescopeConfigAlongSlit)
           )
           .toOptionView
 
-      val toSkyView: Option[View[NonEmptyList[TelescopeConfig]]] =
+      val toSkyView: Option[View[NonEmptyList[TelescopeConfigSpec]]] =
         value
           .zoom(SlitTelescopeConfigs.toSky.andThen(SlitTelescopeConfigs.ToSky.value))
           .toOptionView

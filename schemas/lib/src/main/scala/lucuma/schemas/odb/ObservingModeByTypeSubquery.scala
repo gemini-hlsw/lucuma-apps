@@ -109,8 +109,8 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             explicitRoi
             defaultWavelengthDithers $WavelengthDitherSubquery
             explicitWavelengthDithers $WavelengthDitherSubquery
-            defaultTelescopeConfigs $TelescopeConfigSubquery
-            explicitTelescopeConfigs $TelescopeConfigSubquery
+            defaultTelescopeConfigs $TelescopeConfigSpecSubquery
+            explicitTelescopeConfigs $TelescopeConfigSpecSubquery
             exposureTimeMode $ExposureTimeModeSubquery
             acquisition {
               defaultFilter
@@ -143,8 +143,8 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             explicitRoi
             defaultWavelengthDithers $WavelengthDitherSubquery
             explicitWavelengthDithers $WavelengthDitherSubquery
-            defaultTelescopeConfigs $TelescopeConfigSubquery
-            explicitTelescopeConfigs $TelescopeConfigSubquery
+            defaultTelescopeConfigs $TelescopeConfigSpecSubquery
+            explicitTelescopeConfigs $TelescopeConfigSpecSubquery
             exposureTimeMode $ExposureTimeModeSubquery
             acquisition {
               defaultFilter
@@ -175,8 +175,8 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             explicitRoi
             defaultWavelengthDithers $WavelengthDitherSubquery
             explicitWavelengthDithers $WavelengthDitherSubquery
-            defaultTelescopeConfigs $TelescopeConfigSubquery
-            explicitTelescopeConfigs $TelescopeConfigSubquery
+            defaultTelescopeConfigs $TelescopeConfigSpecSubquery
+            explicitTelescopeConfigs $TelescopeConfigSpecSubquery
             exposureTimeMode $ExposureTimeModeSubquery
             acquisition {
               defaultFilter
@@ -209,8 +209,8 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             explicitRoi
             defaultWavelengthDithers $WavelengthDitherSubquery
             explicitWavelengthDithers $WavelengthDitherSubquery
-            defaultTelescopeConfigs $TelescopeConfigSubquery
-            explicitTelescopeConfigs $TelescopeConfigSubquery
+            defaultTelescopeConfigs $TelescopeConfigSpecSubquery
+            explicitTelescopeConfigs $TelescopeConfigSpecSubquery
             exposureTimeMode $ExposureTimeModeSubquery
             acquisition {
               defaultFilter
@@ -343,8 +343,8 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             svc {
               defaultExposure $TimeSpanSubquery
               explicitExposure $TimeSpanSubquery
-              defaultTelescopeConfigs $TelescopeConfigSubquery
-              explicitTelescopeConfigs $TelescopeConfigSubquery
+              defaultTelescopeConfigs $TelescopeConfigSpecSubquery
+              explicitTelescopeConfigs $TelescopeConfigSpecSubquery
             }
             defaultTelescopeConfigs $SlitTelescopeConfigsSubquery
             explicitTelescopeConfigs $SlitTelescopeConfigsSubquery
@@ -431,7 +431,7 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             filter
             fpu
             initialFpu
-            telescopeConfigs $TelescopeConfigSubquery
+            telescopeConfigs $TelescopeConfigSpecSubquery
             prism
             camera
             centralWavelengths {

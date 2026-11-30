@@ -76,6 +76,7 @@ query {
                       }
                     }
                     guiding
+                    purpose
                   }
                   observeClass
                   qaState
