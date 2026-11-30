@@ -7,7 +7,6 @@ import cats.syntax.all.*
 import coulomb.syntax.*
 import eu.timepit.refined.types.numeric.PosInt
 import eu.timepit.refined.types.string.NonEmptyString
-import giapi.enums.GiapiStatusApply.*
 import lucuma.core.enums.Band
 import lucuma.core.enums.GalaxySpectrum
 import lucuma.core.enums.GhostBinning
@@ -35,6 +34,7 @@ import lucuma.core.syntax.timespan.*
 import lucuma.core.util.TimeSpan
 import lucuma.refined.*
 import observe.model.CurrentConditions
+import observe.server.ghost.GhostApplyItem.*
 
 import java.time.temporal.ChronoUnit
 import java.util.Locale
