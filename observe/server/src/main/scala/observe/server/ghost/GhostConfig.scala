@@ -9,8 +9,6 @@ import eu.timepit.refined.types.numeric.PosInt
 import giapi.client.GiapiConfig
 import giapi.client.commands.Configuration
 import giapi.client.syntax.all.*
-import giapi.enums.GiapiStatusApply
-import giapi.enums.GiapiStatusApply.*
 import lucuma.core
 import lucuma.core.enums.Band
 import lucuma.core.enums.GhostIfu1FiberAgitator
@@ -34,6 +32,7 @@ import observe.common.ObsQueriesGql.ObsQuery.Data.Observation.TargetEnvironment
 import observe.model.CurrentConditions
 import observe.server.Length
 import observe.server.ObserveFailure
+import observe.server.ghost.GhostApplyItem.*
 import observe.server.ghost.given
 
 import scala.annotation.unused
@@ -85,7 +84,7 @@ sealed trait GhostConfig extends GhostLUT {
 
   def userTargetsConfig: Configuration =
     userTargets.zipWithIndex.map(Function.tupled(targetConfig)).combineAll |+|
-      giapiConfig(GiapiStatusApply.GhostUserTargetCount, userTargets.length)
+      giapiConfig(GhostApplyItem.GhostUserTargetCount, userTargets.length)
 
   def ifuNone(ifuNum: IFUNum): Configuration =
     giapiConfig(ifuNum.targetItem, IFUTargetType.NoTarget: IFUTargetType) |+|
@@ -332,7 +331,7 @@ sealed trait GhostConfig extends GhostLUT {
 
 object GhostConfig {
 
-  def giapiConfig[A: GiapiConfig](app: GiapiStatusApply, value: A): Configuration =
+  def giapiConfig[A: GiapiConfig](app: GhostApplyItem, value: A): Configuration =
     Configuration.single(app.applyItem, value.configValue)
 
   private[ghost] def ifuConfig(
@@ -386,7 +385,7 @@ object GhostConfig {
       giapiConfig(ifuNum.bundleItem, bundleConfig)
   }
 
-  val UserTargetsApply: Map[Int, (GiapiStatusApply, GiapiStatusApply, GiapiStatusApply)] =
+  val UserTargetsApply: Map[Int, (GhostApplyItem, GhostApplyItem, GhostApplyItem)] =
     Map(
       1 -> ((GhostUserTarget1Name, GhostUserTarget1CoordsRADeg, GhostUserTarget1CoordsDecDeg)),
       2 -> ((GhostUserTarget2Name, GhostUserTarget2CoordsRADeg, GhostUserTarget2CoordsDecDeg)),

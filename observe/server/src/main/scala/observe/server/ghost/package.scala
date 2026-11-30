@@ -6,8 +6,6 @@ package observe.server.ghost
 import cats.Eq
 import cats.implicits.*
 import giapi.client.GiapiConfig
-import giapi.enums.GiapiStatusApply
-import giapi.enums.GiapiStatusApply.*
 import lucuma.core.enums
 import lucuma.core.enums.GhostBinning
 import lucuma.core.enums.GhostIfu1FiberAgitator
@@ -16,6 +14,7 @@ import lucuma.core.enums.GhostReadMode
 import lucuma.core.enums.StepType
 import lucuma.core.model.sequence.StepConfig
 import lucuma.core.util.Enumerated
+import observe.server.ghost.GhostApplyItem.*
 
 enum FiberAgitator(val tag: String) derives Enumerated {
   case On extends FiberAgitator("On")
@@ -67,17 +66,17 @@ enum IFUNum(val tag: String, val ifuNum: Int) derives Enumerated {
 
   val ifuStr: String = s"ghost:cc:cu:ifu$ifuNum"
 
-  def demandItem: GiapiStatusApply = this match {
+  def demandItem: GhostApplyItem = this match {
     case IFUNum.IFU1 => GhostIFU1Type
     case IFUNum.IFU2 => GhostIFU2Type
   }
 
-  def bundleItem: GiapiStatusApply = this match {
+  def bundleItem: GhostApplyItem = this match {
     case IFUNum.IFU1 => GhostIFU1Bundle
     case IFUNum.IFU2 => GhostIFU2Bundle
   }
 
-  def targetItem: GiapiStatusApply = this match {
+  def targetItem: GhostApplyItem = this match {
     case IFUNum.IFU1 => GhostIFU1Target
     case IFUNum.IFU2 => GhostIFU2Target
   }
