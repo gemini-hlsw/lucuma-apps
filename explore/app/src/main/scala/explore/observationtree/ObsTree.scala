@@ -359,10 +359,12 @@ object ObsTree:
             ctx
           ).runAsync
 
+        // Ignored while another insert or duplicate is running.
         def requestGroupDuplicate(group: Group): Callback =
           props.observationsAndGroups.get.sequenceCopyChoices(group.id) match
-            case Nil     => duplicateGroupCB(group, CloneSequenceMode.None)
-            case choices => duplicatingGroup.set(GroupSequenceCopy(group, choices).some)
+            case _ if adding.get.value => Callback.empty
+            case Nil                   => duplicateGroupCB(group, CloneSequenceMode.None)
+            case choices               => duplicatingGroup.set(GroupSequenceCopy(group, choices).some)
 
         def onDragDrop(
           payload: BaseEventPayload[Either[Observation, Group], Either[Observation, Group]]
@@ -608,7 +610,12 @@ object ObsTree:
             none,
             onChoose = choice =>
               duplicatingGroup.set(none) >>
-                duplicatingGroup.get.foldMap(gc => duplicateGroupCB(gc.group, choice)),
+                duplicatingGroup.get.foldMap: gc =>
+                  // The group may have moved while the dialog was open.
+                  val current: Group =
+                    props.observationsAndGroups.get.groups.getOrElse(gc.group.id, gc.group)
+                  duplicateGroupCB(current, choice)
+            ,
             onCancel = duplicatingGroup.set(none),
             groupCopy = duplicatingGroup.get
           )

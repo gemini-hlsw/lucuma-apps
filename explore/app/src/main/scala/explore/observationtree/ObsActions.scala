@@ -247,6 +247,7 @@ object ObsActions:
                 else snapshot.fold(oag)(oag.addClone),
       onSet = ids => (_, _) => focusGroup(ids.root).toAsync,
       onRestore = ids =>
+        // `oag` is the model before the restore is applied.
         (oag, _) =>
           if oag.groups.contains(ids.root) then
             odbApi.deleteGroupWithContents(ids.root) >>

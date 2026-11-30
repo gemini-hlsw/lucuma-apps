@@ -3,8 +3,9 @@
 
 package explore.services
 
-import cats.MonadThrow
+import cats.effect.Async
 import cats.effect.Resource
+import cats.effect.syntax.all.*
 import cats.syntax.all.*
 import clue.StreamingClient
 import clue.data.syntax.*
@@ -23,8 +24,11 @@ import queries.common.ProgramQueriesGQL.GroupEditSubscription
 import queries.common.ProgramQueriesGQL.ProgramGroupsQuery
 import queries.common.ProgramSummaryQueriesGQL.GroupTimeRangeQuery
 
-trait OdbGroupApiImpl[F[_]: MonadThrow](using StreamingClient[F, ObservationDB]):
+trait OdbGroupApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]):
   self: OdbApiHelper[F] & OdbObservationApiImpl[F] =>
+
+  // How many observations of a cloned group are hydrated at once.
+  private val HydrationParallelism: Int = 8
 
   def moveGroup(
     groupId:          Group.Id,
@@ -98,7 +102,7 @@ trait OdbGroupApiImpl[F[_]: MonadThrow](using StreamingClient[F, ObservationDB])
           result.contents.allElements
         elements
           .flatMap(_.observation)
-          .traverse(hydrateObservingMode)
+          .parTraverseN(HydrationParallelism)(hydrateObservingMode)
           .map: observations =>
             GroupClone(result.newGroup, elements.flatMap(_.group), observations)
 
