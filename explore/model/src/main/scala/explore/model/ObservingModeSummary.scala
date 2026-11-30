@@ -185,10 +185,12 @@ enum ObservingModeSummary derives Order:
     repeats: PosInt
   )                                                        extends ObservingModeSummary
   case Visitor(
-    mode:              VisitorObservingModeType,
-    centralWavelength: CentralWavelength,
-    agsDiameter:       Angle,
-    name:              Option[NonEmptyString]
+    mode:               VisitorObservingModeType,
+    centralWavelength:  CentralWavelength,
+    agsDiameter:        Angle,
+    scienceFovDiameter: Angle,
+    name:               Option[NonEmptyString],
+    totalRequestTime:   Option[TimeSpan]
   )                                                        extends ObservingModeSummary
   case KeckExchange(
     keckInstrument: KeckInstrument
@@ -218,7 +220,7 @@ enum ObservingModeSummary derives Order:
     case GnirsSpectroscopy(fpu = GnirsFpu.Spectroscopy.Ifu(_))  => ObservingModeType.GnirsIfu
     case GhostIfu(_, _, _, _)                                   => ObservingModeType.GhostIfu
     case ScorpioLongSlit(_, _, _, _, _, _)                      => ObservingModeType.ScorpioLongSlit
-    case Visitor(mode, _, _, _)                                 => mode
+    case Visitor(mode, _, _, _, _, _)                           => mode
     case KeckExchange(_)                                        => ObservingModeType.ExchangeKeck
     case SubaruExchange(_)                                      => ObservingModeType.ExchangeSubaru
     case DaytimeCalibration(_)                                  => ObservingModeType.DaytimeCalibration
@@ -394,13 +396,21 @@ enum ObservingModeSummary derives Order:
           repeats = repeats.assign
         )
       )
-    case Visitor(mode, centralWavelength, agsDiameter, name)                               =>
+    case Visitor(mode,
+                 centralWavelength,
+                 agsDiameter,
+                 scienceFovDiameter,
+                 name,
+                 totalRequestTime
+        ) =>
       ObservingModeInput.Visitor(
         VisitorInput(
           mode = mode.assign,
           centralWavelength = centralWavelength.value.toInput.assign,
           agsDiameter = agsDiameter.toInput.assign,
-          name = name.orUnassign
+          scienceFovDiameter = scienceFovDiameter.toInput.assign,
+          name = name.orUnassign,
+          totalRequestTime = totalRequestTime.map(_.toInput).orUnassign
         )
       )
     case KeckExchange(keckInstrument)                                                      =>
@@ -520,11 +530,11 @@ enum ObservingModeSummary derives Order:
         s"GHOST IFU ${resolutionMode.shortName}\n${steps.value} steps\nBlue: ${blue.summary}\nRed: ${red.summary}"
       case ScorpioLongSlit(fpu, g, r, i, z, repeats)                                         =>
         s"SCORPIO Longslit ${fpu.shortName}\n${repeats.value} repeats\ng: ${g.formatSpec}\nr: ${r.formatSpec}\ni: ${i.formatSpec}\nz: ${z.formatSpec}"
-      case Visitor(VisitorObservingModeType.VisitorNorth, _, _, Some(name))                  =>
+      case Visitor(VisitorObservingModeType.VisitorNorth, _, _, _, Some(name), _)            =>
         s"Gemini North Visitor: ${name.value}"
-      case Visitor(VisitorObservingModeType.VisitorSouth, _, _, Some(name))                  =>
+      case Visitor(VisitorObservingModeType.VisitorSouth, _, _, _, Some(name), _)            =>
         s"Gemini South Visitor: ${name.value}"
-      case Visitor(mode, _, _, _)                                                            =>
+      case Visitor(mode, _, _, _, _, _)                                                      =>
         mode.shortName
       case KeckExchange(keckInstrument)                                                      =>
         s"Keck Exchange: ${keckInstrument.longName}"
@@ -667,7 +677,14 @@ object ObservingModeSummary:
       case s: ObservingMode.ScorpioLongSlit    =>
         ScorpioLongSlit(s.fpu, s.g, s.r, s.i, s.z, s.repeats)
       case v: ObservingMode.Visitor            =>
-        Visitor(v.mode, v.centralWavelength, v.agsDiameter, v.name)
+        Visitor(
+          v.mode,
+          v.centralWavelength,
+          v.agsDiameter,
+          v.scienceFovDiameter,
+          v.name,
+          v.totalRequestTime
+        )
       case k: ObservingMode.KeckExchange       =>
         KeckExchange(k.keckInstrument)
       case s: ObservingMode.SubaruExchange     =>
@@ -735,11 +752,11 @@ object ObservingModeSummary:
       s"GHOST IFU ${resolutionMode.shortName}"
     case ScorpioLongSlit(fpu = fpu)                                                      =>
       s"SCORPIO Longslit ${fpu.shortName}"
-    case Visitor(VisitorObservingModeType.VisitorNorth, _, _, Some(name))                =>
+    case Visitor(VisitorObservingModeType.VisitorNorth, _, _, _, Some(name), _)          =>
       s"Gemini North Visitor: ${name.value}"
-    case Visitor(VisitorObservingModeType.VisitorSouth, _, _, Some(name))                =>
+    case Visitor(VisitorObservingModeType.VisitorSouth, _, _, _, Some(name), _)          =>
       s"Gemini South Visitor: ${name.value}"
-    case Visitor(mode, _, _, _)                                                          =>
+    case Visitor(mode, _, _, _, _, _)                                                    =>
       mode.shortName
     case KeckExchange(keckInstrument)                                                    =>
       s"Keck Exchange: ${keckInstrument.longName}"
@@ -766,4 +783,12 @@ object ObservingModeSummary:
 
   object Visitor:
     given Order[Visitor] =
-      Order.by(x => (x.mode, x.centralWavelength.value, x.agsDiameter.toMicroarcseconds, x.name))
+      Order.by(x =>
+        (x.mode,
+         x.centralWavelength.value,
+         x.agsDiameter.toMicroarcseconds,
+         x.scienceFovDiameter.toMicroarcseconds,
+         x.name,
+         x.totalRequestTime
+        )
+      )
