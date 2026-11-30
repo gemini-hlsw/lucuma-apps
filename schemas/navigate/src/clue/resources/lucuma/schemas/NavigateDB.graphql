@@ -285,6 +285,14 @@ enum GuideProbe {
   GMOS_OIWFS
   FLAMINGOS2_OIWFS
   ALTAIR_AOWFS
+  """
+  No probe: the observation is taken without a guide star.  Only ever an
+  explicit choice, never a default.  No guide star is searched for or required,
+  and every step of the acquisition and science sequences is produced with
+  guiding disabled, whatever guiding the steps themselves ask for.  Cannot be
+  combined with Altair.
+  """
+  UNGUIDED
 }
 "Instrument"
 enum Instrument {
