@@ -9,17 +9,17 @@ import io.circe.Decoder
 import io.circe.DecodingFailure
 import lucuma.core.enums.SlitOffsetMode
 import lucuma.core.model.SlitTelescopeConfigs
-import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.model.sequence.TelescopeConfigAlongSlit
-import lucuma.odb.json.stepconfig.given
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.odb.json.telescopeConfigAlongSlit.decoder.given
+import lucuma.odb.json.telescopeConfigSpec.decoder.given
 
 trait SlitTelescopeConfigsDecoders:
   given Decoder[SlitTelescopeConfigs] = Decoder.instance: c =>
     for
       offsetMode <- c.downField("offsetMode").as[SlitOffsetMode]
       alongSlit  <- c.downField("alongSlit").as[Option[NonEmptyList[TelescopeConfigAlongSlit]]]
-      toSky      <- c.downField("toSky").as[Option[NonEmptyList[TelescopeConfig]]]
+      toSky      <- c.downField("toSky").as[Option[NonEmptyList[TelescopeConfigSpec]]]
       configs    <- (offsetMode, alongSlit, toSky) match
                       case (SlitOffsetMode.NodAlongSlit, Some(as), None) =>
                         SlitTelescopeConfigs.AlongSlit(as).asRight

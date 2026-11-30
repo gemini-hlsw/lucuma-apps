@@ -28,10 +28,10 @@ import lucuma.core.model.TelluricType
 import lucuma.core.model.arb.ArbExposureTimeMode
 import lucuma.core.model.arb.ArbTelluricType
 import lucuma.core.model.sequence.StepConfig
-import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.core.model.sequence.arb.ArbSlitTelescopeConfigs
 import lucuma.core.model.sequence.arb.ArbStepConfig
-import lucuma.core.model.sequence.arb.ArbTelescopeConfig
+import lucuma.core.model.sequence.arb.ArbTelescopeConfigSpec
 import lucuma.core.model.sequence.flamingos2.Flamingos2AcquisitionMode
 import lucuma.core.model.sequence.flamingos2.Flamingos2DynamicConfig
 import lucuma.core.model.sequence.flamingos2.arb.ArbFlamingos2AcquisitionMode
@@ -95,7 +95,7 @@ trait ArbObservingMode {
   import ArbGnirsAcquisitionMode.given
   import ArbOffset.given
   import ArbSlitTelescopeConfigs.given
-  import ArbTelescopeConfig.given
+  import ArbTelescopeConfigSpec.given
   import ArbTelluricType.given
   import ArbTimeSpan.given
   import ArbWavelength.given
@@ -500,8 +500,8 @@ trait ArbObservingMode {
         explicitRoi               <- arbitrary[Option[GmosRoi]]
         defaultWavelengthDithers  <- arbitrary[NonEmptyList[WavelengthDither]]
         explicitWavelengthDithers <- arbitrary[Option[NonEmptyList[WavelengthDither]]]
-        defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfig]]
-        explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfig]]]
+        defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfigSpec]]
+        explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfigSpec]]]
         exposureTimeMode          <- arbitrary[ExposureTimeMode]
         acquisition               <- arbitrary[ObservingMode.GmosNorthIfu.Acquisition]
       yield ObservingMode.GmosNorthIfu(
@@ -595,8 +595,8 @@ trait ArbObservingMode {
         explicitRoi               <- arbitrary[Option[GmosRoi]]
         defaultWavelengthDithers  <- arbitrary[NonEmptyList[WavelengthDither]]
         explicitWavelengthDithers <- arbitrary[Option[NonEmptyList[WavelengthDither]]]
-        defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfig]]
-        explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfig]]]
+        defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfigSpec]]
+        explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfigSpec]]]
         exposureTimeMode          <- arbitrary[ExposureTimeMode]
         acquisition               <- arbitrary[ObservingMode.GmosSouthIfu.Acquisition]
       yield ObservingMode.GmosSouthIfu(
@@ -658,8 +658,8 @@ trait ArbObservingMode {
         explicitRoi               <- arbitrary[Option[GmosRoi]]
         defaultWavelengthDithers  <- arbitrary[NonEmptyList[WavelengthDither]]
         explicitWavelengthDithers <- arbitrary[Option[NonEmptyList[WavelengthDither]]]
-        defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfig]]
-        explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfig]]]
+        defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfigSpec]]
+        explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfigSpec]]]
         exposureTimeMode          <- arbitrary[ExposureTimeMode]
         acquisition               <- arbitrary[ObservingMode.GmosNorthMos.Acquisition]
       yield ObservingMode.GmosNorthMos(
@@ -715,8 +715,8 @@ trait ArbObservingMode {
         explicitRoi               <- arbitrary[Option[GmosRoi]]
         defaultWavelengthDithers  <- arbitrary[NonEmptyList[WavelengthDither]]
         explicitWavelengthDithers <- arbitrary[Option[NonEmptyList[WavelengthDither]]]
-        defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfig]]
-        explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfig]]]
+        defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfigSpec]]
+        explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfigSpec]]]
         exposureTimeMode          <- arbitrary[ExposureTimeMode]
         acquisition               <- arbitrary[ObservingMode.GmosSouthMos.Acquisition]
       yield ObservingMode.GmosSouthMos(
@@ -770,8 +770,8 @@ trait ArbObservingMode {
        Option[GmosRoi],
        NonEmptyList[WavelengthDither],
        Option[NonEmptyList[WavelengthDither]],
-       NonEmptyList[TelescopeConfig],
-       (Option[NonEmptyList[TelescopeConfig]],
+       NonEmptyList[TelescopeConfigSpec],
+       (Option[NonEmptyList[TelescopeConfigSpec]],
         ExposureTimeMode,
         GmosMosAcquisitionType,
         ObservingMode.GmosNorthMos.Acquisition
@@ -826,8 +826,8 @@ trait ArbObservingMode {
        Option[GmosRoi],
        NonEmptyList[WavelengthDither],
        Option[NonEmptyList[WavelengthDither]],
-       NonEmptyList[TelescopeConfig],
-       (Option[NonEmptyList[TelescopeConfig]],
+       NonEmptyList[TelescopeConfigSpec],
+       (Option[NonEmptyList[TelescopeConfigSpec]],
         ExposureTimeMode,
         GmosMosAcquisitionType,
         ObservingMode.GmosSouthMos.Acquisition
@@ -1412,8 +1412,8 @@ trait ArbObservingMode {
       for {
         defaultExposure          <- arbitrary[TimeSpan]
         explicitExposure         <- arbitrary[Option[TimeSpan]]
-        defaultTelescopeConfigs  <- arbitrary[NonEmptyList[TelescopeConfig]]
-        explicitTelescopeConfigs <- arbitrary[Option[NonEmptyList[TelescopeConfig]]]
+        defaultTelescopeConfigs  <- arbitrary[NonEmptyList[TelescopeConfigSpec]]
+        explicitTelescopeConfigs <- arbitrary[Option[NonEmptyList[TelescopeConfigSpec]]]
       } yield ObservingMode.Igrins2LongSlit.Svc(
         defaultExposure,
         explicitExposure,
@@ -1426,8 +1426,8 @@ trait ArbObservingMode {
     Cogen[
       (TimeSpan,
        Option[TimeSpan],
-       NonEmptyList[TelescopeConfig],
-       Option[NonEmptyList[TelescopeConfig]]
+       NonEmptyList[TelescopeConfigSpec],
+       Option[NonEmptyList[TelescopeConfigSpec]]
       )
     ].contramap(s =>
       (s.defaultExposure, s.explicitExposure, s.defaultTelescopeConfigs, s.explicitTelescopeConfigs)
@@ -1659,7 +1659,7 @@ trait ArbObservingMode {
         filter                    <- arbitrary[GnirsFilter]
         initialFpu                <- arbitrary[GnirsFpuIfu]
         fpu                       <- arbitrary[GnirsFpuIfu]
-        telescopeConfigs          <- arbitrary[NonEmptyList[TelescopeConfig]]
+        telescopeConfigs          <- arbitrary[NonEmptyList[TelescopeConfigSpec]]
         initialPrism              <- arbitrary[GnirsPrism]
         prism                     <- arbitrary[GnirsPrism]
         initialCamera             <- arbitrary[GnirsCamera]
@@ -1706,7 +1706,7 @@ trait ArbObservingMode {
     Cogen[
       ((GnirsGrating, GnirsGrating),
        (GnirsFilter, GnirsFilter),
-       (GnirsFpuIfu, GnirsFpuIfu, List[TelescopeConfig]),
+       (GnirsFpuIfu, GnirsFpuIfu, List[TelescopeConfigSpec]),
        (GnirsPrism, GnirsPrism),
        (GnirsCamera, GnirsCamera),
        (NonEmptyList[ObservingMode.GnirsCentralWavelengthConfig],

@@ -124,7 +124,7 @@ class ObservingModeSuite extends FunSuite:
         assertEquals(s.r, etm(10, 2, 622))
         assertEquals(s.i, etm(20, 1, 755))
         assertEquals(s.z, etm(20, 1, 889))
-        assertEquals(s.defaultTelescopeConfigs.telescopeConfigs.length, 4)
+        assertEquals(s.defaultTelescopeConfigs.specs.length, 4)
         assertEquals(s.explicitTelescopeConfigs, explicitConfigs.some)
         assertEquals(s.telescopeConfigs, explicitConfigs)
         assertEquals(s.repeats.value, 3)

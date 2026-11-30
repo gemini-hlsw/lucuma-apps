@@ -18,10 +18,8 @@ object SlitTelescopeConfigsSubquery
           alongSlit {
            q $AngleSubquery
            guiding
+           explicitPurpose
           }
-          toSky {
-            offset $OffsetSubquery
-            guiding
-          }
+          toSky $TelescopeConfigSpecSubquery
         }
       """

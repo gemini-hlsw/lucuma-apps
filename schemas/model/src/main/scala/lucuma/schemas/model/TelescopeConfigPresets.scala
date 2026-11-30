@@ -6,7 +6,7 @@ package lucuma.schemas.model
 import cats.data.NonEmptyList
 import lucuma.core.enums.*
 import lucuma.core.model.SlitTelescopeConfigs
-import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.core.model.sequence.flamingos2
 import lucuma.core.model.sequence.gmos
 import lucuma.core.model.sequence.gnirs
@@ -15,7 +15,7 @@ import lucuma.core.model.sequence.igrins2
 import lucuma.core.model.sequence.scorpio
 
 /** Plain positions, for modes with no slit to nod along. */
-type TelescopeConfigPresets = PresetList[String, NonEmptyList[TelescopeConfig]]
+type TelescopeConfigPresets = PresetList[String, NonEmptyList[TelescopeConfigSpec]]
 
 /** Along-slit or to-sky patterns, keyed by the instrument's preset enum. */
 type SlitTelescopeConfigPresets[P] = PresetList[P, SlitTelescopeConfigs]
@@ -62,5 +62,5 @@ object TelescopeConfigPresets:
     PresetList(gmos.ifu.southTelescopeConfigPresets(fpu))
 
   /** A MOS mask has no single slit to nod along, so the only preset is the default. */
-  def gmosMos(defaultConfigs: NonEmptyList[TelescopeConfig]): TelescopeConfigPresets =
+  def gmosMos(defaultConfigs: NonEmptyList[TelescopeConfigSpec]): TelescopeConfigPresets =
     PresetList(NonEmptyList.one("Default" -> defaultConfigs))

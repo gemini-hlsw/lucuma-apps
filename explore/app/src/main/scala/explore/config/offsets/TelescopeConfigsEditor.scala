@@ -9,7 +9,7 @@ import crystal.react.*
 import explore.Icons
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
-import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.react.SizePx
 import lucuma.react.common.*
 import lucuma.react.primereact.Button
@@ -25,7 +25,7 @@ import scala.collection.immutable.SortedSet
 import scalajs.js
 
 final case class TelescopeConfigsEditor(
-  telescopeConfigs: View[NonEmptyList[TelescopeConfig]],
+  telescopeConfigs: View[NonEmptyList[TelescopeConfigSpec]],
   pEnabled:         Boolean = true,
   maxOffsets:       Int = Int.MaxValue,
   readonly:         Boolean = false,
@@ -62,7 +62,7 @@ object TelescopeConfigsEditor
                            virtualizer.scrollToIndex(n - 1, TelescopeConfigsEditor.ScrollToEnd)
                          scrollToEnd.get.flatMap(b => (scroll >> scrollToEnd.set(false)).when_(b))
       yield
-        val views: Vector[View[TelescopeConfig]] =
+        val views: Vector[View[TelescopeConfigSpec]] =
           props.telescopeConfigs.toNelOfViews.toList.toVector
 
         val (_, paddingBefore, paddingAfter) = virtualOffsets(virtualizer, js.undefined)
@@ -104,7 +104,7 @@ object TelescopeConfigsEditor
                         NonEmptyList
                           .fromList:
                             configs.take(idx) ++ configs.toList.drop(idx + 1)
-                          .getOrElse(NonEmptyList.one(TelescopeConfig.Default)),
+                          .getOrElse(NonEmptyList.one(TelescopeConfigSpec.Default)),
                       readonly = props.readonly
                     )
                   )
@@ -118,8 +118,9 @@ object TelescopeConfigsEditor
             tooltip = "Add Offset",
             text = true,
             clazz = LucumaPrimeStyles.FormField |+| TelescopeConfigEditorStyles.AddOffset,
-            onClick =
-              scrollToEnd.set(true) >> props.telescopeConfigs.mod(_.append(TelescopeConfig.Default))
+            onClick = scrollToEnd.set(true) >> props.telescopeConfigs.mod(
+              _.append(TelescopeConfigSpec.Default)
+            )
           ).mini.compact
         )
     ):

@@ -13,11 +13,13 @@ import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.*
 import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.react.common.*
 import lucuma.refined.*
 import lucuma.schemas.model.TelescopeConfigGenerator
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
+import monocle.Lens
 
 final case class TelescopeConfigGeneratorEditor(
   id:          NonEmptyString,
@@ -62,7 +64,7 @@ object TelescopeConfigGeneratorEditor
         <.div(ExploreStyles.TelescopeConfigGeneratorOffsets)(
           explicitOpt.map: explicit =>
             TelescopeConfigsEditor(
-              telescopeConfigs = explicit,
+              telescopeConfigs = explicit.zoom(TelescopeConfigGeneratorEditor.positions),
               maxOffsets = props.maxExplicit,
               readonly = props.readonly,
               idPrefix = props.id.value
@@ -135,4 +137,14 @@ object TelescopeConfigGeneratorEditor
           }
         )
       )
-    })
+    }):
+
+  /**
+   * Enumerated positions as the offsets editor sees them. An enumerated position takes its purpose
+   * from its list (object or sky offsets), so the editor leaves it alone and it's kept on the way
+   * back.
+   */
+  private val positions: Lens[NonEmptyList[TelescopeConfig], NonEmptyList[TelescopeConfigSpec]] =
+    Lens[NonEmptyList[TelescopeConfig], NonEmptyList[TelescopeConfigSpec]](
+      _.map(tc => TelescopeConfigSpec(tc.offset, tc.guiding, None))
+    )(specs => tcs => specs.map(s => TelescopeConfig(s.offset, s.guiding, tcs.head.purpose)))

@@ -30,7 +30,7 @@ import lucuma.core.enums.*
 import lucuma.core.model.ExposureTimeMode
 import lucuma.core.model.Program
 import lucuma.core.model.SlitTelescopeConfigs
-import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.core.model.sequence.igrins2.CentralWavelength as Igrins2CentralWavelength
 import lucuma.core.model.sequence.igrins2.SvcMinExposureTime
 import lucuma.core.util.TimeSpan
@@ -107,7 +107,7 @@ object Igrins2LongslitConfigPanel
 
         // When enabled, drill into the SVC sub-config to override the exposure
         // time and the telescope offsets
-        val svcConfigFields: Option[(View[TimeSpan], View[NonEmptyList[TelescopeConfig]])] =
+        val svcConfigFields: Option[(View[TimeSpan], View[NonEmptyList[TelescopeConfigSpec]])] =
           props.observingMode
             .zoom(
               ObservingMode.Igrins2LongSlit.svc,
@@ -124,7 +124,7 @@ object Igrins2LongslitConfigPanel
                   .view(_.map(_.toInput).orUnassign)
                   .removeOptionality(svcAligner.get.defaultExposure)
 
-              val telescopeConfigs: View[NonEmptyList[TelescopeConfig]] =
+              val telescopeConfigs: View[NonEmptyList[TelescopeConfigSpec]] =
                 svcAligner
                   .zoom(
                     ObservingMode.Igrins2LongSlit.Svc.explicitTelescopeConfigs,

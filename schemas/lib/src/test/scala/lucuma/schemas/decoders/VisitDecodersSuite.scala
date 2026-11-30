@@ -21,6 +21,7 @@ import lucuma.core.enums.GmosSouthFilter
 import lucuma.core.enums.GmosXBinning
 import lucuma.core.enums.GmosYBinning
 import lucuma.core.enums.ObserveClass
+import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.SequenceType
 import lucuma.core.enums.StepGuideState
 import lucuma.core.math.Offset
@@ -105,7 +106,8 @@ class VisitDecodersSuite extends InputStreamSuite {
                 stepConfig = StepConfig.Science,
                 telescopeConfig = TelescopeConfig(
                   offset = Offset(Offset.P.Zero, Offset.Q.Zero),
-                  guiding = StepGuideState.Enabled
+                  guiding = StepGuideState.Enabled,
+                  purpose = OffsetPurpose.Object
                 ),
                 observeClass = ObserveClass.Science,
                 qaState = none,
@@ -180,7 +182,8 @@ class VisitDecodersSuite extends InputStreamSuite {
                 stepConfig = StepConfig.Science,
                 telescopeConfig = TelescopeConfig(
                   offset = Offset(Offset.P.Zero, Offset.Q.Zero),
-                  guiding = StepGuideState.Enabled
+                  guiding = StepGuideState.Enabled,
+                  purpose = OffsetPurpose.Object
                 ),
                 observeClass = ObserveClass.Science,
                 qaState = none,
@@ -282,7 +285,8 @@ class VisitDecodersSuite extends InputStreamSuite {
                 stepConfig = StepConfig.Science,
                 telescopeConfig = TelescopeConfig(
                   offset = Offset(Offset.P.Zero, Offset.Q.Zero),
-                  guiding = StepGuideState.Enabled
+                  guiding = StepGuideState.Enabled,
+                  purpose = OffsetPurpose.Object
                 ),
                 observeClass = ObserveClass.Science,
                 qaState = none,

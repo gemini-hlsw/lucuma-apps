@@ -11,7 +11,7 @@ import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.StepGuideState
 import lucuma.core.math.*
-import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.react.common.*
 import lucuma.react.primereact.Button
 import lucuma.react.primereact.PrimeStyles
@@ -21,7 +21,7 @@ import lucuma.ui.sequence.SequenceIcons
 import lucuma.ui.sequence.SequenceStyles
 
 final case class TelescopeConfigEditorRow(
-  telescopeConfig: View[TelescopeConfig],
+  telescopeConfig: View[TelescopeConfigSpec],
   idx:             Int,
   idPrefix:        String,
   pEnabled:        Boolean,
@@ -32,8 +32,8 @@ final case class TelescopeConfigEditorRow(
 
 object TelescopeConfigEditorRow
     extends ReactFnComponent[TelescopeConfigEditorRow](props =>
-      val offset: View[Offset]          = props.telescopeConfig.zoom(TelescopeConfig.offset)
-      val guiding: View[StepGuideState] = props.telescopeConfig.zoom(TelescopeConfig.guiding)
+      val offset: View[Offset]          = props.telescopeConfig.zoom(TelescopeConfigSpec.offset)
+      val guiding: View[StepGuideState] = props.telescopeConfig.zoom(TelescopeConfigSpec.guiding)
 
       extension (sgs: StepGuideState.type)
         def fromBoolean: Boolean => StepGuideState =

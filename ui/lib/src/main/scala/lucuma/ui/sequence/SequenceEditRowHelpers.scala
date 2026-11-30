@@ -16,6 +16,7 @@ import lucuma.core.enums.GhostBinning
 import lucuma.core.enums.GhostReadMode
 import lucuma.core.enums.GnirsReadMode
 import lucuma.core.enums.ObserveClass
+import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.SequenceType
 import lucuma.core.enums.StepGuideState
 import lucuma.core.math.Angle
@@ -246,7 +247,7 @@ trait SequenceEditRowHelpers[D, T, R <: SequenceRow[D], TM <: SequenceTableMeta[
 
   // A dark doesn't guide and has no offsets.
   private val DarkTelescopeConfig: TelescopeConfig =
-    TelescopeConfig(Offset.Zero, StepGuideState.Disabled)
+    TelescopeConfig(Offset.Zero, StepGuideState.Disabled, OffsetPurpose.Object)
 
   protected def insertDarkRow(row: SequenceRow[D]): SequenceType => IO[Endo[List[Atom[D]]]] =
     insertCopyOfRow(

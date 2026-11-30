@@ -7,16 +7,16 @@ import cats.data.NonEmptyList
 import crystal.react.View
 import eu.timepit.refined.types.string.NonEmptyString
 import japgolly.scalajs.react.*
-import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.react.common.ReactFnComponent
 import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
 import lucuma.schemas.model.TelescopeConfigPresets
 
 final case class PresettableTelescopeConfigsEditor(
-  telescopeConfigs: View[NonEmptyList[TelescopeConfig]],
+  telescopeConfigs: View[NonEmptyList[TelescopeConfigSpec]],
   presets:          TelescopeConfigPresets,
-  defaultConfigs:   NonEmptyList[TelescopeConfig],
+  defaultConfigs:   NonEmptyList[TelescopeConfigSpec],
   helpId:           NonEmptyString,
   presetsReadonly:  Boolean, // selecting a preset
   editingReadonly:  Boolean  // editing the individual offsets.

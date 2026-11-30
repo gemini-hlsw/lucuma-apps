@@ -28,6 +28,7 @@ import lucuma.core.model.sequence.Step
 import lucuma.core.model.sequence.StepConfig
 import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.model.sequence.TelescopeConfigAlongSlit
+import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.core.model.sequence.flamingos2.Flamingos2AcquisitionMode
 import lucuma.core.model.sequence.flamingos2.Flamingos2DynamicConfig
 import lucuma.core.model.sequence.flamingos2.Flamingos2FpuMask
@@ -672,7 +673,7 @@ extension (tcg: TelescopeConfigGenerator)
     tcg match
       case TelescopeConfigGenerator.Enumerated(values)                                        =>
         TelescopeConfigGeneratorInput(enumerated =
-          EnumeratedTelescopeConfigGeneratorInput(values.toList.map(_.toInput)).assign
+          EnumeratedTelescopeConfigGeneratorInput(values.toList.map(_.toEnumeratedInput)).assign
         )
       case TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.Random(size, center)) =>
         TelescopeConfigGeneratorInput(random =
@@ -1538,12 +1539,36 @@ extension (sc: StepConfig)
       StepConfigInput.SmartGcal(smartGcal)
 
 extension (tc: TelescopeConfig)
+  /** A step's position, sending its purpose so that an edited sequence keeps it. */
   def toInput: TelescopeConfigInput =
+    TelescopeConfigInput(
+      offset = tc.offset.toInput.assign,
+      guiding = tc.guiding.assign,
+      explicitPurpose = tc.purpose.assign
+    )
+
+  /**
+   * An enumerated imaging position. Its purpose is that of its list (object or sky offsets), so the
+   * ODB rejects an explicit one.
+   */
+  def toEnumeratedInput: TelescopeConfigInput =
     TelescopeConfigInput(offset = tc.offset.toInput.assign, guiding = tc.guiding.assign)
+
+extension (tc: TelescopeConfigSpec)
+  def toInput: TelescopeConfigInput =
+    TelescopeConfigInput(
+      offset = tc.offset.toInput.assign,
+      guiding = tc.guiding.assign,
+      explicitPurpose = tc.explicitPurpose.orUnassign
+    )
 
 extension (tc: TelescopeConfigAlongSlit)
   def toInput: TelescopeConfigAlongSlitInput =
-    TelescopeConfigAlongSlitInput(q = tc.offset.toInput, guiding = tc.guiding)
+    TelescopeConfigAlongSlitInput(
+      q = tc.offset.toInput,
+      guiding = tc.guiding,
+      explicitPurpose = tc.explicitPurpose.orUnassign
+    )
 
 extension (step: Step[gmos.DynamicConfig.GmosNorth])
   def toInput: GmosNorthStepInput =

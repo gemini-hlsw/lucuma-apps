@@ -20,6 +20,7 @@ object TelescopeConfigGeneratorSubquery
         values {
           offset $OffsetSubquery
           guiding
+          purpose
         }
       }
       random {

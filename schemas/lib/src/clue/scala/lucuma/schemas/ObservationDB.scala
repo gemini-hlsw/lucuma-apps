@@ -198,6 +198,7 @@ trait ObservationDB {
     type ObserveClass                        = enums.ObserveClass
     type ObservationValidationCode           = enums.ObservationValidationCode
     type ObservingModeType                   = enums.ObservingModeType
+    type OffsetPurpose                       = enums.OffsetPurpose
     type Partner                             = enums.Partner
     type PlanetSpectrum                      = enums.PlanetSpectrum
     type PlanetaryNebulaSpectrum             = enums.PlanetaryNebulaSpectrum
