@@ -9,6 +9,7 @@ import eu.timepit.refined.api.Refined
 import eu.timepit.refined.collection.NonEmpty
 import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
+import eu.timepit.refined.types.numeric.PosShort
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.model.enums.WavelengthUnits
 import explore.model.formats.*
@@ -194,6 +195,19 @@ trait inputCodecs:
       .withIntegerMask(allowMinus = false)
   val ExposureCount: InputCodec[Option[PosInt]]                                   =
     InputValidSplitEpi.posInt.optional.toCodec.withIntegerMask(allowMinus = false)
+  private val PosShortValidSplitEpi: InputValidSplitEpi[PosShort]                 =
+    InputValidSplitEpi(
+      s =>
+        InputValidSplitEpi.posInt
+          .getValid(s)
+          .flatMap: i =>
+            Option
+              .when(i.value <= Short.MaxValue)(PosShort.unsafeFrom(i.value.toShort))
+              .toRight(NonEmptyChain("Must be at most 32767".refined[NonEmpty])),
+      _.value.toString
+    )
+  val PositiveShortOptional: InputCodec[Option[PosShort]]                         =
+    PosShortValidSplitEpi.optional.toCodec.withIntegerMask(allowMinus = false)
   val Percent: InputCodec[Int Refined ZeroTo100]                                  =
     InputValidSplitEpi.refinedInt[ZeroTo100].toCodec.withRegexMask(Masks.segment(100, 3))
   // SignalToNoise prints three decimals (milli-S/N), so the mask must accept them.

@@ -22,6 +22,8 @@ object GroupQueriesGQL:
         minimumRequired
         ordered
         sameNight
+        minimumObservationsPerNight
+        maximumObservationsPerNight
         system
         calibrationRoles
         minimumInterval $TimeSpanSubquery

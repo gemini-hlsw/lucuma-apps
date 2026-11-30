@@ -7,6 +7,7 @@ import cats.Eq
 import cats.derived.*
 import eu.timepit.refined.cats.*
 import eu.timepit.refined.types.numeric.NonNegShort
+import eu.timepit.refined.types.numeric.PosShort
 import eu.timepit.refined.types.string.NonEmptyString
 import io.circe.Decoder
 import io.circe.refined.given
@@ -20,21 +21,28 @@ import monocle.Focus
 import monocle.Lens
 
 case class Group(
-  id:                Group.Id,
-  name:              Option[NonEmptyString],
-  minimumRequired:   Option[NonNegShort],
-  minimumInterval:   Option[TimeSpan],
-  maximumInterval:   Option[TimeSpan],
-  ordered:           Boolean,
-  sameNight:         Boolean,
-  system:            Boolean,
-  calibrationRoles:  List[CalibrationRole],
-  parentId:          Option[Group.Id],
-  parentIndex:       NonNegShort,
-  timeEstimateRange: Option[CalculatedValue[Option[ProgramTimeRange]]]
+  id:                          Group.Id,
+  name:                        Option[NonEmptyString],
+  minimumRequired:             Option[NonNegShort],
+  minimumInterval:             Option[TimeSpan],
+  maximumInterval:             Option[TimeSpan],
+  ordered:                     Boolean,
+  sameNight:                   Boolean,
+  minimumObservationsPerNight: Option[PosShort],
+  maximumObservationsPerNight: Option[PosShort],
+  system:                      Boolean,
+  calibrationRoles:            List[CalibrationRole],
+  parentId:                    Option[Group.Id],
+  parentIndex:                 NonNegShort,
+  timeEstimateRange:           Option[CalculatedValue[Option[ProgramTimeRange]]]
 ) derives Eq,
       Decoder:
   def isAnd: Boolean = minimumRequired.isEmpty
+
+  // The ODB only allows observations and observation calibration groups in a group with either
+  // limit.
+  def hasObsPerNightLimits: Boolean =
+    minimumObservationsPerNight.isDefined || maximumObservationsPerNight.isDefined
 
   // Observations that need telluric calibration are placed by the ODB in an auto-generated AND
   // group (an "observation calibration group") together with their calibration observations.
@@ -52,6 +60,10 @@ object Group:
   val minimumRequired: Lens[Group, Option[NonNegShort]]                                 = Focus[Group](_.minimumRequired)
   val ordered: Lens[Group, Boolean]                                                     = Focus[Group](_.ordered)
   val sameNight: Lens[Group, Boolean]                                                   = Focus[Group](_.sameNight)
+  val minimumObservationsPerNight: Lens[Group, Option[PosShort]]                        =
+    Focus[Group](_.minimumObservationsPerNight)
+  val maximumObservationsPerNight: Lens[Group, Option[PosShort]]                        =
+    Focus[Group](_.maximumObservationsPerNight)
   val system: Lens[Group, Boolean]                                                      = Focus[Group](_.system)
   val parentId: Lens[Group, Option[Group.Id]]                                           = Focus[Group](_.parentId)
   val parentIndex: Lens[Group, NonNegShort]                                             = Focus[Group](_.parentIndex)

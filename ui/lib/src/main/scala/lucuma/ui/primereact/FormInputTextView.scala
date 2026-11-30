@@ -29,6 +29,8 @@ import scalajs.js.JSConverters.*
  *
  * The `codec` parses the text on blur and Enter, prints the canonical text of the value, and
  * constrains the text while typing through its Inputmask options, if any.
+ *
+ * The `tooltip` is shown only while there are no errors, which take its place.
  */
 final case class FormInputTextView[V[_], A](
   id:              NonEmptyString,
@@ -43,6 +45,7 @@ final case class FormInputTextView[V[_], A](
   disabled:        js.UndefOr[Boolean] = js.undefined,
   error:           js.UndefOr[NonEmptyString] = js.undefined,
   placeholder:     js.UndefOr[String] = js.undefined,
+  tooltip:         js.UndefOr[String] = js.undefined,
   tooltipOptions:  js.UndefOr[TooltipOptions] = js.undefined,
   value:           V[A],
   codec:           InputCodec[A],
@@ -180,7 +183,7 @@ object FormInputTextView:
           inputClass =
             error.map(_ => PrimeStyles.Invalid).orEmpty |+| props.inputClass.toOption.orEmpty,
           labelClass = props.labelClass,
-          tooltip = error.orUndefined,
+          tooltip = error.orElse(props.tooltip.toOption).orUndefined,
           tooltipOptions = props.tooltipOptions,
           disabled = props.disabled,
           preAddons = props.preAddons,

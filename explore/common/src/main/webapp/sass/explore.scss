@@ -2230,6 +2230,19 @@ svg.fa-check.explore-success-icon {
     .pl-form-field-label {
       grid-column: 2;
     }
+
+    // Its own row, so that its inputs don't widen the grid's columns.
+    .group-obs-per-night-form {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      column-gap: var(--content-padding);
+
+      .pl-form-field {
+        flex: 0 0 auto;
+        width: 5em;
+      }
+    }
   }
 
   .group-divider.p-divider.p-divider-horizontal {

@@ -148,6 +148,7 @@ final class InputCodecsSuite extends DisciplineSuite:
     )
   )
   checkAll("ExposureCount", InputCodecTests(inputCodecs.ExposureCount))
+  checkAll("PositiveShortOptional", InputCodecTests(inputCodecs.PositiveShortOptional))
   checkAll("Percent", InputCodecTests(inputCodecs.Percent))
   checkAll("SignalToNoiseOptional", InputCodecTests(inputCodecs.SignalToNoiseOptional))
   checkAll("Brightness", InputCodecTests(inputCodecs.Brightness))

@@ -42,10 +42,12 @@ import lucuma.core.syntax.display.*
 import lucuma.react.common.Css
 import lucuma.react.common.ReactFnProps
 import lucuma.react.pragmaticdnd.*
+import lucuma.react.pragmaticdnd.facade.Availability
 import lucuma.react.pragmaticdnd.facade.BaseEventPayload
 import lucuma.react.primereact.Button
 import lucuma.react.primereact.ConfirmDialog
 import lucuma.react.primereact.DialogPosition
+import lucuma.react.primereact.Message
 import lucuma.react.primereact.PrimeStyles
 import lucuma.react.primereact.Tree
 import lucuma.react.primereact.Tree.Node
@@ -264,6 +266,23 @@ object ObsTree:
   extension (node: Either[Observation, Group])
     def id: Either[Observation.Id, Group.Id] = node.bimap(_.id, _.id)
 
+  private val ObsPerNightSubgroupMessage: String =
+    "Groups can't be added to a group with Number / Night limits."
+
+  // The ODB rejects any subgroup, other than an observation calibration group, in a group with
+  // observations-per-night limits.
+  private def isBlockedMove(
+    groups:      GroupList,
+    dragged:     Either[Observation, Group],
+    destination: Option[Group.Id]
+  ): Boolean =
+    dragged.exists(!_.isObsCalibration) &&
+      destination.flatMap(groups.get).exists(_.hasObsPerNightLimits)
+
+  // A blocked operation is still offered, so that the drop indicator shows a warning.
+  private def availability(blocked: Boolean): Availability =
+    if blocked then Availability.Blocked else Availability.Available
+
   private val component =
     ScalaFnComponent[Props]: props =>
       // refocus if current focus ceases to exist
@@ -383,46 +402,49 @@ object ObsTree:
               group => if isDragIntoGroupHeader then group.id.some else group.parentId
             )
 
-            groupsChildrenRef.get.flatMap: groupsChildren =>
-              val children: List[Either[Observation, Group]] =
-                groupsChildren
-                  .get(dropGroupId)
-                  .orEmpty
-                  .filter:
-                    case Left(_)      => true
-                    case Right(group) => !group.system || group.isObsCalibration
+            if instruction.blocked then
+              ToastCtx[IO].showToast(ObsPerNightSubgroupMessage, Message.Severity.Warning).runAsync
+            else
+              groupsChildrenRef.get.flatMap: groupsChildren =>
+                val children: List[Either[Observation, Group]] =
+                  groupsChildren
+                    .get(dropGroupId)
+                    .orEmpty
+                    .filter:
+                      case Left(_)      => true
+                      case Right(group) => !group.system || group.isObsCalibration
 
-              // Group indices may not be continuous. So, we compute position and then the index based on the actual children of the group.
-              val newParentGroupPosIndex: Int =
-                if isDragIntoGroupHeader then 0
-                else
-                  computeIndexInList[Either[Observation, Group]](
-                    _.id === dropTarget.id,
-                    instruction.operation
-                  )(children).getOrElse(0)
+                // Group indices may not be continuous. So, we compute position and then the index based on the actual children of the group.
+                val newParentGroupPosIndex: Int =
+                  if isDragIntoGroupHeader then 0
+                  else
+                    computeIndexInList[Either[Observation, Group]](
+                      _.id === dropTarget.id,
+                      instruction.operation
+                    )(children).getOrElse(0)
 
-              val newParentGroupIndex: NonNegShort =
-                if newParentGroupPosIndex < children.length then
-                  children(newParentGroupPosIndex).fold(_.groupIndex, _.parentIndex)
-                else
-                  children.lastOption
-                    .map(_.fold(_.groupIndex, _.parentIndex))
-                    .map(i => NonNegShort.unsafeFrom((i.value + 1).toShort))
-                    .getOrElse(NonNegShort.unsafeFrom(0))
+                val newParentGroupIndex: NonNegShort =
+                  if newParentGroupPosIndex < children.length then
+                    children(newParentGroupPosIndex).fold(_.groupIndex, _.parentIndex)
+                  else
+                    children.lastOption
+                      .map(_.fold(_.groupIndex, _.parentIndex))
+                      .map(i => NonNegShort.unsafeFrom((i.value + 1).toShort))
+                      .getOrElse(NonNegShort.unsafeFrom(0))
 
-              obsAndGroupsRef.get.flatMap: obsAndGroups =>
-                draggedNodeId
-                  .fold(
-                    obsId =>
-                      ObsActions
-                        .obsGroupInfo(obsId)
-                        .set(obsAndGroups)((dropGroupId, newParentGroupIndex).some),
-                    groupId =>
-                      ObsActions
-                        .groupParentInfo(groupId)
-                        .set(obsAndGroups)((dropGroupId, newParentGroupIndex).some)
-                  ) >> // Open the group we moved to
-                  dropGroupId.map(groupId => props.expandedGroups.mod(_ + groupId)).orEmpty
+                obsAndGroupsRef.get.flatMap: obsAndGroups =>
+                  draggedNodeId
+                    .fold(
+                      obsId =>
+                        ObsActions
+                          .obsGroupInfo(obsId)
+                          .set(obsAndGroups)((dropGroupId, newParentGroupIndex).some),
+                      groupId =>
+                        ObsActions
+                          .groupParentInfo(groupId)
+                          .set(obsAndGroups)((dropGroupId, newParentGroupIndex).some)
+                    ) >> // Open the group we moved to
+                    dropGroupId.map(groupId => props.expandedGroups.mod(_ + groupId)).orEmpty
         end onDragDrop
 
         val expandedGroups: View[Set[Tree.Id]] = props.expandedGroups.as(groupTreeIdLens)
@@ -526,7 +548,19 @@ object ObsTree:
               DraggableDropTarget[Either[Observation, Group], Either[Observation, Group]](
                 badge,
                 getInitialData = _ => Data(item),
-                getData = args => Data(item).attachInstruction(args, Operations.Reorder),
+                getData = args =>
+                  obsAndGroupsRef.get.map: obsAndGroups =>
+                    val reorder: Availability = availability:
+                      isBlockedMove(
+                        obsAndGroups.get.groups,
+                        args.source.data.value,
+                        item.fold(_.groupId, _.parentId)
+                      )
+                    Data(item).attachInstruction(
+                      args,
+                      Operations(reorderBefore = reorder, reorderAfter = reorder)
+                    )
+                ,
                 canDrag = _ => !inSystemTree,
                 canDrop = _ => !inSystemTree,
                 onDropTargetDrop = onDragDrop(_)
@@ -567,12 +601,23 @@ object ObsTree:
               badge,
               getInitialData = _ => Data(group.asRight),
               getData = args =>
-                expandedGroupsRef.get.map: expandedGroups =>
+                // Avoid capture of exandedGroups (getData is invoked repeatedly when dragging)
+                for
+                  expandedGroups <- expandedGroupsRef.get
+                  obsAndGroups   <- obsAndGroupsRef.get
+                yield
+                  def availabilityInto(destination: Option[Group.Id]): Availability =
+                    availability:
+                      isBlockedMove(obsAndGroups.get.groups, args.source.data.value, destination)
+                  // Reordering moves into this group's parent, combining moves into this group.
+                  val reorder: Availability                                         = availabilityInto(group.parentId)
+                  val combine: Availability                                         = availabilityInto(group.id.some)
                   Data(group.asRight).attachInstruction(
-                    args, // Avoid capture of exandedGroups (getData is invoked repeatedly when dragging)
-                    if !expandedGroups.contains(group.id) then Operations.All
-                    else Operations.ReorderOnExpandedGroup
-                  ),
+                    args,
+                    if !expandedGroups.contains(group.id) then Operations(reorder, reorder, combine)
+                    else Operations(reorderBefore = reorder, combine = combine)
+                  )
+              ,
               // Observation calibration groups are rendered as observations, which can be dragged.
               canDrag = _ => !inSystemTree || group.isObsCalibration,
               canDrop = _ => !inSystemTree && !group.isObsCalibration,
@@ -625,6 +670,11 @@ object ObsTree:
             .flatMap(props.groups.get.get(_))
             .exists(g => g.system && !g.isObsCalibration)
 
+        val activeGroupHasObsPerNightLimits: Boolean =
+          props.resolvedActiveGroupId
+            .flatMap(props.groups.get.get(_))
+            .exists(_.hasObsPerNightLimits)
+
         val tree: VdomNode =
           if (props.showObsTree.get === Visible.Shown) {
             React.Fragment(
@@ -652,9 +702,12 @@ object ObsTree:
                         severity = Button.Severity.Success,
                         icon = Icons.New,
                         label = "Grp",
-                        disabled = adding.get.value || isSystemGroupFocused,
+                        disabled =
+                          adding.get.value || isSystemGroupFocused || activeGroupHasObsPerNightLimits,
                         loading = adding.get.value,
-                        tooltip = "Add a new Group",
+                        tooltip =
+                          if activeGroupHasObsPerNightLimits then ObsPerNightSubgroupMessage
+                          else "Add a new Group",
                         tooltipOptions = DefaultTooltipOptions,
                         onClick = insertGroup(
                           props.programId,

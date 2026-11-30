@@ -372,6 +372,7 @@ object ObsTabContents extends TwoPanels:
                 group,
                 props.programSummaries.get.groupWarnings.get(group.get.id),
                 props.programSummaries.get.schedulableChildrenCount(groupId.some),
+                props.programSummaries.get.hasSubgroups(groupId),
                 resize,
                 ExploreGridLayouts.sectionLayout(GridLayoutSection.GroupEditLayout),
                 props.userPreferences.get.groupEditLayout,

@@ -8,8 +8,10 @@ import cats.effect.IO
 import cats.syntax.all.*
 import clue.data.syntax.*
 import crystal.react.hooks.*
+import eu.timepit.refined.cats.given
 import eu.timepit.refined.numeric.NonNegative
 import eu.timepit.refined.types.numeric.NonNegShort
+import eu.timepit.refined.types.numeric.PosShort
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.Icons
 import explore.components.HelpIcon
@@ -18,6 +20,7 @@ import explore.model.AppContext
 import explore.model.Group
 import explore.model.ProgramTimeRange
 import explore.model.enums.GroupWarning
+import explore.model.inputCodecs
 import explore.services.OdbApi
 import explore.syntax.ui.*
 import japgolly.scalajs.react.*
@@ -48,6 +51,7 @@ case class GroupEditBody(
   group:          UndoSetter[Group],
   warnings:       Option[NonEmptySet[GroupWarning]],
   elementsLength: Int,
+  hasSubgroups:   Boolean,
   readonly:       Boolean
 ) extends ReactFnProps(GroupEditBody):
   val timeEstimateRange: Option[CalculatedValue[Option[ProgramTimeRange]]] =
@@ -67,6 +71,18 @@ object GroupEditBody
       val sameNightAndMaxIntervalLens: Lens[Group, (Boolean, Option[TimeSpan])] =
         Group.sameNight.disjointZip(Group.maximumInterval)
 
+      // sameNight is mutually exclusive with maximumInterval and the observations per night limits.
+      val sameNightAndExclusivesLens
+        : Lens[Group, (Boolean, Option[TimeSpan], Option[PosShort], Option[PosShort])] =
+        (Group.sameNight,
+         Group.maximumInterval,
+         Group.minimumObservationsPerNight,
+         Group.maximumObservationsPerNight
+        ).disjointZip
+
+      val obsPerNightLens: Lens[Group, (Option[PosShort], Option[PosShort])] =
+        Group.minimumObservationsPerNight.disjointZip(Group.maximumObservationsPerNight)
+
       val minRequiredAndIntervalsLens
         : Lens[Group, (Option[NonNegShort], Option[TimeSpan], Option[TimeSpan])] =
         (Group.minimumRequired, Group.minimumInterval, Group.maximumInterval).disjointZip
@@ -77,6 +93,12 @@ object GroupEditBody
 
       val intervalErrorString: NonEmptyString =
         "Mininum delay must be <= Maximum delay".refined
+
+      def isObsPerNightError(min: Option[PosShort], max: Option[PosShort]): Boolean =
+        (min, max).mapN(_.value > _.value).getOrElse(false)
+
+      val obsPerNightErrorString: NonEmptyString =
+        "Minimum number per night must be <= Maximum number per night".refined
 
       def groupModViewBase[A](
         group:  UndoSetter[Group],
@@ -101,7 +123,7 @@ object GroupEditBody
                               maxIntervalV.set(ts) >> useMaxInterval.set(true)
                             )
 
-        _             <-
+        _                <-
           useEffectWithDeps((minIntervalV.get, maxIntervalV.get, useMaxInterval.get)):
             (min, max, useMax) =>
               val optMax = if useMax then max.some else none
@@ -120,10 +142,38 @@ object GroupEditBody
                   ctx.odbApi
                 ).set((min, optMax))
               else Callback.empty
-        nameDisplay   <- useState(props.group.get.name)
-        intervalError <-
+        nameDisplay      <- useState(props.group.get.name)
+        intervalError    <-
           useMemo((minIntervalV.get, maxIntervalV.get, useMaxInterval.get)): (min, max, useMax) =>
             Option.when(isIntervalError(min, max, useMax))(intervalErrorString).orUndefined
+        minPerNightV     <- useStateView(props.group.get.minimumObservationsPerNight)
+        maxPerNightV     <- useStateView(props.group.get.maximumObservationsPerNight)
+        _                <- useEffectWithDeps(props.group.get.minimumObservationsPerNight):
+                              minPerNightV.set
+        _                <- useEffectWithDeps(props.group.get.maximumObservationsPerNight):
+                              maxPerNightV.set
+        // Both limits are sent together so the ODB never sees them out of order.
+        _                <-
+          useEffectWithDeps((minPerNightV.get, maxPerNightV.get)): (min, max) =>
+            if (
+              !isObsPerNightError(min, max) &&
+              (props.group.get.minimumObservationsPerNight =!= min ||
+                props.group.get.maximumObservationsPerNight =!= max)
+            )
+              groupModViewBase(
+                props.group,
+                obsPerNightLens,
+                (n, x) =>
+                  GroupPropertiesInput(
+                    minimumObservationsPerNight = n.orUnassign,
+                    maximumObservationsPerNight = x.orUnassign
+                  ),
+                ctx.odbApi
+              ).set((min, max))
+            else Callback.empty
+        obsPerNightError <-
+          useMemo((minPerNightV.get, maxPerNightV.get)): (min, max) =>
+            Option.when(isObsPerNightError(min, max))(obsPerNightErrorString).orUndefined
       yield
         val group = props.group.get
         val isAnd = group.isAnd
@@ -153,6 +203,18 @@ object GroupEditBody
             (sn, mi) =>
               GroupPropertiesInput(sameNight = sn.assign,
                                    maximumInterval = mi.map(_.toInput).orUnassign
+              )
+          )
+
+        val sameNightAndExclusivesV =
+          groupModView(
+            sameNightAndExclusivesLens,
+            (sn, mi, minN, maxN) =>
+              GroupPropertiesInput(
+                sameNight = sn.assign,
+                maximumInterval = mi.map(_.toInput).orUnassign,
+                minimumObservationsPerNight = minN.orUnassign,
+                maximumObservationsPerNight = maxN.orUnassign
               )
           )
 
@@ -266,7 +328,10 @@ object GroupEditBody
                 id = "same-night-check",
                 checked = group.sameNight,
                 onChange = sn =>
-                  if sn then sameNightAndMaxIntervalV.set((true, none))
+                  if sn then
+                    sameNightAndExclusivesV.set((true, none, none, none)) >>
+                      minPerNightV.set(none) >>
+                      maxPerNightV.set(none)
                   else sameNightV.set(false),
                 disabled = isDisabled
               ),
@@ -274,6 +339,13 @@ object GroupEditBody
             )
           )
         )
+
+        val obsPerNightTooltip: js.UndefOr[String] =
+          Option
+            .when(props.hasSubgroups)(
+              "Number / Night can't be set for a group that contains subgroups."
+            )
+            .orUndefined
 
         val delaysForm = <.div(
           ExploreStyles.GroupDelaysForm,
@@ -302,7 +374,29 @@ object GroupEditBody
             disabled = isDisabled || !useMaxInterval.get,
             error = intervalError.value,
             clazz = if useMaxInterval.get then Css.Empty else ExploreStyles.Hidden
-          )
+          ),
+          // sameNight is mutually exclusive with the observations per night limits.
+          <.div(ExploreStyles.GroupObsPerNightForm)(
+            FormInputTextView(
+              id = "minObsPerNight".refined,
+              value = minPerNightV,
+              codec = inputCodecs.PositiveShortOptional,
+              disabled = isDisabled || props.hasSubgroups,
+              error = obsPerNightError.value,
+              tooltip = obsPerNightTooltip,
+              tooltipOptions = DefaultTooltipOptions
+            ),
+            FormLabel(htmlFor = "minObsPerNight".refined)("≤ Number / Night ≤"),
+            FormInputTextView(
+              id = "maxObsPerNight".refined,
+              value = maxPerNightV,
+              codec = inputCodecs.PositiveShortOptional,
+              disabled = isDisabled || props.hasSubgroups,
+              error = obsPerNightError.value,
+              tooltip = obsPerNightTooltip,
+              tooltipOptions = DefaultTooltipOptions
+            )
+          ).unless(group.sameNight)
         )
 
         val plannedTime =
