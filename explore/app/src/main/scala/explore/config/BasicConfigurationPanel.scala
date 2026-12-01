@@ -238,6 +238,12 @@ private object BasicConfigurationPanel:
         val isNotTimeAndCount =
           exposureTimeModeType.get =!= ExposureTimeModeType.TimeAndCount
 
+        // The selector can be on Time and Count before the requirements hold a value for it.
+        val hasTimeAndCount: Boolean =
+          etm
+            .map(ExposureTimeModeType.fromExposureTimeMode)
+            .contains_(ExposureTimeModeType.TimeAndCount)
+
         // wavelength has to be handled special for spectroscopy because you can't select a row without a wavelength.
         // Without an exposure time mode the ITC can't run, so no row can be accepted either.
         val requirementsDone: Boolean =
@@ -258,6 +264,8 @@ private object BasicConfigurationPanel:
             AltairControls.AwaitingAltairGuideStarMessage.some
           else if (props.selectedConfig.get.isVisitor && isNotTimeAndCount)
             "Use Time and Count mode for Visitor instruments.".some
+          else if (isVisitor && !hasTimeAndCount)
+            "Enter the exposure time and count.".some
           else none
 
         // Accepteance workflow steps
