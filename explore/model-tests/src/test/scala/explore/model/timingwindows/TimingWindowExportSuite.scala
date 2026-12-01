@@ -118,3 +118,32 @@ class TimingWindowExportSuite extends munit.ScalaCheckSuite with TimingWindowTes
           windows.sorted(using cats.Order[TimingWindow].toOrdering).asRight
         )
     }
+
+  private val finerThanFile: TimingWindow =
+    TimingWindow(
+      Include,
+      Timestamp.unsafeFromInstantTruncated(Instant.parse("2027-07-01T10:00:00.250Z")),
+      TimingWindowEnd
+        .After(
+          TimeSpan.unsafeFromMicroseconds(3_600_500_000L),
+          TimingWindowRepeat(TimeSpan.unsafeFromMicroseconds(86_400_000_123L),
+                             PosInt.unsafeFrom(3).some
+          ).some
+        )
+        .some
+    )
+
+  test("windows finer than the file precision are exported at the import precision"):
+    val expected = repeating("2027-07-01 10:00:00", hours(1), 3.some, hours(24))
+    assertEquals(TimingWindowExport.atFilePrecision(finerThanFile), expected)
+    ExportFormat.values.foreach: f =>
+      val text = TimingWindowExport.format(List(finerThanFile), f)
+      assertEquals(text, TimingWindowExport.format(List(expected), f))
+      assertEquals(TimingWindowImport.parse(text).map(_.map(_.window).toList),
+                   List(expected).asRight
+      )
+
+  test("windows finer than the file precision are found again after a round trip"):
+    val text     = TimingWindowExport.format(List(finerThanFile), ExportFormat.Csv)
+    val imported = TimingWindowImport.parse(text).toOption.get
+    assert(TimingWindowImportPreview(imported, List(finerThanFile)).rows.forall(_.alreadyExists))

@@ -241,7 +241,13 @@ object SchedulingWindowsTile
           <.div(
             ExploreStyles.SchedulingTileTitle,
             <.div(ExploreStyles.TimingWindowsTitleButtons)(addButton, importButton, exportButton),
-            TimingWindowsImportDialog(importOpen, props.timingWindows, activeLimit),
+            TimingWindowsImportDialog(
+              importOpen,
+              props.timingWindows,
+              activeLimit,
+              // Rows are selected by index, which a replacement makes refer to another window.
+              table.toggleAllRowsSelected(false)
+            ),
             <.span(s"${props.timingWindows.get.length} Windows"),
             <.span(schedulingModeBadge(props.schedulingMode.get).whenDefined)
           )

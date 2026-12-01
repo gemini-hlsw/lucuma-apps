@@ -6,6 +6,7 @@ package explore.utils
 import japgolly.scalajs.react.Callback
 import org.scalajs.dom
 
+import scala.concurrent.duration.*
 import scala.scalajs.js
 
 /** Makes the browser save `content` as a file called `fileName`. */
@@ -19,4 +20,5 @@ def downloadText(fileName: String, mimeType: String, content: String): Callback 
     dom.document.body.appendChild(anchor)
     anchor.click()
     dom.document.body.removeChild(anchor)
-    dom.URL.revokeObjectURL(url)
+    // Some browsers read the blob only after `click` returns, so the URL is revoked later.
+    js.timers.setTimeout(10.seconds)(dom.URL.revokeObjectURL(url))

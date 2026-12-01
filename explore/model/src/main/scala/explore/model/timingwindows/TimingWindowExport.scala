@@ -18,8 +18,8 @@ enum ExportFormat(val extension: String, val mimeType: String, val label: String
 
 /**
  * Writes timing windows in the text format read by `TimingWindowImport`, using one canonical form
- * per field so that importing the result reproduces the windows at the file precision: start and
- * end times are written in whole seconds (see `atFilePrecision`).
+ * per field so that importing the result reproduces the windows at the file precision (see
+ * `atFilePrecision`).
  */
 object TimingWindowExport:
   private val Header: List[String] =
@@ -29,18 +29,25 @@ object TimingWindowExport:
   def truncateToSeconds(ts: Timestamp): Timestamp =
     Timestamp.unsafeFromInstantTruncated(ts.toInstant.truncatedTo(ChronoUnit.SECONDS))
 
+  private def truncateTo(span: TimeSpan, unitMicros: Long): TimeSpan =
+    TimeSpan.unsafeFromMicroseconds(span.toMicroseconds / unitMicros * unitMicros)
+
   /**
-   * `tw` as it reads back from an exported file: its start and end times truncated to whole
-   * seconds. Windows created or edited elsewhere may carry fractions of a second that are neither
-   * shown nor exported.
+   * `tw` at the precision of an exported file, which is the precision `TimingWindowImport` accepts:
+   * start and end times and the duration truncated to whole seconds, and the period to whole
+   * milliseconds. Windows created or edited elsewhere may carry finer values that are not shown.
    */
   def atFilePrecision(tw: TimingWindow): TimingWindow =
     TimingWindow(
       tw.inclusion,
       truncateToSeconds(tw.start),
       tw.end.map:
-        case TimingWindowEnd.At(at) => TimingWindowEnd.At(truncateToSeconds(at))
-        case after                  => after
+        case TimingWindowEnd.At(at)        => TimingWindowEnd.At(truncateToSeconds(at))
+        case TimingWindowEnd.After(d, rep) =>
+          TimingWindowEnd.After(
+            truncateTo(d, 1_000_000L),
+            rep.map(r => r.copy(period = truncateTo(r.period, 1_000L)))
+          )
     )
 
   // Minimum column widths for the whitespace format; the last column is never padded.
@@ -85,7 +92,7 @@ object TimingWindowExport:
 
   /** The windows, sorted by start, in the given format with a header line. */
   def format(windows: List[TimingWindow], format: ExportFormat): String =
-    val rows  = Header :: windows.sorted.map(fields)
+    val rows  = Header :: windows.sorted.map(tw => fields(atFilePrecision(tw)))
     val lines = format match
       case ExportFormat.Csv        => rows.map(csvLine)
       case ExportFormat.Whitespace => whitespaceLines(rows)

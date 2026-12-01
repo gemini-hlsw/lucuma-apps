@@ -45,18 +45,21 @@ object TimingWindowsExportButton:
       def download(format: ExportFormat): Callback =
         downloadText(s"${props.baseName}.${format.extension}", format.mimeType, text(format))
 
+      // The clipboard is written synchronously, while the click still counts as a user gesture.
       def copy(format: ExportFormat): Callback =
-        IO.fromPromise(IO(dom.window.navigator.clipboard.writeText(text(format))))
+        AsyncCallback
+          .fromJsPromise(dom.window.navigator.clipboard.writeText(text(format)))
           .attempt
-          .flatMap:
-            case Right(_) =>
-              ToastCtx[IO].showToast(s"Timing windows copied to the clipboard as ${format.label}")
-            case Left(_)  =>
-              ToastCtx[IO].showToast("Timing windows could not be copied to the clipboard",
-                                     Message.Severity.Error
-              )
-          .void
-          .runAsync
+          .flatMap: result =>
+            val toast: IO[Unit] = result match
+              case Right(_) =>
+                ToastCtx[IO].showToast(s"Timing windows copied to the clipboard as ${format.label}")
+              case Left(_)  =>
+                ToastCtx[IO].showToast("Timing windows could not be copied to the clipboard",
+                                       Message.Severity.Error
+                )
+            toast.runAsync.asAsyncCallback
+          .toCallback
 
       val items: List[MenuItem] =
         ExportFormat.values.toList.map: f =>

@@ -39,11 +39,13 @@ import java.nio.charset.StandardCharsets
  * Imports timing windows from pasted text or a file. The input is validated as it changes; the
  * windows are previewed, and they replace or are added to `timingWindows` only when there are no
  * errors. Windows starting before `activeLimit` are counted for windows that repeat forever.
+ * `onReplace` runs after the imported windows replace the existing ones.
  */
 case class TimingWindowsImportDialog(
   visible:       View[Boolean],
   timingWindows: View[List[TimingWindow]],
-  activeLimit:   Option[Timestamp]
+  activeLimit:   Option[Timestamp],
+  onReplace:     Callback
 ) extends ReactFnProps(TimingWindowsImportDialog.component)
 
 object TimingWindowsImportDialog:
@@ -194,7 +196,7 @@ object TimingWindowsImportDialog:
                   label = "Replace",
                   icon = Icons.FileArrowUp,
                   tooltip = "Replace the existing windows with the imported ones",
-                  onClick = save(p.replaced)
+                  onClick = save(p.replaced) >> props.onReplace
                 ).withMods(testId := "explore-scheduling-import-replace").small.compact
               )
             case _                        =>
@@ -202,7 +204,7 @@ object TimingWindowsImportDialog:
                 label = "Import",
                 icon = Icons.FileArrowUp,
                 disabled = preview.isEmpty,
-                onClick = preview.foldMap(p => save(p.replaced))
+                onClick = preview.foldMap(p => save(p.replaced) >> props.onReplace)
               ).withMods(testId := "explore-scheduling-import-confirm").small.compact
         )
 
@@ -241,7 +243,9 @@ object TimingWindowsImportDialog:
           fileError.get.map(e => Message(severity = Message.Severity.Error, text = e)),
           InputTextarea().withMods(
             ^.value       := input.get,
-            ^.onChange ==> ((e: ReactEventFromTextArea) => input.set(e.target.value)),
+            ^.onChange ==> ((e: ReactEventFromTextArea) =>
+              input.set(e.target.value) >> fileError.set(none)
+            ),
             ^.rows        := 8,
             ^.spellCheck  := false,
             ^.placeholder := "include  2027-07-01 10:00:00   1h   30   1d",
