@@ -286,12 +286,13 @@ object WebServerLauncher extends IOApp with LogInitialization {
         .withPort(conf.webServer.port)
         .withHttpWebSocketApp: wsb =>
           instrument:
-            TracingMiddleware
-              .traceUser(ssoClient):
-                tracePathIds:
-                  Http4sLogger
-                    .httpRoutes(logHeaders = false, logBody = false)(router(wsb, events))
-              .orNotFound
+            Hsts[F](conf.webServer.tls.isDefined):
+              TracingMiddleware
+                .traceUser(ssoClient):
+                  tracePathIds:
+                    Http4sLogger
+                      .httpRoutes(logHeaders = false, logBody = false)(router(wsb, events))
+                .orNotFound
         // Ember waits for open connections before shutting down (30s by default), and the client
         // websockets hold it for the whole wait. Clients reconnect on their own.
         .withShutdownTimeout(2.seconds)

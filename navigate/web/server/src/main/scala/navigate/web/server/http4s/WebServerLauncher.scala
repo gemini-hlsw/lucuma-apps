@@ -21,6 +21,7 @@ import navigate.server.NavigateEngine
 import navigate.server.NavigateFailure
 import navigate.server.Services
 import navigate.web.server.OcsBuildInfo
+import navigate.web.server.common.Hsts
 import navigate.web.server.common.LogInitialization
 import navigate.web.server.common.RedirectToHttpsRoutes
 import navigate.web.server.common.StaticRoutes
@@ -146,7 +147,9 @@ object WebServerLauncher extends IOApp with LogInitialization {
         .default[F]
         .withHost(conf.webServer.host)
         .withPort(conf.webServer.port)
-        .withHttpWebSocketApp(wsb => loggedRoutes(wsb, proxyService, graphQLService).orNotFound)
+        .withHttpWebSocketApp: wsb =>
+          Hsts[F](conf.webServer.tls.isDefined):
+            loggedRoutes(wsb, proxyService, graphQLService).orNotFound
 
     for
       proxyService   <- ProxyBuilder.buildService[F](conf.webServer.proxyBaseUri, ProxyRoute)
