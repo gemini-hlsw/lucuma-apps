@@ -199,7 +199,9 @@ case class GmosNorthIfuPanel(
       explicitAcquisitionFilter.withDefault(defaultAcquisitionFilter),
       defaultAcquisitionFilter,
       excludedAcquisitionFilters,
-      acquisitionExposureTimeMode
+      acquisitionExposureTimeMode,
+      // The IFU is off-axis, so a stamp can't image it.
+      excludedRois = Set(GmosIfuAcquisitionRoi.StampFullFrame)
     )
 
 object GmosNorthIfuPanel
