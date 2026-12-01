@@ -49,7 +49,7 @@ object SelectButtonMultipleEnumView:
         props.view.get.map: value =>
           SelectButtonMultiple[A](
             value = value,
-            Enumerated[A].all
+            enumOptions(value)
               .filter(props.filterPred)
               .map: s =>
                 val itemCss = (props.itemClass(s).toOption, props.buttonClass.toOption) match

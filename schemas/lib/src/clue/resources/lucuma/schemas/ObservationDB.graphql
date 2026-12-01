@@ -1656,17 +1656,11 @@ enum GcalFilter {
   """GcalFilter Gmos"""
   GMOS
 
-  """GcalFilter Hros"""
-  HROS
-
   """GcalFilter Nir"""
   NIR
 
   """GcalFilter Nd10"""
   ND10
-
-  """GcalFilter Nd16"""
-  ND16
 
   """GcalFilter Nd20"""
   ND20
@@ -1679,9 +1673,6 @@ enum GcalFilter {
 
   """GcalFilter Nd45"""
   ND45
-
-  """GcalFilter Nd50"""
-  ND50
 }
 
 """GCAL shutter"""
@@ -11323,18 +11314,17 @@ enum GmosAmpReadMode {
   FAST
 }
 
-"""GMOS Long Slit Acquisition ROI options."""
+"""GMOS IFU Acquisition ROI options."""
 enum GmosIfuAcquisitionRoi {
   """
-  Imaging step uses CCD2, steps through the IFU use Full Frame.  The default for science.
+  Imaging step uses CCD2, steps through the IFU use Full Frame.  The default.
   """
   CCD2_FULL_FRAME
 
   """
-  Imaging step uses Central Stamp, steps through the IFU use Full Frame.  The default for
-  spectrophotometric standards.
+  Imaging step uses Central Stamp, steps through the IFU use Full Frame.
   """
-  STAMP_FULL_FRAME
+  STAMP_FULL_FRAME @deprecated(reason: "The IFU is off-axis, so the central stamp never contains it.")
 
   """Both the imaging step and the steps through the IFU use Full Frame."""
   FULL_FRAME

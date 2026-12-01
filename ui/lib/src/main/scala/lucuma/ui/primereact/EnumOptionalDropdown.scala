@@ -51,7 +51,7 @@ object EnumOptionalDropdown {
     DropdownOptional(
       id = props.id.value,
       value = props.value,
-      options = props.enumerated.all
+      options = enumOptions(props.value)
         .filter(v => !props.exclude.contains(v))
         .map(e =>
           SelectItem(
