@@ -124,6 +124,7 @@ import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 import java.util.concurrent.TimeUnit
 import scala.concurrent.duration.FiniteDuration
+import scala.concurrent.duration.SECONDS
 
 import TcsBaseController.*
 import TcsBaseControllerEpics.WfsGuideStates
@@ -2276,6 +2277,59 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       assertEquals(r3.hrwfsMech.position.value, "IN".some)
       assertEquals(r4.aoFoldMech.position.value, "IN".some)
       assertEquals(r4.scienceFoldMech.position.value, "ao2ac".some)
+    }
+  }
+
+  epicsTest("Wait for PWFS2 to park before moving the AO fold") {
+    for {
+      x        <- createController(site = Site.GN)
+      (st, ctr) = x
+      _        <- st.ags.update(
+                    _.focus(_.gmosPort.value)
+                      .replace(3.some)
+                      .focus(_.p2Parked.value)
+                      .replace(0.some)
+                      .focus(_.aoParked.value)
+                      .replace(1.some)
+                      .focus(_.hwParked.value)
+                      .replace(1.some)
+                      .focus(_.sfParked.value)
+                      .replace(0.some)
+                  )
+      fiber    <- ctr.lightPath(LightSource.AO, LightSink.GmosNorth).start
+      _        <- IO.sleep(FiniteDuration(5, SECONDS))
+      before   <- st.tcs.get
+      _        <- st.ags.update(_.focus(_.p2Parked.value).replace(1.some))
+      _        <- fiber.joinWithNever
+      after    <- st.tcs.get
+    } yield {
+      assertEquals(before.pwfs2Probe.parkDir.value, CadDirective.MARK.some)
+      assertNotEquals(before.aoFoldMech.position.value, "IN".some)
+      assertEquals(after.aoFoldMech.position.value, "IN".some)
+    }
+  }
+
+  epicsTest("Fail if PWFS2 does not park before moving the AO fold") {
+    for {
+      x        <- createController(site = Site.GN)
+      (st, ctr) = x
+      _        <- st.ags.update(
+                    _.focus(_.gmosPort.value)
+                      .replace(3.some)
+                      .focus(_.p2Parked.value)
+                      .replace(0.some)
+                      .focus(_.aoParked.value)
+                      .replace(1.some)
+                      .focus(_.hwParked.value)
+                      .replace(1.some)
+                      .focus(_.sfParked.value)
+                      .replace(0.some)
+                  )
+      r        <- ctr.lightPath(LightSource.AO, LightSink.GmosNorth).attempt
+      tcs      <- st.tcs.get
+    } yield {
+      assert(r.isLeft)
+      assertNotEquals(tcs.aoFoldMech.position.value, "IN".some)
     }
   }
 

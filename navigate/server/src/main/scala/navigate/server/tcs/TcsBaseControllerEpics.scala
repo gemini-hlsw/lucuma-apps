@@ -117,6 +117,7 @@ import navigate.server
 import navigate.server.ApplyCommandResult
 import navigate.server.ConnectionTimeout
 import navigate.server.acm.CarState
+import navigate.server.acm.GeminiApplyCommand
 import navigate.server.acm.ObserveCommand
 import navigate.server.ephemeris.EphemerisFile
 import navigate.server.epicsdata
@@ -147,6 +148,8 @@ import TcsBaseController.SystemDefault
 import ScienceFoldPositionCodex.*
 
 /* This class implements the common TCS commands */
+final class LightPathException(msg: String) extends GeminiApplyCommand.ApplyCommandException(msg)
+
 abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   sys:      EpicsSystems[F],
   timeout:  FiniteDuration,
@@ -1824,6 +1827,30 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   private val LightPathTimeout = FiniteDuration(60, SECONDS)
 
+  private val Pwfs2ParkedCheckInterval = FiniteDuration(500, MILLISECONDS)
+
+  // PWFS2 and the AO fold occupy the same space when extended, so the fold cannot move until the
+  // probe reads as parked. The completion of the park command is not taken as proof of it.
+  private val waitForPwfs2Parked: F[Unit] =
+    Temporal[F].timeoutTo(
+      Temporal[F].tailRecM(())(_ =>
+        sys.ags.status.p2Parked
+          .verifiedRun(ConnectionTimeout)
+          .map(_ === ParkStatus.Parked)
+          .flatMap(
+            _.fold(().asRight[Unit].pure[F],
+                   Temporal[F].sleep(Pwfs2ParkedCheckInterval).as(().asLeft[Unit])
+            )
+          )
+      ),
+      Pwfs2ParkTimeout,
+      Temporal[F].raiseError(
+        new LightPathException(
+          "Timed out waiting for PWFS2 to park before moving the AO fold"
+        )
+      )
+    )
+
   // Sends the commands needed to get the requested light path. The boolean tells if any mechanism
   // was commanded to move.
   private def sendLightPath(from: LightSource, to: LightSink): F[(ApplyCommandResult, Boolean)] =
@@ -1846,7 +1873,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
                                 sys.ags.status.sfName.verifiedRun(ConnectionTimeout)
                   )
       // ports    <- getInstrumentPorts
-      _        <- pwfs2Park.whenA(!p2Parked && from === LightSource.AO)
+      _        <- (pwfs2Park *> waitForPwfs2Parked).whenA(!p2Parked && from === LightSource.AO)
       ret      <-
         getInstrumentPort(to.instrument)
           .flatMap {
