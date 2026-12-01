@@ -113,30 +113,29 @@ trait inputCodecs:
     valid.toCodec.withDecimalMask(1)
 
   // Time
-  val DurationHm: InputCodec[TimeSpan]                                            = durationHM.toCodec.withRegexMask(Masks.DurationHm)
-  val DurationHmOptional: InputCodec[Option[TimeSpan]]                            =
+  val DurationHm: InputCodec[TimeSpan]                                                    = durationHM.toCodec.withRegexMask(Masks.DurationHm)
+  val DurationHmOptional: InputCodec[Option[TimeSpan]]                                    =
     durationHM.optional.toCodec.withRegexMask(Masks.DurationHm)
-  val DurationHms: InputCodec[TimeSpan]                                           = durationHMS.toCodec.withRegexMask(Masks.DurationHms)
-  val Time24h: InputCodec[LocalTime]                                              = time24h.toCodec.withRegexMask(Masks.Hm)
-  private def boundedExposure(min: TimeSpan, max: TimeSpan): InputCodec[TimeSpan] =
+  val DurationHms: InputCodec[TimeSpan]                                                   = durationHMS.toCodec.withRegexMask(Masks.DurationHms)
+  val Time24h: InputCodec[LocalTime]                                                      = time24h.toCodec.withRegexMask(Masks.Hm)
+  private def boundedExposure(min: TimeSpan, max: Option[TimeSpan]): InputCodec[TimeSpan] =
+    val message: String =
+      max.fold(s"Must be at least ${seconds(min)} s"): m =>
+        s"Must be between ${seconds(min)} and ${seconds(m)} s"
     InputValidWedge[TimeSpan](
       durationMs
         .getValid(_)
         .flatMap: t =>
-          if t >= min && t <= max then t.asRight
-          else
-            NonEmptyChain(
-              NonEmptyString.unsafeFrom(s"Must be between ${seconds(min)} and ${seconds(max)} s")
-            ).asLeft
-      ,
+          if t >= min && max.forall(t <= _) then t.asRight
+          else NonEmptyChain(NonEmptyString.unsafeFrom(message)).asLeft,
       durationMs.reverseGet
     ).toCodec
       .withDecimalMask(2, allowMinus = false)
-  val Igrins2CalibrationExposure: InputCodec[TimeSpan]                            =
-    boundedExposure(igrins2.MinExposureTime, igrins2.MaxExposureTime)
-  val GhostCalibrationExposure: InputCodec[TimeSpan]                              =
-    boundedExposure(ghost.MinExposureTime, ghost.MaxExposureTime)
-  val ProposalHours: InputCodec[BigDecimal Refined HourRange]                     =
+  val Igrins2CalibrationExposure: InputCodec[TimeSpan]                                    =
+    boundedExposure(igrins2.MinExposureTime, none)
+  val GhostCalibrationExposure: InputCodec[TimeSpan]                                      =
+    boundedExposure(ghost.MinExposureTime, ghost.MaxExposureTime.some)
+  val ProposalHours: InputCodec[BigDecimal Refined HourRange]                             =
     ExploreModelValidators.hoursValidWedge.toCodec.withDecimalMask(2)
 
   // Exposure times, checked against the instrument's error rules (see `ExposureTimeRules`): a

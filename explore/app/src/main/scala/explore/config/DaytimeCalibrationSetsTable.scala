@@ -52,6 +52,7 @@ import monocle.Lens
 import monocle.Optional
 
 import scala.collection.immutable.SortedSet
+import scala.scalajs.js.JSConverters.*
 
 /**
  * The Daytime Calibration Sets of a daytime calibration, one editable row per set, styled and
@@ -221,17 +222,25 @@ object DaytimeCalibrationSetsTable:
         disabled = !editable
       )
 
-  /** The codec is picked per row, as the exposure limits can depend on the row's setup. */
+  /**
+   * The codec is picked per row, as the exposure limits can depend on the row's setup. A `warning`
+   * marks an exposure that is legal but not recommended, and is shown as the field's tooltip.
+   */
   private[config] def exposureColumn(
     editable: Boolean,
-    codec:    Int => InputCodec[TimeSpan] = _ => ExposureSeconds
+    codec:    Int => InputCodec[TimeSpan] = _ => ExposureSeconds,
+    warning:  TimeSpan => Option[String] = _ => none
   )(view: Int => View[TimeSpan]): ColDef.Type =
     cellColumn(ExposureColumnId, "Exp Time (s)", 70, withExposure): r =>
+      val exposure: View[TimeSpan]       = view(r._2)
+      val warningMessage: Option[String] = warning(exposure.get)
       FormInputTextView(
         id = cellId(ExposureColumnId, r._2),
-        value = view(r._2),
+        value = exposure,
         codec = codec(r._2),
-        groupClass = SequenceStyles.SequenceInput,
+        groupClass = SequenceStyles.SequenceInput |+|
+          ExploreStyles.WarningInput.when_(warningMessage.isDefined),
+        tooltip = warningMessage.orUndefined,
         disabled = !editable
       )
 

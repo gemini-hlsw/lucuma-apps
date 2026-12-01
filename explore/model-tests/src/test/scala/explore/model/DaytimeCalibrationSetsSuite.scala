@@ -320,15 +320,15 @@ class DaytimeCalibrationSetsSuite extends FunSuite:
     assertEquals(first.flatMap(_.explicitCount).map(_.value), 1.some)
     assertEquals(Igrins2DaytimeSetup.default.exposure, igrins2.DefaultExposureTime)
 
-  test("An IGRINS-2 exposure outside its limits is rejected"):
+  test("An IGRINS-2 exposure below its minimum is rejected, and there is no maximum"):
     val valid = inputCodecs.Igrins2CalibrationExposure.valid
     assertEquals(valid.getValid("3.08").toOption, igrins2.MinExposureTime.some)
-    assertEquals(valid.getValid("600").toOption, igrins2.MaxExposureTime.some)
+    assertEquals(valid.getValid("600").toOption, igrins2.MaxRecommendedExposureTime.some)
     assertEquals(valid.getValid("5.5").toOption, TimeSpan.unsafeFromMicroseconds(5_500_000).some)
-    assertEquals(valid.getValid("3.07").leftMap(_.head.value),
-                 "Must be between 3.08 and 600 s".asLeft
+    assertEquals(valid.getValid("3.07").leftMap(_.head.value), "Must be at least 3.08 s".asLeft)
+    assertEquals(valid.getValid("600.01").toOption,
+                 TimeSpan.unsafeFromMicroseconds(600_010_000).some
     )
-    assert(valid.getValid("600.01").isLeft)
 
   test("IGRINS-2 takes neither a bias nor a daytime observe"):
     assert(!kinds(Instrument.Igrins2).contains(CalibrationSetType.Bias))
