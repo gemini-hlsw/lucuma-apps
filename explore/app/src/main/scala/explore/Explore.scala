@@ -35,6 +35,8 @@ import lucuma.ui.utils.showEnvironment
 import org.scalajs.dom
 import org.scalajs.dom.Element
 import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.LoggerFactory
+import org.typelevel.log4cats.console.ConsoleLoggerFactory
 import org.typelevel.log4cats.syntax.*
 import org.typelevel.otel4s.context.ContextManager
 import org.typelevel.otel4s.trace.Tracer
@@ -145,7 +147,13 @@ object ExploreMain {
       workerClients: WorkerClients[IO],
       bc:            BroadcastChannel[IO, ExploreEvent],
       configJson:    String
-    )(using Logger[IO], Tracer[IO], TracerProvider[IO], ContextManager[IO]): IO[Unit] = {
+    )(using
+      Logger[IO],
+      LoggerFactory[IO],
+      Tracer[IO],
+      TracerProvider[IO],
+      ContextManager[IO]
+    ): IO[Unit] = {
       given FetchJsBackend[IO]     = FetchJsBackend[IO]()
       given WebSocketJsBackend[IO] = WebSocketJsBackend[IO](dispatcher)
 
@@ -191,6 +199,8 @@ object ExploreMain {
     (for {
       dispatcher              <- Dispatcher.parallel[IO]
       given Logger[IO]        <- Resource.eval(setupLogger[IO])
+      given LoggerFactory[IO]  =
+        ConsoleLoggerFactory.create[IO].withModifiedString(utils.truncateLogMessage)
       host                    <- Resource.eval(IO(dom.window.location.host))
       appConfig               <- Resource.eval(IO.fromEither(AppConfig.parseConf(host, configJson)))
       otel                    <- setupOtel(appConfig)
