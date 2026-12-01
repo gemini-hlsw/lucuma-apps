@@ -961,6 +961,7 @@ lazy val navigate_web_server = project
         Logback.value ++
         LucumaHorizons.value ++
         LucumaOdbBinding.value ++
+        LucumaCommonMiddleware.value ++
         Grackle.value ++
         In(Test)(
           MUnit.value ++
