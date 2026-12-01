@@ -3,11 +3,13 @@
 
 package explore.config
 
+import cats.syntax.all.*
 import crystal.react.View
 import eu.timepit.refined.cats.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.components.ui.ExploreStyles
 import explore.itc.renderRequiredForITCIcon
+import explore.model.ExposureTimeRules
 import explore.model.TimeAndCountModeInfo
 import explore.model.inputCodecs
 import japgolly.scalajs.react.*
@@ -26,6 +28,8 @@ import lucuma.ui.primereact.FormInputTextView
 import lucuma.ui.primereact.clearable
 import lucuma.ui.primereact.given
 import lucuma.ui.syntax.all.given
+
+import scala.scalajs.js.JSConverters.*
 
 case class TimeAndCountFieldsEditor(
   instrument:      Option[Instrument],
@@ -54,6 +58,9 @@ object TimeAndCountFieldsEditor extends ConfigurationFormats:
         }
         .getOrElse(inputCodecs.exposureTimeMilliseconds(props.exposureRules))
 
+      val timeWarnings: List[String] =
+        exposureTime.get.foldMap(ExposureTimeRules.warnings(props.exposureRules, _))
+
       React.Fragment(
         props.controlsWrapper(
           FormInputTextView(
@@ -61,9 +68,12 @@ object TimeAndCountFieldsEditor extends ConfigurationFormats:
             value = exposureTime,
             label = "Exp. Time",
             labelClass = props.labelClass,
-            groupClass = ExploreStyles.WarningInput.when_(exposureTime.get.isEmpty),
+            groupClass =
+              ExploreStyles.WarningInput.when_(exposureTime.get.isEmpty || timeWarnings.nonEmpty),
             codec = timeCodec,
-            // A rule the typed value breaks is reported under the field.
+            // A rule the typed value breaks is reported under the field: an error in place of the
+            // value, a warning along with it.
+            tooltip = timeWarnings.headOption.as(timeWarnings.mkString(" ")).orUndefined,
             tooltipOptions = TooltipOptions(position = Tooltip.Position.Bottom),
             postAddons =
               exposureTime.get.fold(List(props.calibrationRole.renderRequiredForITCIcon))(_ => Nil),

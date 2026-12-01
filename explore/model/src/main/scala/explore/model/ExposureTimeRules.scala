@@ -11,6 +11,7 @@ import lucuma.core.enums.ObserveClass
 import lucuma.core.enums.SkyBackground
 import lucuma.core.model.sequence.exposure.ExposureRule
 import lucuma.core.model.sequence.exposure.ExposureRules
+import lucuma.core.util.TimeSpan
 
 /**
  * The lucuma-core exposure time rules an exposure time field is checked against as it is edited.
@@ -37,6 +38,14 @@ object ExposureTimeRules:
       case Some(Instrument.Gnirs)      => gnirs(none)
       case Some(Instrument.Igrins2)    => ExposureRules.igrins2(ObserveClass.Science)
       case _                           => Nil
+
+  /**
+   * What `rules` say of an exposure of `time` that is legal but not recommended. The ODB reports
+   * these on science steps alone, so a field shows them for the exposures it does not cover, e.g.
+   * those of a telluric.
+   */
+  def warnings(rules: List[ExposureRule], time: TimeSpan): List[String] =
+    ExposureRules.check(rules.filterNot(_.isError), time, ObserveClass.Science).map(_.message)
 
   def flamingos2(explicitReadMode: Option[Flamingos2ReadMode]): List[ExposureRule] =
     ExposureRules.flamingos2(explicitReadMode.getOrElse(Flamingos2ReadMode.Bright))
