@@ -248,7 +248,11 @@ final class InputCodecsSuite extends DisciplineSuite:
   checkAll(
     "Igrins2CalibrationExposure",
     InputCodecTests(inputCodecs.Igrins2CalibrationExposure)(using
-      timeSpansBetween(igrins2.MinExposureTime, igrins2.MaxExposureTime)
+      // No maximum, so sample past the recommended one.
+      timeSpansBetween(
+        igrins2.MinExposureTime,
+        TimeSpan.unsafeFromMicroseconds(igrins2.MaxRecommendedExposureTime.toMicroseconds * 2)
+      )
     )
   )
   checkAll(

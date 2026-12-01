@@ -3,15 +3,25 @@
 
 package explore.config
 
+import cats.syntax.all.*
 import crystal.react.View
 import explore.config.DaytimeCalibrationSetsTable.*
 import explore.model.Igrins2DaytimeSetup
 import explore.model.inputCodecs
 import lucuma.core.enums.Instrument
+import lucuma.core.model.sequence.exposure.ExposureRule
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
+import lucuma.core.model.sequence.igrins2.MaxRecommendedExposureTime
+import lucuma.core.util.TimeSpan
 import lucuma.schemas.model.DaytimeCalibrationSet
 
 private[config] object Igrins2DaytimeCalibrationColumns:
+
+  // The ODB warns of long exposures in science steps alone, so calibrations are warned of here.
+  private def exposureWarning(exposure: TimeSpan): Option[String] =
+    Option.when(exposure > MaxRecommendedExposureTime):
+      s"The maximum recommended exposure time is ${ExposureRule.formatSeconds(MaxRecommendedExposureTime)} seconds."
+
   def apply(
     setsView: View[List[DaytimeCalibrationSet]],
     editable: Boolean
@@ -24,7 +34,7 @@ private[config] object Igrins2DaytimeCalibrationColumns:
       setsView,
       editable,
       List(
-        exposureColumn(editable, _ => inputCodecs.Igrins2CalibrationExposure)(
+        exposureColumn(editable, _ => inputCodecs.Igrins2CalibrationExposure, exposureWarning)(
           setup(_).zoom(Igrins2DynamicConfig.exposure)
         )
       )
