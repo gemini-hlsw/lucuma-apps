@@ -33,16 +33,19 @@ private[config] def gmosAcqPanel[Roi: Enumerated: Display, Filter: Enumerated: D
   filterView:       View[Option[Filter]],
   defaultFilter:    Filter,
   excludedFilters:  Set[Filter],
-  exposureTimeMode: View[ExposureTimeMode]
+  exposureTimeMode: View[ExposureTimeMode],
+  excludedRois:     Set[Roi] = Set.empty[Roi]
 ): VdomNode =
-  <.div(
-    ExploreStyles.AcquisitionCustomizationGrid,
+  // An excluded ROI stays available where already in use.
+  val hiddenRois: Set[Roi] = excludedRois.filterNot(roiView.get.contains_(_))
+  <.div(ExploreStyles.AcquisitionCustomizationGrid)(
     <.div(
       LucumaPrimeStyles.FormColumnCompact,
       CustomizableEnumSelectOptional(
         id = "acq-explicit-roi".refined,
         view = roiView,
         defaultValue = defaultRoi.some,
+        exclude = hiddenRois,
         label = "ROI".some,
         helpId = None,
         disabled = disabled,
