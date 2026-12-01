@@ -137,8 +137,9 @@ object ImagingModesTable extends ModesTableCommon:
         case _                   => (None, None)
 
   private case class ImagingModeRowWithResult(
-    entry:  ImagingModeRow,
-    result: Pot[EitherNec[ItcTargetProblem, ItcResult]]
+    entry:       ImagingModeRow,
+    result:      Pot[EitherNec[ItcTargetProblem, ItcResult]],
+    filterLabel: String
   ) extends TableRowWithResult:
     val rowId: RowId                = RowId(entry.id.orEmpty.toString)
     val config: ItcInstrumentConfig = entry.instrumentConfig
@@ -205,11 +206,11 @@ object ImagingModesTable extends ModesTableCommon:
         .withSortUndefined(UndefinedPriority.Last)
         // put undefined last, though this may not be common on TxC mode
         .sortableWith((a, b) => (a.toOption, b.toOption).mapN(_.compare(_)).getOrElse(0)),
-      column(FilterColumnId, row => ImagingModeRow.instrumentConfig.get(row.entry))
-        .withCell(_.value.filterStr)
+      column(FilterColumnId, _.filterLabel)
+        .withCell(_.value: String)
         .withColumnSize(FixedSize(69.toPx))
-        .sortableBy(_.filterStr)
-        .withFilterMethod(selectFilter(_.filterStr)),
+        .sortable
+        .withFilterMethod(selectFilter[String](identity)),
       column(FilterTypeColumnId, row => ImagingModeRow.filter.get(row.entry))
         .withCell(_.value.filterTypeStr)
         .withColumnSize(FixedSize(85.toPx))
@@ -320,7 +321,8 @@ object ImagingModesTable extends ModesTableCommon:
                                           )
                                   ImagingModeRowWithResult(
                                     rowWithEtm,
-                                    Pot.fromOption(result)
+                                    Pot.fromOption(result),
+                                    rowWithEtm.filterLabel(fts)
                                   )
       cols             <- useMemo((props.exposureTimeMode.map(_.modeType), props.units)): (m, u) =>
                             m match

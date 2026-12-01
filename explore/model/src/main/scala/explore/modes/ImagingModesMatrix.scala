@@ -32,20 +32,33 @@ case class ImagingModeRow(
   capability:       Option[ImagingCapability],
   altair:           Option[AltairMode]
 ) extends ModeRow derives Eq:
-  val enabled                      = SupportedInstruments.contains_(instrumentConfig.instrument)
-  val instrumentLabel: String      =
+  val enabled                                                    = SupportedInstruments.contains_(instrumentConfig.instrument)
+  val instrumentLabel: String                                    =
     display.withAltairSuffix(instrumentConfig.instrumentLabel, altair)
-  // Alopeke and Zorro rows stand for their whole filter set, which has narrow and broad filters
+  // Alopeke and Zorro rows stand for their whole filter set, given as a comma separated label
+  private val visitorFilters: List[(String, Option[FilterType])] =
+    instrumentConfig match
+      case ItcInstrumentConfig.GenericImaging(Instrument.Alopeke | Instrument.Zorro, label, _, _) =>
+        label.value
+          .split(',')
+          .toList
+          .map(_.trim)
+          .map(f => f -> ImagingModeRow.visitorFilterType.get(f))
+      case _                                                                                      =>
+        Nil
+
   val filterTypes: Set[FilterType] =
     instrumentConfig match
       case ItcInstrumentConfig.GmosNorthImaging(filter, _, _) => Set(filter.filterType)
       case ItcInstrumentConfig.GmosSouthImaging(filter, _, _) => Set(filter.filterType)
       case ItcInstrumentConfig.GnirsImaging(filter = f)       => Set(f.filterType)
       case ItcInstrumentConfig.Flamingos2Imaging(filter, _)   => Set(filter.filterType)
-      case ItcInstrumentConfig.GenericImaging(Instrument.Alopeke, _, _, _) |
-          ItcInstrumentConfig.GenericImaging(Instrument.Zorro, _, _, _) =>
-        Set(FilterType.NarrowBand, FilterType.BroadBand)
-      case _                                                  => Set.empty
+      case _                                                  => visitorFilters.flatMap(_._2).toSet
+
+  // Visitor rows list only the filters of the selected widths; unknown filters are always listed
+  def filterLabel(selected: Set[FilterType]): String =
+    if selected.isEmpty || visitorFilters.isEmpty then instrumentConfig.filterStr
+    else visitorFilters.collect { case (f, t) if t.forall(selected.contains) => f }.mkString(",")
 
   def withAltairParameters(
     parameters: Map[AltairMode, AltairParameters]
@@ -63,6 +76,13 @@ case class ImagingModeRow(
       copy(instrumentConfig = instrumentConfig.withDefaultCcdMode(ps, imageQuality.toImageQuality))
 
 object ImagingModeRow {
+
+  // Alopeke and Zorro filters as listed in the ODB imaging matrix
+  // This risks a conflict if the filters were to change upstream
+  // but it was decided to do this rather than create full enums for those
+  val visitorFilterType: Map[String, FilterType] =
+    List("u", "g", "r", "i", "z").map(_ -> FilterType.BroadBand).toMap ++
+      List("EO466", "EO562", "EO716", "EO832", "Halpha").map(_ -> FilterType.NarrowBand)
 
   val id: Lens[ImagingModeRow, Option[Int]] = GenLens[ImagingModeRow](_.id)
 

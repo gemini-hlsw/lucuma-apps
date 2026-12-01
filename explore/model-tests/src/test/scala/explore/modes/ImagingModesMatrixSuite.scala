@@ -11,6 +11,9 @@ import munit.FunSuite
 
 class ImagingModesMatrixSuite extends FunSuite:
 
+  private val allFilters =
+    List("u", "g", "r", "i", "z", "EO466", "EO562", "EO716", "EO832", "Halpha")
+
   private def row(config: ItcInstrumentConfig): ImagingModeRow =
     ImagingModeRow(none, config, ModeAO.NoAO, Angle.fromDoubleArcseconds(60.0), none, none)
 
@@ -18,7 +21,7 @@ class ImagingModesMatrixSuite extends FunSuite:
     row(
       ItcInstrumentConfig.GenericImaging(
         instrument,
-        NonEmptyString.unsafeFrom("u,g,r,i,z,EO466,EO562,EO716,EO832,Halpha"),
+        NonEmptyString.unsafeFrom(allFilters.mkString(",")),
         site,
         none
       )
@@ -50,3 +53,24 @@ class ImagingModesMatrixSuite extends FunSuite:
 
   test("Alopeke and Zorro hide for combination only"):
     assertEquals(selected(FilterType.Combination), Nil)
+
+  test("every Alopeke and Zorro filter has a known width"):
+    assertEquals(
+      allFilters.filterNot(ImagingModeRow.visitorFilterType.contains),
+      Nil
+    )
+
+  test("visitor filter label lists only the selected widths"):
+    assertEquals(alopeke.filterLabel(Set.empty), allFilters.mkString(","))
+    assertEquals(alopeke.filterLabel(Set(FilterType.BroadBand)), "u,g,r,i,z")
+    assertEquals(
+      zorro.filterLabel(Set(FilterType.NarrowBand)),
+      "EO466,EO562,EO716,EO832,Halpha"
+    )
+    assertEquals(
+      zorro.filterLabel(Set(FilterType.NarrowBand, FilterType.BroadBand)),
+      allFilters.mkString(",")
+    )
+
+  test("non visitor filter label ignores the selected widths"):
+    assertEquals(gmosBroad.filterLabel(Set(FilterType.NarrowBand)), "g")
