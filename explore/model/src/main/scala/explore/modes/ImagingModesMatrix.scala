@@ -32,16 +32,20 @@ case class ImagingModeRow(
   capability:       Option[ImagingCapability],
   altair:           Option[AltairMode]
 ) extends ModeRow derives Eq:
-  val enabled                        = SupportedInstruments.contains_(instrumentConfig.instrument)
-  val instrumentLabel: String        =
+  val enabled                      = SupportedInstruments.contains_(instrumentConfig.instrument)
+  val instrumentLabel: String      =
     display.withAltairSuffix(instrumentConfig.instrumentLabel, altair)
-  val filterType: Option[FilterType] =
+  // Alopeke and Zorro rows stand for their whole filter set, which has narrow and broad filters
+  val filterTypes: Set[FilterType] =
     instrumentConfig match
-      case ItcInstrumentConfig.GmosNorthImaging(filter, _, _) => filter.filterType.some
-      case ItcInstrumentConfig.GmosSouthImaging(filter, _, _) => filter.filterType.some
-      case ItcInstrumentConfig.GnirsImaging(filter = f)       => f.filterType.some
-      case ItcInstrumentConfig.Flamingos2Imaging(filter, _)   => filter.filterType.some
-      case _                                                  => none
+      case ItcInstrumentConfig.GmosNorthImaging(filter, _, _) => Set(filter.filterType)
+      case ItcInstrumentConfig.GmosSouthImaging(filter, _, _) => Set(filter.filterType)
+      case ItcInstrumentConfig.GnirsImaging(filter = f)       => Set(f.filterType)
+      case ItcInstrumentConfig.Flamingos2Imaging(filter, _)   => Set(filter.filterType)
+      case ItcInstrumentConfig.GenericImaging(Instrument.Alopeke, _, _, _) |
+          ItcInstrumentConfig.GenericImaging(Instrument.Zorro, _, _, _) =>
+        Set(FilterType.NarrowBand, FilterType.BroadBand)
+      case _                                                  => Set.empty
 
   def withAltairParameters(
     parameters: Map[AltairMode, AltairParameters]
@@ -154,7 +158,7 @@ case class ImagingModesMatrix(matrix: List[ImagingModeRow]) derives Eq:
     given Order[Angle]                    = Angle.AngleOrder
     val filter: ImagingModeRow => Boolean = r =>
       minimumFov.forall(fov => r.fov >= fov) &&
-        (filterTypes.isEmpty || r.filterType.exists(filterTypes.contains)) &&
+        (filterTypes.isEmpty || r.filterTypes.exists(filterTypes.contains)) &&
         capability.forall(r.capability.contains) &&
         declination.forall(r.instrumentConfig.site.inPreferredDeclination) &&
         instrument.forall(_ === r.instrumentConfig.instrument)
