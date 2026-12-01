@@ -41,3 +41,11 @@ final class ExposureTimeRulesSuite extends FunSuite:
     val codec = inputCodecs.exposureTimeSeconds(ExposureTimeRules(Instrument.GmosNorth.some))
     assertEquals(errors(codec, "2000"), Nil)
     assertEquals(codec.valid.getValid(""), none[TimeSpan].asRight)
+
+  test("an exposure that is legal but not recommended gets the core warning"):
+    val rules = ExposureTimeRules(Instrument.Igrins2.some)
+    assertEquals(ExposureTimeRules.warnings(rules, 600.secTimeSpan), Nil)
+    assertEquals(
+      ExposureTimeRules.warnings(rules, 900.secTimeSpan),
+      List("Exposure times above 600 s are not recommended for IGRINS-2.")
+    )
