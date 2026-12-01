@@ -46,7 +46,7 @@ object SelectButtonEnumView {
       props.view.get.map { value =>
         SelectButton[A](
           value = value,
-          Enumerated[A].all
+          enumOptions(Some(value))
             .filter(props.filterPred)
             .map { s =>
               SelectItem(s, label = props.display.shortName(s), clazz = props.buttonClass)

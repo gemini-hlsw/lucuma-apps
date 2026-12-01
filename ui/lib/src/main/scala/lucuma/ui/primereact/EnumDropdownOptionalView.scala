@@ -56,7 +56,7 @@ object EnumDropdownOptionalView {
     DropdownOptional(
       id = props.id.value,
       value = props.value.get.flatten,
-      options = props.enumerated.all
+      options = enumOptions(props.value.get.flatten)
         .filter(v => !props.exclude.contains(v))
         .map(e =>
           SelectItem[A](

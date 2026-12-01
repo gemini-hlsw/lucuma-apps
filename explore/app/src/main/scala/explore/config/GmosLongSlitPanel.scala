@@ -35,8 +35,7 @@ private[config] def gmosAcqPanel[Roi: Enumerated: Display, Filter: Enumerated: D
   excludedFilters:  Set[Filter],
   exposureTimeMode: View[ExposureTimeMode]
 ): VdomNode =
-  <.div(
-    ExploreStyles.AcquisitionCustomizationGrid,
+  <.div(ExploreStyles.AcquisitionCustomizationGrid)(
     <.div(
       LucumaPrimeStyles.FormColumnCompact,
       CustomizableEnumSelectOptional(

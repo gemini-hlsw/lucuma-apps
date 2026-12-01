@@ -30,7 +30,7 @@ object EnumRadioButtonsView:
     import props.given
 
     React.Fragment(
-      Enumerated[A].all
+      enumOptions(props.value.get)
         .map(a =>
           RadioButtonView[V, A](
             id = NonEmptyString.unsafeFrom(s"${props.idBase.value}-${Enumerated[A].tag(a)}"),

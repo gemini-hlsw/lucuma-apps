@@ -74,7 +74,7 @@ object EnumGroupedMultiSelectView:
     val groups = props.groupFunctions.toList.map { case (label, f) =>
       SelectItemGroup(
         label = label,
-        options = props.enumerated.all
+        options = enumOptions(props.value.get.orEmpty)
           .filterNot(props.exclude.contains(_))
           .filter(f)
           .map(e =>
