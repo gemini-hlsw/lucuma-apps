@@ -163,6 +163,19 @@ trait formats:
       }
     )
 
+  /** A duration in whole seconds, entered as `H:MM` or `H:MM:SS` and shown as `H:MM:SS`. */
+  val durationHMOptS: InputValidWedge[TimeSpan] =
+    InputValidWedge(
+      s =>
+        parsers.durationHMS
+          .parseAll(s)
+          .leftMap { _ =>
+            "Duration parsing errors".refined[NonEmpty]
+          }
+          .toEitherErrors,
+      ts => f"${ts.toHours.toLong}:${ts.toMinutesPart}%02d:${ts.toSecondsPart}%02d"
+    )
+
   val durationMs: InputValidWedge[TimeSpan] =
     InputValidWedge(
       s =>

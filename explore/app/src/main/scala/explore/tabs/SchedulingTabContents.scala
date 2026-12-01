@@ -165,7 +165,13 @@ object SchedulingTabContents extends TwoPanels:
               )
             } { case (obsEditInfo, schedulingGroup) =>
               val schedulingWindowsTile =
-                ObsIdSetSchedulingWindowsTile(obsEditInfo, observations, props.readonly, true)
+                ObsIdSetSchedulingWindowsTile(
+                  obsEditInfo,
+                  observations,
+                  props.programSummaries.get.activePeriod,
+                  props.readonly,
+                  true
+                )
 
               TileController(
                 props.userId,

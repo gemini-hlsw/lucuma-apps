@@ -29,6 +29,7 @@ import lucuma.core.model.Target
 import lucuma.core.model.UnnormalizedSED
 import lucuma.core.optics.syntax.lens.*
 import lucuma.core.util.CalculatedValue
+import lucuma.core.util.DateInterval
 import lucuma.schemas.model.TargetWithId
 import monocle.Focus
 import monocle.Lens
@@ -57,6 +58,10 @@ case class ProgramSummaries(
 
   lazy val proposalId: Option[ProposalReference] =
     optProgramDetails.flatMap(_.proposal.flatMap(_.reference))
+
+  /** The program's active period, when its proposal has a call for proposals. */
+  lazy val activePeriod: Option[DateInterval] =
+    optProgramDetails.filter(_.proposal.flatMap(_.call).isDefined).map(_.active)
 
   lazy val cfpDate: Option[LocalDate] =
     optProgramDetails

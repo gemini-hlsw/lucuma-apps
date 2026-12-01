@@ -46,6 +46,9 @@ final class MasksSuite extends FunSuite:
     List("5:3:9", "10:03:09", "27777:46:05", "0:00:00.004").foreach: s =>
       assert(matches(Masks.DurationHms, s), s)
     List("1:000", "a:00", "1:00:00").foreach(s => assert(!matches(Masks.DurationHm, s), s))
+    List("5:3", "1:30", "1:30:05", "27777:46:05").foreach: s =>
+      assert(matches(Masks.DurationHmOptS, s), s)
+    List("1:30:05.1", "1:30:", "a:00").foreach(s => assert(!matches(Masks.DurationHmOptS, s), s))
   }
 
   test("numeric patterns") {
