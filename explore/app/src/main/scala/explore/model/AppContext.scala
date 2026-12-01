@@ -52,6 +52,7 @@ import org.http4s.dom.FetchClientBuilder
 import org.http4s.implicits.*
 import org.scalajs.dom
 import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.otel4s.context.ContextManager
 import org.typelevel.otel4s.trace.Tracer
 import org.typelevel.otel4s.trace.TracerProvider
@@ -158,8 +159,8 @@ object AppContext:
   def from[
     F[
       _
-    ]: {Async, FetchJsBackend, WebSocketJsBackend, Parallel, Logger, SecureRandom, Tracer,
-      TracerProvider, ContextManager}
+    ]: {Async, FetchJsBackend, WebSocketJsBackend, Parallel, Logger, LoggerFactory, SecureRandom,
+      Tracer, TracerProvider, ContextManager}
   ](
     config:               AppConfig,
     reconnectionStrategy: ReconnectionStrategy,
