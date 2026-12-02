@@ -4445,15 +4445,15 @@ $help-title-height: 40px;
     opacity: 1;
 
     .explore-configuration-step-marker {
-      color: var(--warning-text-color);
-      border-color: var(--warning-text-color);
+      color: var(--warning-background-color);
+      border-color: var(--warning-background-color);
     }
   }
 
   .explore-configuration-step-blocker-note {
     font-weight: normal;
     font-style: italic;
-    color: var(--warning-text-color);
+    color: var(--warning-background-color);
   }
 }
 
