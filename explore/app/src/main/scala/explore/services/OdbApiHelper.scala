@@ -3,6 +3,7 @@
 
 package explore.services
 
+import cats.data.Ior
 import cats.effect.Resource
 import cats.effect.Sync
 import cats.syntax.all.*
@@ -28,6 +29,14 @@ object OdbAdaptedError:
     case ResponseException(_, None)                     => true
     case OdbAdaptedError(_, ResponseException(_, None)) => true
     case _                                              => false
+
+/**
+ * The result of an ODB call that was applied, together with the messages of any errors the ODB
+ * answered with alongside the data. These are warnings, e.g. a notification email that could not be
+ * sent after the operation itself succeeded.
+ */
+final case class WithWarnings[A](value: A, warnings: List[String]):
+  def map[B](f: A => B): WithWarnings[B] = WithWarnings(f(value), warnings)
 
 trait OdbApiHelper[F[_]: {Sync as F, Logger as L}](
   resetCache:       String => F[Unit],
@@ -86,6 +95,22 @@ trait OdbApiHelper[F[_]: {Sync as F, Logger as L}](
 
     protected def processNoDataErrors: F[D] =
       fa.raiseGraphQLErrorsOnNoData.adaptOdbErrors.resetCacheOnError
+
+    // Data with errors means the operation was applied, so the errors are returned as warnings
+    // and the cache is kept. Errors without data are raised as in `processErrors`.
+    protected def processWarnings: F[WithWarnings[D]] =
+      fa.flatMap: response =>
+        response.result match
+          case Ior.Right(data)        =>
+            WithWarnings(data, Nil).pure
+          case Ior.Both(errors, data) =>
+            val messages = errors.toList.map(e => e.asOdbError.fold(e.message)(_.message))
+            L.warn(s"ODB call succeeded with warnings: ${messages.mkString("; ")}")
+              .as(WithWarnings(data, messages))
+          case Ior.Left(errors)       =>
+            F.raiseError[WithWarnings[D]](ResponseException(errors, none))
+              .adaptOdbErrors
+              .resetCacheOnError
 
     protected def processErrorsVoid(
       ignore: PartialFunction[OdbError, Unit] = PartialFunction.empty

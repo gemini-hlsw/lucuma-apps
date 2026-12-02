@@ -16,6 +16,7 @@ import explore.model.IsActive
 import explore.model.RedeemInvitationResult
 import explore.model.enums.AppTab
 import explore.model.inputCodecs
+import explore.services.OdbAdaptedError
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.extra.router.SetRouteVia
 import japgolly.scalajs.react.vdom.html_<^.*
@@ -55,6 +56,7 @@ object RedeemInvitationsPopup:
       isKeyValid <- useStateView(IsKeyValid(false))
       errorMsg   <- useStateView(ErrorMsg(none))
       result     <- useStateView(none[RedeemInvitationResult])
+      warnings   <- useStateView(List.empty[String])
     } yield
       import ctx.given
 
@@ -67,33 +69,32 @@ object RedeemInvitationsPopup:
       def redeem(key: String): IO[Unit] =
         ctx.odbApi
           .redeemUserInvitation(key)
-          .flatMap(invitation =>
+          .flatMap(redeemed =>
             (process.set(RedeemInviteProcess.Done) *>
               errorMsg.set(ErrorMsg(none)) *>
-              result.set(invitation.some))
+              result.set(redeemed.value.some) *>
+              warnings.set(redeemed.warnings))
               .to[IO]
           )
-          .handleErrorWith {
-            case ResponseException(errors, _) =>
-              val msg = errors
-                .foldMap(_.message)
-
-              (process.set(RedeemInviteProcess.Error) *>
-                errorMsg.set(ErrorMsg(msg.some)))
-                .to[IO]
-            case e                            =>
-              val msg = s"Error redeeming invitation with key $key"
-              (process.set(RedeemInviteProcess.Error) *> errorMsg.set(ErrorMsg(msg.some))).to[IO]
+          .handleErrorWith { e =>
+            val msg = e match
+              case OdbAdaptedError(message, _)  => message
+              case ResponseException(errors, _) => errors.map(_.message).toList.mkString("\n")
+              case _                            => s"Error redeeming invitation with key $key"
+            (process.set(RedeemInviteProcess.Error) *> errorMsg.set(ErrorMsg(msg.some))).to[IO]
           }
           .void
 
       val footer = <.div(
         errorMsg.get.value.map(e => Message(text = e, severity = Message.Severity.Error)),
         result.get.map(r =>
-          Message(text = s"Granted acceess to program ${r.pid} by ${r.givenName} ${r.familyName}",
+          Message(text = s"Granted access to program ${r.pid} by ${r.givenName} ${r.familyName}",
                   severity = Message.Severity.Success
           )
         ),
+        warnings.get
+          .map(w => Message(text = w, severity = Message.Severity.Warning): VdomNode)
+          .toTagMod,
         Button(
           icon = Icons.PaperPlaneTop,
           loading = process.get === RedeemInviteProcess.Running,
