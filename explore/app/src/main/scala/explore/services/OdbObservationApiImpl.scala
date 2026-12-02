@@ -664,6 +664,9 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
         ModeViewFlags(ghostIfu = true)
       case ObservingModeType.ScorpioLongSlit                                 =>
         ModeViewFlags(scorpioLongSlit = true)
+      // The ODB has no SCORPIO imaging view yet, so there is nothing to include.
+      case ObservingModeType.ScorpioImaging                                  =>
+        ModeViewFlags()
       case ObservingModeType.ExchangeKeck | ObservingModeType.ExchangeSubaru =>
         ModeViewFlags(exchange = true)
       case ObservingModeType.AlopekeSpeckle | ObservingModeType.AlopekeWideField |

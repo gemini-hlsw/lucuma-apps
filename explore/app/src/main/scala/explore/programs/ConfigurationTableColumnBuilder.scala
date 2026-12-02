@@ -152,6 +152,7 @@ object ConfigurationTableColumnBuilder {
       case GnirsIfu(_, _)         => "IFU"
       case GnirsImaging(_, _)     => "Imaging"
       case ScorpioLongSlit(_)     => "LongSlit"
+      case ScorpioImaging(_)      => "Imaging"
       case Visitor(_, _)          => ""
 
     /**
@@ -177,6 +178,7 @@ object ConfigurationTableColumnBuilder {
         s"${camera.shortName}: ${filters.map(_.shortName).mkString(", ")}"
       case Igrins2LongSlit                       => ""
       case ScorpioLongSlit(fpu)                  => fpu.shortName
+      case ScorpioImaging(filters)               => filters.map(_.shortName).mkString(", ")
       case Visitor(_, _)                         => ""
 
   def targetName(observations: List[Observation], targets: TargetList): String =
