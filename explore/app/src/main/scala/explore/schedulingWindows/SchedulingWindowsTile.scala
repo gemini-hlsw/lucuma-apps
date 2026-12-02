@@ -197,6 +197,19 @@ object SchedulingWindowsTile
                           meta = TableMeta(props.timingWindows.mod)
                         )
       yield
+        val addWindow: Callback =
+          props.timingWindows.mod(
+            _ :+ TimingWindow(
+              inclusion = TimingWindowInclusion.Include,
+              start = Timestamp.unsafeFromInstantTruncated(
+                Instant.now.truncatedTo(ChronoUnit.SECONDS)
+              ),
+              end = none
+            )
+          ) >> table.setRowSelection(
+            RowSelection(RowId(props.timingWindows.get.size.toString) -> true)
+          )
+
         val addButton: VdomNode =
           if (props.readonly) EmptyVdom
           else
@@ -204,17 +217,7 @@ object SchedulingWindowsTile
               severity = Button.Severity.Success,
               icon = Icons.New,
               label = "Window",
-              onClick = props.timingWindows.mod(
-                _ :+ TimingWindow(
-                  inclusion = TimingWindowInclusion.Include,
-                  start = Timestamp.unsafeFromInstantTruncated(
-                    Instant.now.truncatedTo(ChronoUnit.SECONDS)
-                  ),
-                  end = none
-                )
-              ) >> table.setRowSelection(
-                RowSelection(RowId(props.timingWindows.get.size.toString) -> true)
-              )
+              onClick = addWindow
             ).withMods(testId := "explore-scheduling-add-window").tiny.compact
 
         val importButton: VdomNode =
@@ -284,30 +287,40 @@ object SchedulingWindowsTile
               table.toggleAllRowsSelected(false)
             ),
             <.div(ExploreStyles.TimingWindowsBody)(
-              <.div.withRef(resize.ref)(ExploreStyles.TimingWindowsTable)(
-                PrimeTable(
-                  table,
-                  striped = true,
-                  compact = Compact.Very,
-                  headerMod = ExploreStyles.TimingWindowsHeader,
-                  tableMod =
-                    ExploreStyles.ExploreTable |+| ExploreStyles.ExploreSelectableTable |+| ExploreStyles.TimingWindowsTable,
-                  rowMod = rowTagMod: row =>
-                    TagMod(
-                      testId := "explore-scheduling-window-row",
-                      ExploreStyles.TableRowSelected.when_(row.getIsSelected()),
-                      ^.onClick --> (table.toggleAllRowsSelected(false) >> row.toggleSelected())
-                    ),
-                  cellMod = cellTagMod:
-                    _.column.id match
-                      case DeleteColId => ^.textAlign.right
-                      case _           => TagMod.empty
-                  ,
-                  // If cmd is pressed add to the selection
-                  emptyMessage =
-                    <.div(ExploreStyles.ExploreTableEmpty, "No scheduling windows defined")
+              if (props.timingWindows.get.isEmpty && !props.readonly)
+                <.div.withRef(resize.ref)(ExploreStyles.TimingWindowsEmpty)(
+                  Button(
+                    severity = Button.Severity.Success,
+                    icon = Icons.New,
+                    label = "Add a Window",
+                    onClick = addWindow
+                  ).withMods(testId := "explore-scheduling-add-first-window").massive
                 )
-              ),
+              else
+                <.div.withRef(resize.ref)(ExploreStyles.TimingWindowsTable)(
+                  PrimeTable(
+                    table,
+                    striped = true,
+                    compact = Compact.Very,
+                    headerMod = ExploreStyles.TimingWindowsHeader,
+                    tableMod =
+                      ExploreStyles.ExploreTable |+| ExploreStyles.ExploreSelectableTable |+| ExploreStyles.TimingWindowsTable,
+                    rowMod = rowTagMod: row =>
+                      TagMod(
+                        testId := "explore-scheduling-window-row",
+                        ExploreStyles.TableRowSelected.when_(row.getIsSelected()),
+                        ^.onClick --> (table.toggleAllRowsSelected(false) >> row.toggleSelected())
+                      ),
+                    cellMod = cellTagMod:
+                      _.column.id match
+                        case DeleteColId => ^.textAlign.right
+                        case _           => TagMod.empty
+                    ,
+                    // If cmd is pressed add to the selection
+                    emptyMessage =
+                      <.div(ExploreStyles.ExploreTableEmpty, "No scheduling windows defined")
+                  )
+                ),
               selectedTW.map: tw =>
                 val selectedInclusion: View[TimingWindowInclusion]   = tw.zoom(TimingWindow.inclusion)
                 val selectedStart: View[Timestamp]                   = tw.zoom(TimingWindow.start)

@@ -4283,8 +4283,8 @@ $help-title-height: 40px;
       display: grid;
       border-collapse: collapse;
       grid-template:
-        'table table' 1fr
-        'editor add' min-content / 1fr min-content;
+        'table' 1fr
+        'editor' min-content / 1fr;
 
       .timing-windows-header {
         display: none;
@@ -4389,11 +4389,6 @@ $help-title-height: 40px;
           flex-direction: row;
           gap: 0 1em;
         }
-      }
-
-      .p-button {
-        grid-area: add;
-        align-self: start;
       }
     }
   }
