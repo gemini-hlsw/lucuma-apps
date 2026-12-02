@@ -4247,10 +4247,14 @@ $help-title-height: 40px;
     gap: 1em;
   }
 
-  .timing-windows-title-buttons {
+  .timing-windows-heading {
     display: flex;
     align-items: center;
     gap: 0.25em;
+
+    h3 {
+      margin-right: 0.5em;
+    }
   }
 
   .explore-tile-body {

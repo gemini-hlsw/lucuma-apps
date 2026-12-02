@@ -24,7 +24,6 @@ import explore.model.Observation
 import explore.model.ObservationList
 import explore.model.SchedulingConstraints
 import explore.model.display.given
-import explore.model.enums.TileSizeState
 import explore.model.inputCodecs
 import explore.model.reusability.given
 import explore.model.syntax.all.*
@@ -94,7 +93,7 @@ sealed abstract class SchedulingWindowsTile(
     schedulingConstraints.zoom(SchedulingConstraints.timingWindows)
 
 object SchedulingWindowsTile
-    extends TileComponent[SchedulingWindowsTile]({ (props, tileSize) =>
+    extends TileComponent[SchedulingWindowsTile]({ (props, _) =>
       // Helper lens for converting between Timestamp and Instant
       val timestampToInstant: Lens[Timestamp, Instant] =
         Lens[Timestamp, Instant](_.toInstant): instant =>
@@ -199,7 +198,7 @@ object SchedulingWindowsTile
                         )
       yield
         val addButton: VdomNode =
-          if (props.readonly || tileSize.isMinimized) <.span
+          if (props.readonly) EmptyVdom
           else
             Button(
               severity = Button.Severity.Success,
@@ -219,7 +218,7 @@ object SchedulingWindowsTile
             ).withMods(testId := "explore-scheduling-add-window").tiny.compact
 
         val importButton: VdomNode =
-          if (props.readonly || tileSize.isMinimized) EmptyVdom
+          if (props.readonly) EmptyVdom
           else
             Button(
               icon = Icons.FileArrowUp,
@@ -230,8 +229,7 @@ object SchedulingWindowsTile
             ).withMods(testId := "explore-scheduling-import-windows").tiny.compact
 
         val exportButton: VdomNode =
-          if (tileSize.isMinimized) EmptyVdom
-          else TimingWindowsExportButton(props.timingWindows.get, props.exportBaseName)
+          TimingWindowsExportButton(props.timingWindows.get, props.exportBaseName)
 
         // Windows that repeat forever are previewed up to the end of the program's active period.
         val activeLimit: Option[Timestamp] =
@@ -240,14 +238,6 @@ object SchedulingWindowsTile
         val title =
           <.div(
             ExploreStyles.SchedulingTileTitle,
-            <.div(ExploreStyles.TimingWindowsTitleButtons)(addButton, importButton, exportButton),
-            TimingWindowsImportDialog(
-              importOpen,
-              props.timingWindows,
-              activeLimit,
-              // Rows are selected by index, which a replacement makes refer to another window.
-              table.toggleAllRowsSelected(false)
-            ),
             <.span(s"${props.timingWindows.get.length} Windows"),
             <.span(schedulingModeBadge(props.schedulingMode.get).whenDefined)
           )
@@ -278,8 +268,20 @@ object SchedulingWindowsTile
               )
             ),
             Divider(),
-            <.h3(s"Windows (${props.timingWindows.get.length})",
-                 HelpIcon("scheduling/windows.md".refined)
+            <.div(ExploreStyles.TimingWindowsHeading)(
+              <.h3(s"Windows (${props.timingWindows.get.length})",
+                   HelpIcon("scheduling/windows.md".refined)
+              ),
+              addButton,
+              importButton,
+              exportButton
+            ),
+            TimingWindowsImportDialog(
+              importOpen,
+              props.timingWindows,
+              activeLimit,
+              // Rows are selected by index, which a replacement makes refer to another window.
+              table.toggleAllRowsSelected(false)
             ),
             <.div(ExploreStyles.TimingWindowsBody)(
               <.div.withRef(resize.ref)(ExploreStyles.TimingWindowsTable)(

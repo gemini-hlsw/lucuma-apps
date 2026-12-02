@@ -712,7 +712,7 @@ object ExploreStyles:
   val TimingWindowsInclusion: Css               = Css("timing-windows-inclusion")
   val TimingWindowInclude: Css                  = Css("timing-window-include")
   val TimingWindowExclude: Css                  = Css("timing-window-exclude")
-  val TimingWindowsTitleButtons: Css            = Css("timing-windows-title-buttons")
+  val TimingWindowsHeading: Css                 = Css("timing-windows-heading")
   val TimingWindowImportDialog: Css             = Css("timing-window-import-dialog")
   val TimingWindowImportForm: Css               = Css("timing-window-import-form")
   val TimingWindowImportText: Css               = Css("timing-window-import-text")
