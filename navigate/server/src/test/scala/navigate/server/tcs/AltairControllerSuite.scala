@@ -10,10 +10,9 @@ import cats.effect.testkit.TestControl
 import cats.syntax.all.*
 import lucuma.core.enums.AltairMode
 import lucuma.core.enums.AltairNdFilter
-import lucuma.core.enums.CassRotator
 import lucuma.core.enums.FieldLens
-import lucuma.odb.data.AltairConfiguration
 import munit.CatsEffectSuite
+import navigate.model.AltairConfig
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
@@ -22,8 +21,8 @@ import scala.concurrent.duration.*
 class AltairControllerSuite extends CatsEffectSuite {
   private given Logger[IO] = Slf4jLogger.getLoggerFromName[IO]("navigate-engine")
 
-  private def config(mode: AltairMode): AltairConfiguration =
-    AltairConfiguration(mode, FieldLens.In.some, CassRotator.Following, AltairNdFilter.In)
+  private def config(mode: AltairMode): AltairConfig =
+    AltairTestConfig(mode, FieldLens.In.some, AltairNdFilter.In)
 
   // Runs the test on a virtual clock, so the waits don't take real time
   private def altairTest(name: String)(
@@ -80,6 +79,26 @@ class AltairControllerSuite extends CatsEffectSuite {
       _ <- ctrl.follow(true)
       s <- tcs.get
     } yield assertEquals(s.aoFollow.value, "On".some)
+  }
+
+  altairTest("NGS does not set the sensor up again if it already is") { (ctrl, _, ao) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      s <- ao.get
+    } yield {
+      assertEquals(s.useLaserWfs, none)
+      assertEquals(s.initWfs, none)
+    }
+  }
+
+  altairTest("Force sets the sensor up again even if it already is") { (ctrl, _, ao) =>
+    for {
+      _ <- ctrl.configure(AltairTestConfig(AltairMode.Ngs, none, AltairNdFilter.Out, true).some)
+      s <- ao.get
+    } yield {
+      assertEquals(s.useLaserWfs, false.some)
+      assertEquals(s.initWfs, false.some)
+    }
   }
 
   // REL-4159: the probe must never be commanded in LGS with P1, in either direction

@@ -207,7 +207,6 @@ class NavigateMappingsSuite extends CatsEffectSuite {
                 |    autoparkOiwfs: true
                 |    autoparkGems: true
                 |    autoparkAowfs: true
-                |    restoreM1Figure: true
                 |  },
                 |  config: {
                 |    sourceATarget: {
@@ -631,6 +630,97 @@ class NavigateMappingsSuite extends CatsEffectSuite {
     } yield assert(
       extractResult[OperationOutcome](r, "tcsConfig").exists(_ === OperationOutcome.success)
     )
+  }
+
+  private def altairConfigMutation(altair: String): String =
+    s"""
+      |mutation { tcsConfig ( config: {
+      |  sourceATarget: {
+      |    id: "T0001"
+      |    name: "Dummy"
+      |    sidereal: {
+      |      ra: { hms: "21:15:33" }
+      |      dec: { dms: "-30:26:38" }
+      |      epoch:"J2000.000"
+      |    }
+      |    wavelength: { nanometers: "2200" }
+      |  }
+      |  instParams: {
+      |    iaa: { degrees: 178.38 }
+      |    focusOffset: { micrometers: 1234 }
+      |    agName: "gnirs"
+      |    origin: {
+      |      x: { milliarcseconds: 3012 }
+      |      y: { milliarcseconds: -1234 }
+      |    }
+      |  }
+      |  aowfs: {
+      |    target: {
+      |      name: "AowfsDummy"
+      |      sidereal: {
+      |        ra: { hms: "21:15:34" }
+      |        dec: { dms: "-30:26:39" }
+      |        epoch:"J2000.000"
+      |      }
+      |    }
+      |    tracking: {
+      |      nodAchopA: false
+      |      nodAchopB: false
+      |      nodBchopA: false
+      |      nodBchopB: false
+      |    }
+      |  }
+      |  rotator: {
+      |    ipa: { degrees: 89.76 }
+      |    mode: TRACKING
+      |  }
+      |  instrument: GNIRS
+      |  altair: { $altair }
+      |} ) {
+      |  result
+      |} }
+      |""".stripMargin
+
+  private val altairParameters: List[(String, String)] = List(
+    "mode"               -> "NGS",
+    "fieldLens"          -> "IN",
+    "ndFilter"           -> "IN",
+    "guideStarMagnitude" -> "12.5",
+    "seeing"             -> "0.2",
+    "windSpeed"          -> "7.5",
+    "beamSplitter"       -> "BS_850_5000",
+    "deployAdc"          -> "true",
+    "adjustAdc"          -> "false",
+    "force"              -> "true"
+  )
+
+  private def altairInput(without: Option[String] = none): String =
+    altairParameters.filterNot(p => without.contains(p._1)).map((k, v) => s"$k: $v").mkString(", ")
+
+  test("Process TCS configure command with all the Altair parameters") {
+    for {
+      mp <- buildMapping()
+      r  <- mp.compileAndRun(altairConfigMutation(altairInput()))
+    } yield assert(
+      extractResult[OperationOutcome](r, "tcsConfig").exists(_ === OperationOutcome.success),
+      r
+    )
+  }
+
+  test("The Altair parameters without a default are mandatory") {
+    altairParameters
+      .map(_._1)
+      .filterNot(Set("fieldLens", "ndFilter"))
+      .traverse_ { missing =>
+        buildMapping().flatMap(
+          _.compileAndRun(altairConfigMutation(altairInput(missing.some)))
+            .map(r =>
+              assert(r.hcursor.downField("errors").downArray.succeeded,
+                     s"Missing $missing was accepted"
+              )
+            )
+        )
+      }
   }
 
   test("Process swap target command") {

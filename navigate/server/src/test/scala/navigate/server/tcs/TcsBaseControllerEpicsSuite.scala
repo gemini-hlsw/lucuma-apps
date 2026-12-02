@@ -11,7 +11,6 @@ import cats.syntax.all.*
 import lucuma.core.enums
 import lucuma.core.enums.AltairMode
 import lucuma.core.enums.AltairNdFilter
-import lucuma.core.enums.CassRotator
 import lucuma.core.enums.ComaOption
 import lucuma.core.enums.FieldLens
 import lucuma.core.enums.GuideProbe
@@ -40,7 +39,6 @@ import lucuma.core.model.ProgramReference
 import lucuma.core.model.TelescopeGuideConfig
 import lucuma.core.util.Enumerated
 import lucuma.core.util.TimeSpan
-import lucuma.odb.data.AltairConfiguration
 import lucuma.schemas.model.navigate.LightSource
 import monocle.Focus
 import monocle.Getter
@@ -51,6 +49,7 @@ import munit.CatsEffectSuite
 import navigate.epics.TestChannel
 import navigate.model.AcMechsState
 import navigate.model.AcWindow
+import navigate.model.AltairConfig
 import navigate.model.AutoparkAowfs
 import navigate.model.AutoparkGems
 import navigate.model.AutoparkOiwfs
@@ -255,7 +254,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
   }
 
   private def gnConfig(
-    altair: Option[AltairConfiguration],
+    altair: Option[AltairConfig],
     aowfs:  Option[GuiderConfig],
     pwfs2:  Option[GuiderConfig]
   ): TcsConfig = {
@@ -286,7 +285,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
 
   // A slew with Altair, at GN. The AO star goes in the PWFS2 parameters if Altair is in NGS mode.
   private def altairSlew(
-    altair: Option[AltairConfiguration],
+    altair: Option[AltairConfig],
     aowfs:  Option[GuiderConfig],
     pwfs2:  Option[GuiderConfig]
   )(using
@@ -345,7 +344,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
   )
 
   private val ngsAltair =
-    AltairConfiguration(AltairMode.Ngs, FieldLens.In.some, CassRotator.Following, AltairNdFilter.In)
+    AltairTestConfig(AltairMode.Ngs, FieldLens.In.some, AltairNdFilter.In)
 
   private def aoNgsConfig: TcsConfig =
     gnConfig(ngsAltair.some,
@@ -510,11 +509,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
   epicsTest("Slew with Altair in NGS mode uses the AO star as PWFS2 target") {
     val aoTracking    = TrackingConfig(true, false, true, false)
     val pwfs2Tracking = TrackingConfig(false, true, false, true)
-    val altair        = AltairConfiguration(AltairMode.Ngs,
-                                     FieldLens.In.some,
-                                     CassRotator.Following,
-                                     AltairNdFilter.In
-    )
+    val altair        = AltairTestConfig(AltairMode.Ngs, FieldLens.In.some, AltairNdFilter.In)
 
     altairSlew(
       altair.some,
@@ -546,7 +541,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     "Slew with Altair in NGS mode on auto uses the field lens for the guide star separation"
   ) {
     val altair =
-      AltairConfiguration(AltairMode.Ngs, none, CassRotator.Following, AltairNdFilter.Out)
+      AltairTestConfig(AltairMode.Ngs, none, AltairNdFilter.Out)
 
     // 1 hour from the base, far more than the 1 arcsecond threshold
     altairSlew(altair.some,
@@ -567,7 +562,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
 
   epicsTest("Slew with Altair in LGS mode uses the AO star, when given, instead of the PWFS2 one") {
     val altair =
-      AltairConfiguration(AltairMode.Lgs, none, CassRotator.Following, AltairNdFilter.Out)
+      AltairTestConfig(AltairMode.Lgs, none, AltairNdFilter.Out)
 
     altairSlew(
       altair.some,
@@ -589,7 +584,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
 
   epicsTest("Slew with Altair in LGS mode without AO star turns the AO tracking off") {
     val altair =
-      AltairConfiguration(AltairMode.Lgs, none, CassRotator.Following, AltairNdFilter.Out)
+      AltairTestConfig(AltairMode.Lgs, none, AltairNdFilter.Out)
 
     altairSlew(
       altair.some,

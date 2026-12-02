@@ -126,6 +126,7 @@ import navigate.server.epicsdata.BinaryOnOff
 import navigate.server.epicsdata.BinaryYesNo
 import navigate.server.tcs.AcquisitionCameraEpicsSystem.*
 import navigate.server.tcs.AgsEpicsSystem.PwfsAngles
+import navigate.server.tcs.TcsEpicsSystem.M1Model
 import navigate.server.tcs.TcsEpicsSystem.ProbeGuideState
 import navigate.server.tcs.TcsEpicsSystem.ProbeTrackingCommand
 import navigate.server.tcs.TcsEpicsSystem.PwfsMechCommands
@@ -147,9 +148,9 @@ import TcsBaseController.PwfsMechanismCommands
 import TcsBaseController.SystemDefault
 import ScienceFoldPositionCodex.*
 
-/* This class implements the common TCS commands */
 final class LightPathException(msg: String) extends GeminiApplyCommand.ApplyCommandException(msg)
 
+/** This class implements the common TCS commands */
 abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   sys:      EpicsSystems[F],
   timeout:  FiniteDuration,
@@ -1453,9 +1454,6 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   // Time to wait after selecting the OIWFS in the AG Sequencer, to let the values propagate to TCS.
   private val OiwfsSelectionDelay: Duration = 1500.milliseconds
 
-  private val AoModel: String    = "AO"
-  private val NonAoModel: String = "non-AO"
-
   /**
    * Whether the M1 figure saved for non AO observations must be restored: only if the slew option
    * asks for it, the configuration does not use AO, and the TCS has a valid saved model that is not
@@ -1464,9 +1462,9 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   private def mustRestoreM1Figure(tcsConfig: TcsConfig, slewOptions: SlewOptions): F[Boolean] =
     if (RestoreM1Figure.value(slewOptions.restoreM1Figure) && !usesAo(tcsConfig))
       for {
-        name  <- sys.tcsEpics.status.m1SavedModelName.verifiedRun(ConnectionTimeout)
+        model <- sys.tcsEpics.status.m1SavedModel.verifiedRun(ConnectionTimeout)
         valid <- sys.tcsEpics.status.m1SavedModelValid.verifiedRun(ConnectionTimeout)
-      } yield name =!= NonAoModel && valid === "Valid"
+      } yield model =!= M1Model.NonAo.some && valid
     else false.pure[F]
 
   /**
@@ -1481,9 +1479,9 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   private def setAoMode(tcsConfig: TcsConfig, restoreM1Figure: Boolean)(
     c: TcsCommands[F]
   ): TcsCommands[F] = {
-    val restored = if (restoreM1Figure) c.m1Commands.loadModel(NonAoModel) else c
+    val restored = if (restoreM1Figure) c.m1Commands.loadModel(M1Model.NonAo) else c
     restored.m1Commands
-      .saveModel(if (usesAo(tcsConfig)) AoModel else NonAoModel)
+      .saveModel(if (usesAo(tcsConfig)) M1Model.Ao else M1Model.NonAo)
       .aoConfigCommand
       .useAo(usesAo(tcsConfig))
   }
@@ -1957,14 +1955,14 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   override def m1LoadAoFigure: F[ApplyCommandResult] = sys.tcsEpics
     .startCommand(timeout)
     .m1Commands
-    .loadModel("AO")
+    .loadModel(M1Model.Ao)
     .post
     .verifiedRun(ConnectionTimeout)
 
   override def m1LoadNonAoFigure: F[ApplyCommandResult] = sys.tcsEpics
     .startCommand(timeout)
     .m1Commands
-    .loadModel("non-AO")
+    .loadModel(M1Model.NonAo)
     .post
     .verifiedRun(ConnectionTimeout)
 
