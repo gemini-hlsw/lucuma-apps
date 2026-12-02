@@ -897,6 +897,7 @@ object ObsTabTiles:
         val schedulingWindowsTile =
           ObservationSchedulingWindowsTile(
             props.observation,
+            props.programSummaries.activePeriod,
             props.obsIsReadonly,
             false
           )

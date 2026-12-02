@@ -14,6 +14,7 @@ import lucuma.core.enums.SchedulingMode
 import lucuma.core.model.ObservationValidation
 import lucuma.core.model.TimingWindowEnd
 import lucuma.core.model.TimingWindowRepeat
+import lucuma.core.util.TimeSpan
 import lucuma.ui.format.*
 import lucuma.ui.syntax.render.*
 import lucuma.ui.utils.Render
@@ -37,13 +38,18 @@ object render:
         <.b(durationHMS.reverseGet(period))
       )
 
+  // Timing window durations have a precision of one second, shown only when not zero.
+  private def windowDuration(duration: TimeSpan): String =
+    val d = duration.toDuration
+    if d.toSecondsPart > 0 then DurationLongWithSecondsFormatter(d) else DurationLongFormatter(d)
+
   given Render[TimingWindowEnd.After] = Render.by:
     case TimingWindowEnd.After(duration, None)         =>
-      React.Fragment("for ", <.b(DurationLongFormatter(duration.toDuration)))
+      React.Fragment("for ", <.b(windowDuration(duration)))
     case TimingWindowEnd.After(duration, Some(repeat)) =>
       React.Fragment(
         "for ",
-        <.b(DurationLongFormatter(duration.toDuration)),
+        <.b(windowDuration(duration)),
         ", ",
         repeat.renderVdom
       )

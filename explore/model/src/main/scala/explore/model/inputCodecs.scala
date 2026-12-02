@@ -117,6 +117,8 @@ trait inputCodecs:
   val DurationHmOptional: InputCodec[Option[TimeSpan]]                                    =
     durationHM.optional.toCodec.withRegexMask(Masks.DurationHm)
   val DurationHms: InputCodec[TimeSpan]                                                   = durationHMS.toCodec.withRegexMask(Masks.DurationHms)
+  val DurationHmOptS: InputCodec[TimeSpan]                                                =
+    durationHMOptS.toCodec.withRegexMask(Masks.DurationHmOptS)
   val Time24h: InputCodec[LocalTime]                                                      = time24h.toCodec.withRegexMask(Masks.Hm)
   private def boundedExposure(min: TimeSpan, max: Option[TimeSpan]): InputCodec[TimeSpan] =
     val message: String =

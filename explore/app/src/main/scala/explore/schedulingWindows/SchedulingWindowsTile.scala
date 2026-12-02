@@ -8,6 +8,7 @@ import cats.MonadThrow
 import cats.Order.given
 import cats.syntax.all.*
 import crystal.react.*
+import crystal.react.hooks.*
 import eu.timepit.refined.cats.*
 import eu.timepit.refined.numeric.Positive
 import eu.timepit.refined.types.numeric.PosInt
@@ -23,7 +24,6 @@ import explore.model.Observation
 import explore.model.ObservationList
 import explore.model.SchedulingConstraints
 import explore.model.display.given
-import explore.model.enums.TileSizeState
 import explore.model.inputCodecs
 import explore.model.reusability.given
 import explore.model.syntax.all.*
@@ -40,6 +40,7 @@ import lucuma.core.model.TimingWindow
 import lucuma.core.model.TimingWindowEnd
 import lucuma.core.model.TimingWindowRepeat
 import lucuma.core.syntax.display.*
+import lucuma.core.util.DateInterval
 import lucuma.core.util.TimeSpan
 import lucuma.core.util.Timestamp
 import lucuma.react.floatingui.syntax.*
@@ -66,6 +67,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 sealed abstract class SchedulingWindowsTile(
   val obsEditInfo:           ObsIdSetEditInfo,
@@ -73,6 +75,8 @@ sealed abstract class SchedulingWindowsTile(
   // A `Rapid` or `Interrupting` ToO is always `Uninterruptible`, so the mode is fixed while any
   // observation being edited is one.
   val schedulingModeFixed:   Boolean,
+  val exportBaseName:        String,
+  val activePeriod:          Option[DateInterval],
   isReadOnly:                Boolean,
   fullSize:                  Boolean
 ) extends Tile[SchedulingWindowsTile](
@@ -89,7 +93,7 @@ sealed abstract class SchedulingWindowsTile(
     schedulingConstraints.zoom(SchedulingConstraints.timingWindows)
 
 object SchedulingWindowsTile
-    extends TileComponent[SchedulingWindowsTile]({ (props, tileSize) =>
+    extends TileComponent[SchedulingWindowsTile]({ (props, _) =>
       // Helper lens for converting between Timestamp and Instant
       val timestampToInstant: Lens[Timestamp, Instant] =
         Lens[Timestamp, Instant](_.toInstant): instant =>
@@ -143,6 +147,7 @@ object SchedulingWindowsTile
 
       for
         resize     <- useResizeDetector
+        importOpen <- useStateView(false)
         // cols
         cols       <- useMemo(()): _ =>
                         List(
@@ -192,28 +197,50 @@ object SchedulingWindowsTile
                           meta = TableMeta(props.timingWindows.mod)
                         )
       yield
+        val addWindow: Callback =
+          props.timingWindows.mod(
+            _ :+ TimingWindow(
+              inclusion = TimingWindowInclusion.Include,
+              start = Timestamp.unsafeFromInstantTruncated(
+                Instant.now.truncatedTo(ChronoUnit.SECONDS)
+              ),
+              end = none
+            )
+          ) >> table.setRowSelection(
+            RowSelection(RowId(props.timingWindows.get.size.toString) -> true)
+          )
+
         val addButton: VdomNode =
-          if (props.readonly || tileSize.isMinimized) <.span
+          if (props.readonly) EmptyVdom
           else
             Button(
               severity = Button.Severity.Success,
               icon = Icons.New,
               label = "Window",
-              onClick = props.timingWindows.mod(
-                _ :+ TimingWindow(
-                  inclusion = TimingWindowInclusion.Include,
-                  start = Timestamp.unsafeFromInstantTruncated(Instant.now),
-                  end = none
-                )
-              ) >> table.setRowSelection(
-                RowSelection(RowId(props.timingWindows.get.size.toString) -> true)
-              )
+              onClick = addWindow
             ).withMods(testId := "explore-scheduling-add-window").tiny.compact
+
+        val importButton: VdomNode =
+          if (props.readonly) EmptyVdom
+          else
+            Button(
+              icon = Icons.FileArrowUp,
+              label = "Import",
+              severity = Button.Severity.Secondary,
+              tooltip = "Import timing windows",
+              onClick = importOpen.set(true)
+            ).withMods(testId := "explore-scheduling-import-windows").tiny.compact
+
+        val exportButton: VdomNode =
+          TimingWindowsExportButton(props.timingWindows.get, props.exportBaseName)
+
+        // Windows that repeat forever are previewed up to the end of the program's active period.
+        val activeLimit: Option[Timestamp] =
+          props.activePeriod.flatMap(p => Timestamp.fromLocalDateTime(p.end.atStartOfDay))
 
         val title =
           <.div(
             ExploreStyles.SchedulingTileTitle,
-            addButton,
             <.span(s"${props.timingWindows.get.length} Windows"),
             <.span(schedulingModeBadge(props.schedulingMode.get).whenDefined)
           )
@@ -244,34 +271,56 @@ object SchedulingWindowsTile
               )
             ),
             Divider(),
-            <.h3(s"Windows (${props.timingWindows.get.length})",
-                 HelpIcon("scheduling/windows.md".refined)
+            <.div(ExploreStyles.TimingWindowsHeading)(
+              <.h3(s"Windows (${props.timingWindows.get.length})",
+                   HelpIcon("scheduling/windows.md".refined)
+              ),
+              addButton,
+              importButton,
+              exportButton
+            ),
+            TimingWindowsImportDialog(
+              importOpen,
+              props.timingWindows,
+              activeLimit,
+              // Rows are selected by index, which a replacement makes refer to another window.
+              table.toggleAllRowsSelected(false)
             ),
             <.div(ExploreStyles.TimingWindowsBody)(
-              <.div.withRef(resize.ref)(ExploreStyles.TimingWindowsTable)(
-                PrimeTable(
-                  table,
-                  striped = true,
-                  compact = Compact.Very,
-                  headerMod = ExploreStyles.TimingWindowsHeader,
-                  tableMod =
-                    ExploreStyles.ExploreTable |+| ExploreStyles.ExploreSelectableTable |+| ExploreStyles.TimingWindowsTable,
-                  rowMod = rowTagMod: row =>
-                    TagMod(
-                      testId := "explore-scheduling-window-row",
-                      ExploreStyles.TableRowSelected.when_(row.getIsSelected()),
-                      ^.onClick --> (table.toggleAllRowsSelected(false) >> row.toggleSelected())
-                    ),
-                  cellMod = cellTagMod:
-                    _.column.id match
-                      case DeleteColId => ^.textAlign.right
-                      case _           => TagMod.empty
-                  ,
-                  // If cmd is pressed add to the selection
-                  emptyMessage =
-                    <.div(ExploreStyles.ExploreTableEmpty, "No scheduling windows defined")
+              if (props.timingWindows.get.isEmpty && !props.readonly)
+                <.div.withRef(resize.ref)(ExploreStyles.TimingWindowsEmpty)(
+                  Button(
+                    severity = Button.Severity.Success,
+                    icon = Icons.New,
+                    label = "Add a Window",
+                    onClick = addWindow
+                  ).withMods(testId := "explore-scheduling-add-first-window").massive
                 )
-              ),
+              else
+                <.div.withRef(resize.ref)(ExploreStyles.TimingWindowsTable)(
+                  PrimeTable(
+                    table,
+                    striped = true,
+                    compact = Compact.Very,
+                    headerMod = ExploreStyles.TimingWindowsHeader,
+                    tableMod =
+                      ExploreStyles.ExploreTable |+| ExploreStyles.ExploreSelectableTable |+| ExploreStyles.TimingWindowsTable,
+                    rowMod = rowTagMod: row =>
+                      TagMod(
+                        testId := "explore-scheduling-window-row",
+                        ExploreStyles.TableRowSelected.when_(row.getIsSelected()),
+                        ^.onClick --> (table.toggleAllRowsSelected(false) >> row.toggleSelected())
+                      ),
+                    cellMod = cellTagMod:
+                      _.column.id match
+                        case DeleteColId => ^.textAlign.right
+                        case _           => TagMod.empty
+                    ,
+                    // If cmd is pressed add to the selection
+                    emptyMessage =
+                      <.div(ExploreStyles.ExploreTableEmpty, "No scheduling windows defined")
+                  )
+                ),
               selectedTW.map: tw =>
                 val selectedInclusion: View[TimingWindowInclusion]   = tw.zoom(TimingWindow.inclusion)
                 val selectedStart: View[Timestamp]                   = tw.zoom(TimingWindow.start)
@@ -389,7 +438,7 @@ object SchedulingWindowsTile
                           FormInputTextView(
                             id = "for-duration".refined,
                             value = endAfter.zoom(TimingWindowEnd.After.duration),
-                            codec = inputCodecs.DurationHm
+                            codec = inputCodecs.DurationHmOptS
                           ),
                           " hours"
                         )
@@ -479,9 +528,10 @@ object SchedulingWindowsTile
 final case class ObservationSchedulingWindowsTile[F[
   _
 ]: {OdbObservationApi, MonadThrow, Dispatch, Logger, ToastCtx}](
-  observation: UndoSetter[Observation],
-  isReadonly:  Boolean,
-  fullSize:    Boolean
+  observation:               UndoSetter[Observation],
+  override val activePeriod: Option[DateInterval],
+  isReadonly:                Boolean,
+  fullSize:                  Boolean
 ) extends SchedulingWindowsTile(
       ObsIdSetEditInfo.of(observation.get),
       TimingWindowsQueries.viewWithRemoteMod(
@@ -491,6 +541,8 @@ final case class ObservationSchedulingWindowsTile[F[
         )
       ),
       observation.get.tooActivation.requiresUninterruptible,
+      observation.get.displayLabel,
+      activePeriod,
       isReadonly,
       fullSize
     )
@@ -498,10 +550,11 @@ final case class ObservationSchedulingWindowsTile[F[
 final case class ObsIdSetSchedulingWindowsTile[F[
   _
 ]: {OdbObservationApi, MonadThrow, Dispatch, Logger, ToastCtx}](
-  override val obsEditInfo: ObsIdSetEditInfo,
-  observations:             UndoSetter[ObservationList],
-  isReadonly:               Boolean,
-  fullSize:                 Boolean
+  override val obsEditInfo:  ObsIdSetEditInfo,
+  observations:              UndoSetter[ObservationList],
+  override val activePeriod: Option[DateInterval],
+  isReadonly:                Boolean,
+  fullSize:                  Boolean
 ) extends SchedulingWindowsTile(
       obsEditInfo, {
         val idsToEdit: ObsIdSet = ObsIdSetSchedulingWindowsTile.idsToEdit(obsEditInfo)
@@ -529,11 +582,20 @@ final case class ObsIdSetSchedulingWindowsTile[F[
         .toList
         .flatMap(observations.get.get)
         .exists(_.tooActivation.requiresUninterruptible),
+      ObsIdSetSchedulingWindowsTile.exportBaseName(obsEditInfo, observations.get),
+      activePeriod,
       isReadonly,
       fullSize
     )
 
 object ObsIdSetSchedulingWindowsTile:
+  // A single observation's windows are exported under its label; a group's under a generic name.
+  private def exportBaseName(obsEditInfo: ObsIdSetEditInfo, observations: ObservationList): String =
+    Option
+      .when(obsEditInfo.editing.size === 1L)(obsEditInfo.editing.head)
+      .flatMap(observations.get)
+      .fold("timing-windows")(_.displayLabel)
+
   // We will only edit the incomplete observations, but we need something to pass
   // to the timing windows panel. However, if all are complete, it will be readonly
   private def idsToEdit(obsEditInfo: ObsIdSetEditInfo): ObsIdSet =

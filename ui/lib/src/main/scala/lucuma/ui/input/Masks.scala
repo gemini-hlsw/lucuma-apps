@@ -54,6 +54,9 @@ object Masks:
   val DurationHm: String  = "[0-9]{1,5}:[0-9][0-9]?"
   val DurationHms: String = s"$DurationHm:[0-9][0-9]?${decimals(3)}"
 
+  /** A duration in whole seconds, where the seconds may be left out. */
+  val DurationHmOptS: String = s"$DurationHm(:[0-9][0-9]?)?"
+
   /**
    * Seconds are two loose digits, validated on blur by the parser: Inputmask cannot edit a range
    * alternation that sits right before an optional group (the decimals). Deleting a leading digit

@@ -3616,6 +3616,54 @@ input[type='file'].explore-fileupload {
   }
 }
 
+// ----
+// Timing window import dialog
+// ----
+.timing-window-import-dialog {
+  width: min(960px, 95vw);
+}
+
+.timing-window-import-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  .timing-window-import-text {
+    width: 100%;
+    font-family: monospace;
+    white-space: pre;
+  }
+
+  .timing-window-import-errors ul {
+    max-height: 200px;
+    overflow: auto;
+    margin: 0.25rem 0;
+  }
+
+  .timing-window-import-preview {
+    display: block;
+    max-height: 300px;
+    overflow: auto;
+    border-collapse: collapse;
+    font-size: smaller;
+
+    th,
+    td {
+      padding: 0.15rem 0.5rem;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    tr.timing-window-import-duplicate {
+      color: var(--text-color-secondary);
+    }
+
+    .timing-window-import-note {
+      color: var(--warning-background-color);
+    }
+  }
+}
+
 // ----------
 // Target table column selector menu
 // ----------
@@ -4199,6 +4247,16 @@ $help-title-height: 40px;
     gap: 1em;
   }
 
+  .timing-windows-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.25em;
+
+    h3 {
+      margin-right: 0.5em;
+    }
+  }
+
   .explore-tile-body {
     display: flex;
     flex-direction: column;
@@ -4225,8 +4283,8 @@ $help-title-height: 40px;
       display: grid;
       border-collapse: collapse;
       grid-template:
-        'table table' 1fr
-        'editor add' min-content / 1fr min-content;
+        'table' 1fr
+        'editor' min-content / 1fr;
 
       .timing-windows-header {
         display: none;
@@ -4331,11 +4389,6 @@ $help-title-height: 40px;
           flex-direction: row;
           gap: 0 1em;
         }
-      }
-
-      .p-button {
-        grid-area: add;
-        align-self: start;
       }
     }
   }
