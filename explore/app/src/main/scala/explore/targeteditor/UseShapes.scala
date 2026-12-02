@@ -195,7 +195,9 @@ def usePatrolFieldShapes(
               ObservingModeType.GnirsIfu =>
             // PWFS or, behind Altair, the AOWFS patrol field.
             agsParams.patrolFieldShape.some
-          case _: VisitorObservingModeType | ObservingModeType.ScorpioLongSlit           =>
+          case ObservingModeType.ScorpioLongSlit | ObservingModeType.ScorpioImaging      =>
+            pwfs.patrolField.patrolField.some
+          case _: VisitorObservingModeType                                               =>
             pwfs.patrolField.patrolField.some
           case _: ExchangeObservingModeType | _: DaytimeCalibrationObservingModeType     =>
             none // We won't get this far for exchange or daytime observations, anyway
@@ -530,7 +532,7 @@ def useVisualizationShapes(
                candidatesVisibilityCss
              )
             ).some
-          case ObservingModeType.ScorpioLongSlit                                         =>
+          case ObservingModeType.ScorpioLongSlit | ObservingModeType.ScorpioImaging      =>
             val probeVisibilityCss = vizConf.flatMap(_.guideProbe) match
               case Some(GuideProbe.PWFS2) | Some(GuideProbe.PWFS1) =>
                 VisualizationStyles.PwfsProbeArmVisible
@@ -541,6 +543,7 @@ def useVisualizationShapes(
              ScorpioGeometry.scorpioGeometry(
                baseCoords,
                vizConf.map(_.posAngle),
+               conf,
                vizConf.map(_.configuration),
                vizConf.flatMap(_.guideProbe),
                selectedGS,
