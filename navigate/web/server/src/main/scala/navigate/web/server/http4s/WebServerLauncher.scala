@@ -3,6 +3,7 @@
 
 package navigate.web.server.http4s
 
+import cats.Endo
 import cats.Parallel
 import cats.effect.*
 import cats.effect.std.Dispatcher
@@ -14,6 +15,7 @@ import fs2.compression.Compression
 import fs2.io.file.Files
 import fs2.io.net.Network
 import fs2.io.net.tls.TLSContext
+import lucuma.common.middleware.HstsMiddleware
 import lucuma.graphql.routes.GraphQLService
 import navigate.model.config.*
 import navigate.server.CaServiceInit
@@ -26,6 +28,7 @@ import navigate.web.server.common.RedirectToHttpsRoutes
 import navigate.web.server.common.StaticRoutes
 import navigate.web.server.common.baseDir
 import navigate.web.server.config.*
+import org.http4s.HttpApp
 import org.http4s.HttpRoutes
 import org.http4s.Uri
 import org.http4s.client.Client
@@ -33,6 +36,7 @@ import org.http4s.ember.client.EmberClientBuilder
 import org.http4s.ember.server.EmberServerBuilder
 import org.http4s.server.Router
 import org.http4s.server.Server
+import org.http4s.server.middleware.HSTS
 import org.http4s.server.middleware.Logger as Http4sLogger
 import org.http4s.server.websocket.WebSocketBuilder2
 import org.typelevel.log4cats.Logger
@@ -122,6 +126,9 @@ object WebServerLauncher extends IOApp with LogInitialization {
   ): Resource[F, Server] = {
     val ssl: F[Option[TLSContext[F]]] = conf.webServer.tls.traverse(makeContext[F])
 
+    val hsts: Endo[HttpApp[F]] =
+      if conf.webServer.tls.isDefined then HSTS(_, HstsMiddleware.Header) else identity
+
     def router(
       wsBuilder:                      WebSocketBuilder2[F],
       proxyService:                   HttpRoutes[F],
@@ -146,7 +153,9 @@ object WebServerLauncher extends IOApp with LogInitialization {
         .default[F]
         .withHost(conf.webServer.host)
         .withPort(conf.webServer.port)
-        .withHttpWebSocketApp(wsb => loggedRoutes(wsb, proxyService, graphQLService).orNotFound)
+        .withHttpWebSocketApp: wsb =>
+          hsts:
+            loggedRoutes(wsb, proxyService, graphQLService).orNotFound
 
     for
       proxyService   <- ProxyBuilder.buildService[F](conf.webServer.proxyBaseUri, ProxyRoute)

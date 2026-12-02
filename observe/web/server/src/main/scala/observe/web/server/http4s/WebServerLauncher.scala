@@ -17,6 +17,7 @@ import fs2.io.file.Files
 import fs2.io.net.Network
 import fs2.io.net.tls.TLSContext
 import fs2.io.net.tls.TLSParameters
+import lucuma.common.middleware.HstsMiddleware
 import lucuma.common.middleware.TracingMiddleware
 import lucuma.core.model.User
 import lucuma.otel.HttpInstrumentation
@@ -46,6 +47,7 @@ import org.http4s.ember.server.EmberServerBuilder
 import org.http4s.server.Router
 import org.http4s.server.SSLKeyStoreSupport.StoreInfo
 import org.http4s.server.Server
+import org.http4s.server.middleware.HSTS
 import org.http4s.server.middleware.Logger as Http4sLogger
 import org.http4s.server.websocket.WebSocketBuilder2
 import org.typelevel.log4cats.Logger
@@ -225,6 +227,9 @@ object WebServerLauncher extends IOApp with LogInitialization {
 
     val commandRoutes: ObserveCommandRoutes[F] = ObserveCommandRoutes(ssoClient, oe)
 
+    val hsts: Endo[HttpApp[F]] =
+      if conf.webServer.tls.isDefined then HSTS(_, HstsMiddleware.Header) else identity
+
     val staticRoutes: HttpRoutes[F] = StaticRoutes[F](baseDir).service
 
     def router(
@@ -286,12 +291,13 @@ object WebServerLauncher extends IOApp with LogInitialization {
         .withPort(conf.webServer.port)
         .withHttpWebSocketApp: wsb =>
           instrument:
-            TracingMiddleware
-              .traceUser(ssoClient):
-                tracePathIds:
-                  Http4sLogger
-                    .httpRoutes(logHeaders = false, logBody = false)(router(wsb, events))
-              .orNotFound
+            hsts:
+              TracingMiddleware
+                .traceUser(ssoClient):
+                  tracePathIds:
+                    Http4sLogger
+                      .httpRoutes(logHeaders = false, logBody = false)(router(wsb, events))
+                .orNotFound
         // Ember waits for open connections before shutting down (30s by default), and the client
         // websockets hold it for the whole wait. Clients reconnect on their own.
         .withShutdownTimeout(2.seconds)
