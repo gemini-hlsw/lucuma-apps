@@ -622,6 +622,7 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
         sys.error("Deprecated gnirsSpectroscopy input; use gnirsLongSlit or gnirsIfu")
       case ObservingModeInput.GhostIfu(_)           => ObservingModeType.GhostIfu.some
       case ObservingModeInput.ScorpioLongSlit(_)    => ObservingModeType.ScorpioLongSlit.some
+      case ObservingModeInput.ScorpioImaging(_)     => ObservingModeType.ScorpioImaging.some
       case ObservingModeInput.Visitor(_)            => none
       case ObservingModeInput.Exchange(_)           => none
       case ObservingModeInput.DaytimeCalibration(_) => none
@@ -664,7 +665,6 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
         ModeViewFlags(ghostIfu = true)
       case ObservingModeType.ScorpioLongSlit                                 =>
         ModeViewFlags(scorpioLongSlit = true)
-      // The ODB has no SCORPIO imaging view yet, so there is nothing to include.
       case ObservingModeType.ScorpioImaging                                  =>
         ModeViewFlags()
       case ObservingModeType.ExchangeKeck | ObservingModeType.ExchangeSubaru =>
