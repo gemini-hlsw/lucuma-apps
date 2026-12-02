@@ -5359,7 +5359,13 @@ label.explore-hidden-label {
   justify-content: center;
   align-items: center;
   background-color: var(--red-900);
+  color: var(--red-50);
   border: 0;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
 }
 
 // Lighter text color for zero values in astronomical fields

@@ -32,6 +32,7 @@ import lucuma.core.model.Program
 import lucuma.core.model.SlitTelescopeConfigs
 import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.core.model.sequence.igrins2.CentralWavelength as Igrins2CentralWavelength
+import lucuma.core.model.sequence.igrins2.SvcMaxExposureTime
 import lucuma.core.model.sequence.igrins2.SvcMinExposureTime
 import lucuma.core.util.TimeSpan
 import lucuma.react.common.ReactFnComponent
@@ -210,6 +211,7 @@ object Igrins2LongslitConfigPanel
                             id = "ig2-svc-exposure",
                             value = svcExposure.get.toSeconds.toDouble,
                             min = SvcMinExposureTime.toSeconds.toDouble,
+                            max = SvcMaxExposureTime.toSeconds.toDouble,
                             maxFractionDigits = 3,
                             disabled = !props.permissions.isFullEdit,
                             onValueChange = e =>
