@@ -6551,7 +6551,11 @@ input TargetEnvironmentInput {
   probe must be usable by the observing mode. Assign null to clear the
   override and fall back to the default probe for the mode and target type.
   Assign UNGUIDED to take the observation without a guide star; guiding set on
-  offsets and steps is kept and applies again once a probe is chosen.
+  offsets and steps is kept and applies again once a probe is chosen.  There
+  are two exceptions.  A sequence is read with guiding disabled, so a sequence
+  that is read and written back while the observation is unguided is stored
+  with guiding disabled, and stays so when a probe is chosen.  A step executed
+  while the observation is unguided is recorded with guiding disabled.
   """
   explicitGuideProbe: GuideProbe
 
@@ -11323,17 +11327,14 @@ enum GmosAmpReadMode {
   FAST
 }
 
-"""GMOS Long Slit Acquisition ROI options."""
+"""GMOS IFU Acquisition ROI options."""
 enum GmosIfuAcquisitionRoi {
   """
-  Imaging step uses CCD2, steps through the IFU use Full Frame.  The default for science.
+  Imaging step uses CCD2, steps through the IFU use Full Frame.  The default.
   """
   CCD2_FULL_FRAME
 
-  """
-  Imaging step uses Central Stamp, steps through the IFU use Full Frame.  The default for
-  spectrophotometric standards.
-  """
+  """Imaging step uses Central Stamp, steps through the IFU use Full Frame."""
   STAMP_FULL_FRAME
 
   """Both the imaging step and the steps through the IFU use Full Frame."""
@@ -15188,8 +15189,8 @@ type ItcSpectroscopy implements Itc {
 
 """
 ITC results for spectroscopy observations that have no acquisition estimate:
-IGRINS-2, GMOS MOS and Flamingos 2 MOS.  For IGRINS-2 the SVC acquisition
-sequence, when present, uses the SVC exposure time configuration.
+IGRINS-2.  Its SVC acquisition sequence, when present, uses the SVC exposure
+time configuration.
 """
 type ItcScienceOnlySpectroscopy implements Itc {
   itcType: ItcType!
