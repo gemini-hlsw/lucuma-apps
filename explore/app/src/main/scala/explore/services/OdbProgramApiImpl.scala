@@ -192,12 +192,12 @@ trait OdbProgramApiImpl[F[_]: MonadThrow](using StreamingClient[F, ObservationDB
       .processErrors
       .void
 
-  def changePrincipalInvestigator(programUserId: ProgramUser.Id): F[Unit] =
+  def changePrincipalInvestigator(programUserId: ProgramUser.Id): F[WithWarnings[Unit]] =
     ChangePrincipalInvestigatorMutation[F]
       .execute:
         ChangePrincipalInvestigatorInput(programUserId = programUserId)
-      .processErrors
-      .void
+      .processWarnings
+      .map(_.void)
 
   // Note: If justification is none, it is ignored, not un-set. We
   // (currently, at least) do not allow unsetting justifications in explore.
@@ -272,11 +272,11 @@ trait OdbProgramApiImpl[F[_]: MonadThrow](using StreamingClient[F, ObservationDB
   def revokeUserInvitation(userInvitationId: String): F[Unit] =
     RevokeInvitationMutation[F].execute(userInvitationId).processErrors.void
 
-  def redeemUserInvitation(key: String): F[RedeemInvitationResult] =
+  def redeemUserInvitation(key: String): F[WithWarnings[RedeemInvitationResult]] =
     RedeemInvitationMutation[F]
       .execute(key)
-      .processErrors
-      .map(_.redeemUserInvitation.invitation)
+      .processWarnings
+      .map(_.map(_.redeemUserInvitation.invitation))
 
   def programTimes(programId: Program.Id): F[Option[ProgramTimes]] =
     ProgramTimesQuery[F]

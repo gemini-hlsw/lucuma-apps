@@ -3,6 +3,9 @@
 
 package explore.services
 
+import cats.Functor
+import cats.data.Ior
+import cats.data.NonEmptyList
 import cats.effect.Resource
 import cats.effect.Sync
 import cats.syntax.all.*
@@ -28,6 +31,17 @@ object OdbAdaptedError:
     case ResponseException(_, None)                     => true
     case OdbAdaptedError(_, ResponseException(_, None)) => true
     case _                                              => false
+
+/**
+ * The result of an ODB call that was applied, together with the messages of any errors the ODB
+ * answered with alongside the data. These are warnings, e.g. a notification email that could not be
+ * sent after the operation itself succeeded.
+ */
+final case class WithWarnings[A](value: A, warnings: Option[NonEmptyList[String]])
+
+object WithWarnings:
+  given Functor[WithWarnings] with
+    def map[A, B](fa: WithWarnings[A])(f: A => B): WithWarnings[B] = fa.copy(value = f(fa.value))
 
 trait OdbApiHelper[F[_]: {Sync as F, Logger as L}](
   resetCache:       String => F[Unit],
@@ -86,6 +100,22 @@ trait OdbApiHelper[F[_]: {Sync as F, Logger as L}](
 
     protected def processNoDataErrors: F[D] =
       fa.raiseGraphQLErrorsOnNoData.adaptOdbErrors.resetCacheOnError
+
+    // Data with errors means the operation was applied, so the errors are returned as warnings
+    // and the cache is kept. Errors without data are raised as in `processErrors`.
+    protected def processWarnings: F[WithWarnings[D]] =
+      fa.flatMap: response =>
+        response.result match
+          case Ior.Right(data)        =>
+            WithWarnings(data, none).pure
+          case Ior.Both(errors, data) =>
+            val messages = errors.map(e => e.asOdbError.fold(e.message)(_.message))
+            L.warn(s"ODB call succeeded with warnings: ${messages.mkString_("; ")}")
+              .as(WithWarnings(data, messages.some))
+          case Ior.Left(errors)       =>
+            F.raiseError[WithWarnings[D]](ResponseException(errors, none))
+              .adaptOdbErrors
+              .resetCacheOnError
 
     protected def processErrorsVoid(
       ignore: PartialFunction[OdbError, Unit] = PartialFunction.empty

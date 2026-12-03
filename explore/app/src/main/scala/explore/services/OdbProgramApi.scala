@@ -77,8 +77,11 @@ trait OdbProgramApi[F[_]]:
 
   def changeProgramUserRole(programUserId: ProgramUser.Id, role: ProgramUserRole): F[Unit]
 
-  /** Promotes a coinvestigator to PI, demoting the current PI to coinvestigator. */
-  def changePrincipalInvestigator(programUserId: ProgramUser.Id): F[Unit]
+  /**
+   * Promotes a coinvestigator to PI, demoting the current PI to coinvestigator. Warnings report
+   * notification emails that could not be sent.
+   */
+  def changePrincipalInvestigator(programUserId: ProgramUser.Id): F[WithWarnings[Unit]]
 
   def updateConfigurationRequestStatus(
     rids:          List[ConfigurationRequest.Id],
@@ -103,7 +106,8 @@ trait OdbProgramApi[F[_]]:
 
   def revokeUserInvitation(userInvitationId: String): F[Unit]
 
-  def redeemUserInvitation(key: String): F[RedeemInvitationResult]
+  /** Warnings report a failure to notify the issuer of the invitation. */
+  def redeemUserInvitation(key: String): F[WithWarnings[RedeemInvitationResult]]
 
   def programTimes(programId: Program.Id): F[Option[ProgramTimes]]
 

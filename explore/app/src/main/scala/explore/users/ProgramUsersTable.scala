@@ -40,6 +40,7 @@ import lucuma.react.common.ReactFnProps
 import lucuma.react.floatingui.syntax.*
 import lucuma.react.primereact.Button
 import lucuma.react.primereact.Checkbox
+import lucuma.react.primereact.Message
 import lucuma.react.primereact.OverlayPanelRef
 import lucuma.react.primereact.SelectItem
 import lucuma.react.primereact.TooltipOptions
@@ -319,9 +320,16 @@ object ProgramUsersTable:
   )(using ctx: AppContext[IO]): VdomNode =
     import ctx.given
 
+    // The PI change was applied even when there are warnings, e.g. a notification email that
+    // could not be sent. Keep them on screen so the user can contact the person some other way.
     val action: IO[Unit] =
-      ctx.odbApi.changePrincipalInvestigator(newPi.id) *>
-        users.mod(promotePi(newPi.id)).to[IO]
+      ctx.odbApi
+        .changePrincipalInvestigator(newPi.id)
+        .flatMap: result =>
+          users.mod(promotePi(newPi.id)).to[IO] *>
+            result.warnings.traverse_(
+              _.traverse_(w => ctx.toastCtx.showToast(w, Message.Severity.Warning, sticky = true))
+            )
 
     val promote: Callback =
       deleteConfirmation(
