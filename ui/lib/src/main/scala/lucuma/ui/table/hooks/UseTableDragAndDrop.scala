@@ -96,7 +96,7 @@ object UseTableDragAndDrop:
                     )
     yield
       val draggingInfo: RowDraggingInfo[D] =
-        RowDraggingInfo(dndScope.dragging.map(_.value), dndScope.dragOver.headTarget)
+        RowDraggingInfo(dndScope.draggingValue, dndScope.dragOver.headTarget)
 
       val rowMod =
         (tagMod: (Row[T, TM, CM, TF], RowDraggingInfo[D]) => TagMod) =>
@@ -105,7 +105,7 @@ object UseTableDragAndDrop:
             render: Option[Ref.ToVdom[HTMLElement]] => TagOf[HTMLElement]
           ) =>
             val rowData: D = getData(row)
-            dndScope.dragging.map(_.value) match
+            dndScope.draggingValue match
               case Some(data) if data === rowData => EmptyVdom
               case _                              =>
                 DraggableDropTargetWithHandle[D, D](
@@ -128,10 +128,10 @@ object UseTableDragAndDrop:
               .filter(_ => cell.column.id == handleColId)
               .map(handleRef => render.withRef(handleRef))
               .getOrElse(render)(
-                (draggingInfo.isDraggingOver, dndScope.dragging.map(_.value)) match
-                  case (Some((data, edge)), Some(sData)) if data === rowData && data =!= sData =>
-                    dragOverStyle(gapHeight, edge)
-                  case _                                                                       => TagMod.empty
+                dndScope
+                  .dragOverWhere((dragged, target) => target === rowData && target =!= dragged)
+                  .flatMap(_.extractClosestEdge)
+                  .fold(TagMod.empty)(dragOverStyle(gapHeight, _))
               )(tagMod(cell, draggingInfo))
 
       UseTableDragAndDrop[D, T, TM, CM, TF](rowMod, cellMod, dndScope.context)
