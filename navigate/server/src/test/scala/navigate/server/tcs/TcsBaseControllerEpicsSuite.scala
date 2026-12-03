@@ -406,12 +406,13 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     }
   }
 
-  epicsTest("TCS config sets the file where the M1 figure is saved, AO or non AO") {
+  epicsTest("Slew sets the file where the M1 figure is saved, AO or non AO") {
     for {
       (st, ctr) <- createController(Site.GN)
-      _         <- ctr.tcsConfig(aoNgsConfig)(GuideConfig.defaultGuideConfig)
+      _         <- st.ags.update(_.focus(_.gnirsPort.value).replace(3.some))
+      _         <- ctr.slew(SlewOptions.default, aoNgsConfig)
       ao        <- st.tcs.get.map(_.m1Cmds.saveModelFile.value)
-      _         <- ctr.tcsConfig(gnConfig(none, none, none))(GuideConfig.defaultGuideConfig)
+      _         <- ctr.slew(SlewOptions.default, gnConfig(none, none, none))
       nonAo     <- st.tcs.get.map(_.m1Cmds.saveModelFile.value)
     } yield {
       assertEquals(ao, "AO".some)
@@ -419,24 +420,24 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     }
   }
 
-  epicsTest("TCS config at GS sets the M1 figure to be saved as non AO") {
+  epicsTest("Slew at GS sets the M1 figure to be saved as non AO") {
     for {
       (st, ctr) <- createController(Site.GS)
-      _         <- ctr.tcsConfig(gnConfig(none, none, none))(GuideConfig.defaultGuideConfig)
+      _         <- st.ags.update(_.focus(_.gnirsPort.value).replace(3.some))
+      _         <- ctr.slew(SlewOptions.default, gnConfig(none, none, none))
       s         <- st.tcs.get
     } yield assertEquals(s.m1Cmds.saveModelFile.value, "non-AO".some)
   }
 
-  epicsTest("Restore target sets the file where the M1 figure is saved") {
+  epicsTest("TCS config and restore target do not change the M1 models") {
     for {
       (st, ctr) <- createController(Site.GN)
-      _         <- ctr.restoreTarget(aoNgsConfig)
-      ao        <- st.tcs.get.map(_.m1Cmds.saveModelFile.value)
+      _         <- ctr.tcsConfig(aoNgsConfig)(GuideConfig.defaultGuideConfig)
       _         <- ctr.restoreTarget(gnConfig(none, none, none))
-      nonAo     <- st.tcs.get.map(_.m1Cmds.saveModelFile.value)
+      s         <- st.tcs.get
     } yield {
-      assertEquals(ao, "AO".some)
-      assertEquals(nonAo, "non-AO".some)
+      assertEquals(s.m1Cmds.saveModelFile.value, none)
+      assertEquals(s.m1Cmds.loadModelFile.value, none)
     }
   }
 
@@ -2302,6 +2303,32 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       assertNotEquals(before.aoFoldMech.position.value, "IN".some)
       assertEquals(after.aoFoldMech.position.value, "IN".some)
     }
+  }
+
+  epicsTest("Keep waiting for PWFS2 to park if its status cannot be read for a while") {
+    for {
+      x        <- createController(site = Site.GN)
+      (st, ctr) = x
+      _        <- st.ags.update(
+                    _.focus(_.gmosPort.value)
+                      .replace(3.some)
+                      .focus(_.p2Parked.value)
+                      .replace(0.some)
+                      .focus(_.aoParked.value)
+                      .replace(1.some)
+                      .focus(_.hwParked.value)
+                      .replace(1.some)
+                      .focus(_.sfParked.value)
+                      .replace(0.some)
+                  )
+      fiber    <- ctr.lightPath(LightSource.AO, LightSink.GmosNorth).start
+      _        <- IO.sleep(FiniteDuration(2, SECONDS))
+      _        <- st.ags.update(_.focus(_.p2Parked.value).replace(none))
+      _        <- IO.sleep(FiniteDuration(3, SECONDS))
+      _        <- st.ags.update(_.focus(_.p2Parked.value).replace(1.some))
+      _        <- fiber.joinWithNever
+      after    <- st.tcs.get
+    } yield assertEquals(after.aoFoldMech.position.value, "IN".some)
   }
 
   epicsTest("Fail if PWFS2 does not park before moving the AO fold") {
