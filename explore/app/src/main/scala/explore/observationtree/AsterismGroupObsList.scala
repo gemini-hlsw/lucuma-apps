@@ -392,38 +392,16 @@ object AsterismGroupObsList:
           onCancel = duplicating.set(none)
         )
 
-      def renderObsClone(obsIds: ObsIdSet): Option[TagMod] =
-        obsIds.single.fold {
-          val list        = obsIds.toList
-          val div: TagMod = <.div(
-            <.div(
-              list.toTagMod(using id => <.div(id.show))
-            )
-          )
-          div.some
-        }(obsId =>
-          observations
-            .get(obsId)
-            .map(summ => props.renderObsBadge(summ, ObsBadge.Layout.TargetsTab))
-        )
-
       val dragPreview: VdomNode =
-        preview.render: obsId =>
-          val draggedIds: ObsIdSet          = props.draggedObsIds(obsId)
-          val obsEditInfo: ObsIdSetEditInfo =
-            ObsIdSetEditInfo.fromObservationList(draggedIds, props.observations.get)
-          val content: Option[TagMod]       =
-            if (obsEditInfo.executed.nonEmpty)
-              val m: TagMod =
-                Message(
-                  text = "Contains executed observations",
-                  severity = Message.Severity.Error,
-                  icon = Icons.ErrorIcon
-                )
-              m.some
-            else renderObsClone(draggedIds)
+        preview.render:
+          props.renderDragPreview(
+            _,
+            props.observations.get,
+            ObsBadge.Layout.TargetsTab,
+            editInfo => Option.when(editInfo.executed.nonEmpty)("Contains executed observations")
+          )
 
-          <.div(ExploreStyles.ObsDragPreview)(content.getOrElse(<.span("ERROR")))
+      val draggedIds: Option[ObsIdSet] = dndScope.draggingValue.map(props.draggedObsIds)
 
       def handleCtrlClick(obsId: Observation.Id, groupIds: ObsIdSet) =
         props.focused.obsSet.fold(setFocused(props.focused.withSingleObs(obsId))) { selectedIds =>
@@ -538,6 +516,7 @@ object AsterismGroupObsList:
             ),
             onCtrlClick = _ => handleCtrlClick(obs.id, obsIds),
             hasBlindOffset = obs.hasBlindOffset,
+            dragged = draggedIds.exists(_.contains(obs.id)),
             ctx = ctx
           )(obs)
 

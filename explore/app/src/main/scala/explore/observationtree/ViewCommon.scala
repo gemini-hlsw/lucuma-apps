@@ -5,10 +5,12 @@ package explore.observationtree
 
 import cats.effect.IO
 import cats.syntax.all.*
+import explore.Icons
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
 import explore.model.DismissedWarnings
 import explore.model.ObsIdSet
+import explore.model.ObsIdSetEditInfo
 import explore.model.Observation
 import explore.model.ObservationList
 import explore.services.OdbObservationApi
@@ -18,6 +20,7 @@ import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.ScienceBand
 import lucuma.core.model.Program
 import lucuma.react.pragmaticdnd.*
+import lucuma.react.primereact.Message
 import lucuma.ui.primereact.*
 import lucuma.ui.syntax.all.given
 import lucuma.ui.undo.UndoSetter
@@ -64,13 +67,15 @@ trait ViewCommon {
     linkToObsTab:      Boolean = false,
     onCtrlClick:       Observation.Id => Callback = _ => Callback.empty,
     hasBlindOffset:    Boolean = false,
+    dragged:           Boolean = false,
     ctx:               AppContext[IO]
   )(
     obs:               Observation
   ): TagMod =
     // Drag handlers are registered once on mount, so the key covers everything they capture.
     val key: String = s"${obs.id}-$readonly"
-    <.div(ExploreStyles.ObsTreeItem, ^.key := key)(
+    // Hidden, not unmounted: removing the source element would end the native drag.
+    <.div(ExploreStyles.ObsTreeItem, ExploreStyles.ObsTreeItemDragged.when(dragged), ^.key := key)(
       <.div(
         (^.onClick ==> { (e: ReactMouseEvent) =>
           e.preventDefaultCB *> e.stopPropagationCB >>
@@ -102,6 +107,46 @@ trait ViewCommon {
   /** The dragged observation, or the whole selection when the observation is part of it. */
   def draggedObsIds(obsId: Observation.Id): ObsIdSet =
     focusedObsSet.filter(_.contains(obsId)).getOrElse(ObsIdSet.one(obsId))
+
+  /**
+   * Drag preview: the `blocked` message over the dragged observations when there is one, the badge
+   * of a single observation, or a list when a selection is dragged.
+   */
+  def renderDragPreview(
+    obsId:        Observation.Id,
+    observations: ObservationList,
+    layout:       ObsBadge.Layout,
+    blocked:      ObsIdSetEditInfo => Option[String]
+  ): VdomNode =
+    val obsIds: ObsIdSet           = draggedObsIds(obsId)
+    val editInfo: ObsIdSetEditInfo = ObsIdSetEditInfo.fromObservationList(obsIds, observations)
+    val rows: TagMod               =
+      obsIds.toList.toTagMod(using
+        id =>
+          <.div(ExploreStyles.ObsDragPreviewRow)(
+            <.span(ExploreStyles.ObsDragPreviewId, id.show),
+            observations.get(id).map(obs => <.span(obs.title))
+          )
+      )
+    val content: TagMod            =
+      (blocked(editInfo), obsIds.single) match
+        case (Some(text), _)      =>
+          <.div(ExploreStyles.ObsDragPreviewList)(
+            Message(text = text, severity = Message.Severity.Error, icon = Icons.ErrorIcon),
+            rows
+          )
+        case (None, Some(single)) =>
+          observations
+            .get(single)
+            .fold[TagMod](<.span("ERROR")): obs =>
+              renderObsBadge(obs, layout, hasBlindOffset = obs.hasBlindOffset)
+        case (None, None)         =>
+          <.div(ExploreStyles.ObsDragPreviewList)(
+            <.div(ExploreStyles.ObsDragPreviewCount, s"${obsIds.size} observations"),
+            rows
+          )
+
+    <.div(ExploreStyles.ObsDragPreview)(content)
 
   def getListStyle(isDragging: Boolean): TagMod =
     ExploreStyles.DraggingOver.when(isDragging)

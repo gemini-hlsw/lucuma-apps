@@ -171,7 +171,57 @@ tfoot {
 
 // The drag preview is rendered outside the tree, so it has no column to take its width from.
 .obs-drag-preview {
+  box-sizing: content-box;
   width: 15rem;
+
+  // Room for the shadow, which the drag image would otherwise clip.
+  padding: 0.4rem;
+
+  // The browser fades drag images, a solid outline and a shadow keep it readable.
+  .obs-badge,
+  .obs-drag-preview-list {
+    border-color: var(--obs-badge-color);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
+  }
+}
+
+// Keeps its place in the list while its preview is dragged.
+.obs-tree-item-dragged {
+  visibility: hidden;
+}
+
+.obs-drag-preview-list {
+  padding: 0.7em;
+  color: var(--obs-badge-color);
+  background-color: var(--obs-badge-background);
+  border: solid 1px var(--obs-badge-border-color);
+  border-radius: 3px;
+  font-size: var(--pl-mini-font-size);
+}
+
+.obs-drag-preview-list > :first-child {
+  margin-bottom: 0.5em;
+}
+
+.obs-drag-preview-list > .p-inline-message {
+  display: flex;
+}
+
+.obs-drag-preview-count {
+  font-size: var(--pl-large-font-size);
+  font-weight: 400;
+}
+
+.obs-drag-preview-row {
+  display: flex;
+  gap: 0.7em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.obs-drag-preview-id {
+  font-weight: bold;
 }
 
 .obs-tree-group-header {

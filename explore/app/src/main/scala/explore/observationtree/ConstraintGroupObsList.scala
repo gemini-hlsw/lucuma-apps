@@ -198,30 +198,15 @@ object ConstraintGroupObsList:
         props.constraintGroups.toList.sortBy(_._2.summaryString)
 
       val dragPreview: VdomNode =
-        preview.render: obsId =>
-          val obsIds: ObsIdSet              = props.draggedObsIds(obsId)
-          val obsEditInfo: ObsIdSetEditInfo =
-            ObsIdSetEditInfo.fromObservationList(obsIds, props.observations.get)
-          val content: Option[TagMod]       =
-            if (obsEditInfo.executed.nonEmpty)
-              (Message(
-                text = "Contains executed observations",
-                severity = Message.Severity.Error,
-                icon = Icons.ErrorIcon
-              ): TagMod).some
-            else if (obsIds.size === 1)
-              props.observations.get
-                .get(obsIds.head)
-                .map: obs =>
-                  props.renderObsBadge(
-                    obs,
-                    ObsBadge.Layout.ConstraintsTab,
-                    hasBlindOffset = obs.hasBlindOffset
-                  )
-            else
-              <.div(obsIds.toList.toTagMod(using id => <.div(id.show))).some
+        preview.render:
+          props.renderDragPreview(
+            _,
+            props.observations.get,
+            ObsBadge.Layout.ConstraintsTab,
+            editInfo => Option.when(editInfo.executed.nonEmpty)("Contains executed observations")
+          )
 
-          <.div(ExploreStyles.ObsDragPreview)(content.getOrElse(<.span("ERROR")))
+      val draggedIds: Option[ObsIdSet] = dndScope.draggingValue.map(props.draggedObsIds)
 
       def isObsSelected(obsId: Observation.Id): Boolean =
         props.focusedObsSet.exists(_.contains(obsId))
@@ -315,6 +300,7 @@ object ConstraintGroupObsList:
             ),
             onCtrlClick = id => handleCtrlClick(id, obsIds),
             hasBlindOffset = obs.hasBlindOffset,
+            dragged = draggedIds.exists(_.contains(obs.id)),
             ctx = ctx
           )(obs)
 
