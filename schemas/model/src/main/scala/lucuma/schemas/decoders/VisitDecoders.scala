@@ -31,12 +31,13 @@ import lucuma.odb.json.ghost.decoder.given
 import lucuma.odb.json.gmos.given
 import lucuma.odb.json.gnirs.given
 import lucuma.odb.json.igrins2.given
-import lucuma.odb.json.sequence.given Decoder[lucuma.core.model.sequence.Dataset.Filename]
 import lucuma.odb.json.stepconfig.given
 import lucuma.odb.json.time.decoder.given
 import lucuma.schemas.model.*
 import lucuma.schemas.model.enums.AtomExecutionState
 import lucuma.schemas.model.enums.StepExecutionState
+
+import lucuma.odb.json.sequence.given Decoder[lucuma.core.model.sequence.Dataset.Filename]
 
 trait VisitDecoders:
   given Decoder[Dataset] = Decoder.instance: c =>
