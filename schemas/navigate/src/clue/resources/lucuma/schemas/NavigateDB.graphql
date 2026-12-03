@@ -49,36 +49,6 @@ input ProperMotionComponentInput @oneOf {
 }
 "A String value that cannot be empty"
 scalar NonEmptyString
-"Altair (Gemini North adaptive optics) guiding mode."
-enum AltairMode {
-  "Natural guide star drives both high order correction and tip/tilt."
-  NGS
-  "Laser drives high order correction, a natural star on the Altair WFS provides tip/tilt/focus."
-  LGS
-  "Laser drives high order correction, a natural star on PWFS1 provides tip/tilt/focus."
-  LGS_P1
-}
-"Altair field lens position."
-enum FieldLens {
-  IN
-  OUT
-}
-"Cassegrain rotator tracking mode"
-enum CassRotator {
-  "The cass rotator is held at a fixed angle."
-  FIXED
-  "The cass rotator follows the field."
-  FOLLOWING
-}
-"""
-Altair neutral density filter position. The filter attenuates only the Altair
-wavefront sensor path, never the science beam, and is used for very bright
-natural guide stars.
-"""
-enum AltairNdFilter {
-  IN
-  OUT
-}
 "Ephemeris key type options"
 enum EphemerisKeyType {
   "EphemerisKeyType Comet"
@@ -212,23 +182,23 @@ input CatalogInfoInput {
 scalar PosInt
 "A `BigDecimal` greater than 0"
 scalar PosBigDecimal
+"Altair (Gemini North adaptive optics) guiding mode."
+enum AltairMode {
+  "Natural guide star drives both high order correction and tip/tilt."
+  NGS
+  "Laser drives high order correction, a natural star on the Altair WFS provides tip/tilt/focus."
+  LGS
+  "Laser drives high order correction, a natural star on PWFS1 provides tip/tilt/focus."
+  LGS_P1
+}
 """
-Altair configuration creation and editing parameters. The value replaces the
-observation's entire Altair configuration.
+Altair neutral density filter position. The filter attenuates only the Altair
+wavefront sensor path, never the science beam, and is used for very bright
+natural guide stars.
 """
-input AltairInput {
-  "The Altair guiding mode."
-  mode: AltairMode!
-  """
-  Overrides the automatic field lens choice. Omit (or assign null) for AUTO, in
-  which case the field lens follows the guide star separation. The LGS modes
-  always use the field lens, so OUT is rejected for them.
-  """
-  fieldLens: FieldLens
-  "The cassegrain rotator tracking mode used while observing behind Altair."
-  cassRotator: CassRotator = FOLLOWING
-  "The Altair neutral density filter position."
-  ndFilter: AltairNdFilter = OUT
+enum AltairNdFilter {
+  IN
+  OUT
 }
 """
 An angle in a variety of units.  Values are normalized to [0, 360°) unless
@@ -278,6 +248,11 @@ input AngleInput @oneOf {
 }
 "Date in ISO-8601 representation in format YYYY-MM-DD (e.g., '2024-07-31')."
 scalar Date
+"Altair field lens position."
+enum FieldLens {
+  IN
+  OUT
+}
 "Enumeration for Guide Probes"
 enum GuideProbe {
   PWFS1
@@ -515,6 +490,8 @@ input SlewOptionsInput {
   autoparkOiwfs: Boolean!
   autoparkGems: Boolean!
   autoparkAowfs: Boolean!
+  "Restore the non-AO figure of M1 when leaving AO. Defaults to false."
+  restoreM1Figure: Boolean = false
 }
 enum ParkStatus {
   NOT_PARKED
@@ -576,6 +553,35 @@ input GuiderConfig {
   target: GuideTargetPropertiesInput!
   tracking: ProbeTrackingInput!
 }
+"Altair beam splitters"
+enum AltairBeamSplitter {
+  BS_589
+  BS_850_2500
+  BS_850_5000
+}
+"""
+Altair configuration, with the same parameters as the Altair panel of TCC. The client fills them
+from the observation when it can, and the operator can change them.
+"""
+input AltairConfigInput {
+  mode: AltairMode!
+  "The field lens position chosen by the user. Null selects it automatically."
+  fieldLens: FieldLens
+  ndFilter: AltairNdFilter = OUT
+  "Magnitude of the Altair guide star, used to prepare the control matrix."
+  guideStarMagnitude: Float!
+  "Current seeing estimate (r0), given to the TCS as it is."
+  seeing: Float!
+  "Current wind speed aloft, in m/s."
+  windSpeed: Float!
+  beamSplitter: AltairBeamSplitter!
+  "Whether the atmospheric dispersion corrector is deployed."
+  deployAdc: Boolean!
+  "Whether the corrector is adjusted during the exposure."
+  adjustAdc: Boolean!
+  "Set up the wavefront sensor again even if Altair seems to be set up already."
+  force: Boolean!
+}
 input TcsConfigInput {
   sourceATarget: TargetPropertiesInput!
   instParams: InstrumentSpecificsInput!
@@ -587,7 +593,7 @@ input TcsConfigInput {
   lightSinkVariant: LightSinkVariant
   baffles: BaffleConfigInput
   programLabel: ProgramReferenceLabel
-  altair: AltairInput
+  altair: AltairConfigInput
   "Altair guide star. Required when Altair is in NGS mode."
   aowfs: GuiderConfig
 }

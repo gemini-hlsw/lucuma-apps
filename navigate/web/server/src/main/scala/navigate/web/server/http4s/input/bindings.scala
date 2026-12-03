@@ -16,6 +16,7 @@ import navigate.model.enums.AcFilter
 import navigate.model.enums.AcLens
 import navigate.model.enums.AcNdFilter
 import navigate.model.enums.AcquisitionAdjustmentCommand
+import navigate.model.enums.AltairBeamSplitter
 import navigate.model.enums.CentralBafflePosition
 import navigate.model.enums.DeployableBafflePosition
 import navigate.model.enums.DomeMode
@@ -28,6 +29,7 @@ val AcFilterBinding: Matcher[AcFilter]                                         =
 val AcLensBinding: Matcher[AcLens]                                             = enumeratedBinding
 val AcNdFilterBinding: Matcher[AcNdFilter]                                     = enumeratedBinding
 val AcquisitionAdjustmentCommandBinding: Matcher[AcquisitionAdjustmentCommand] = enumeratedBinding
+val AltairBeamSplitterBinding: Matcher[AltairBeamSplitter]                     = enumeratedBinding
 val CentralBafflePositionBinding: Matcher[CentralBafflePosition]               = enumeratedBinding
 val DeployableBafflePositionBinding: Matcher[DeployableBafflePosition]         = enumeratedBinding
 val DomeModeBinding: Matcher[DomeMode]                                         = enumeratedBinding

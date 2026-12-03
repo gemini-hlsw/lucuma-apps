@@ -7,11 +7,10 @@ import cats.Show
 import cats.derived.*
 import cats.syntax.all.*
 import lucuma.core.model.ProgramReference
-import lucuma.odb.data.AltairConfiguration
 import navigate.model.enums.LightSink
 
-private given Show[ProgramReference]    = Show.show(_.label)
-private given Show[AltairConfiguration] = Show.fromToString
+private given Show[ProgramReference] = Show.show(_.label)
+private given Show[AltairConfig]     = Show.fromToString
 
 case class TcsConfig(
   sourceATarget:       Target,
@@ -23,7 +22,7 @@ case class TcsConfig(
   instrumentVariant:   LightSink,
   baffles:             Option[BafflesConfig],
   programLabel:        Option[ProgramReference],
-  altair:              Option[AltairConfiguration],
+  altair:              Option[AltairConfig],
   aowfs:               Option[GuiderConfig]
 ) derives Show:
   def bafflesState: Option[BafflesState] =

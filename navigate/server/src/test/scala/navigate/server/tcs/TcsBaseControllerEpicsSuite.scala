@@ -11,7 +11,6 @@ import cats.syntax.all.*
 import lucuma.core.enums
 import lucuma.core.enums.AltairMode
 import lucuma.core.enums.AltairNdFilter
-import lucuma.core.enums.CassRotator
 import lucuma.core.enums.ComaOption
 import lucuma.core.enums.FieldLens
 import lucuma.core.enums.GuideProbe
@@ -40,7 +39,6 @@ import lucuma.core.model.ProgramReference
 import lucuma.core.model.TelescopeGuideConfig
 import lucuma.core.util.Enumerated
 import lucuma.core.util.TimeSpan
-import lucuma.odb.data.AltairConfiguration
 import lucuma.schemas.model.navigate.LightSource
 import monocle.Focus
 import monocle.Getter
@@ -51,6 +49,7 @@ import munit.CatsEffectSuite
 import navigate.epics.TestChannel
 import navigate.model.AcMechsState
 import navigate.model.AcWindow
+import navigate.model.AltairConfig
 import navigate.model.AutoparkAowfs
 import navigate.model.AutoparkGems
 import navigate.model.AutoparkOiwfs
@@ -72,6 +71,7 @@ import navigate.model.MechSystemState
 import navigate.model.Origin
 import navigate.model.PwfsMechsState
 import navigate.model.ResetPointing
+import navigate.model.RestoreM1Figure
 import navigate.model.RotatorAngle
 import navigate.model.RotatorAngle.*
 import navigate.model.RotatorTrackConfig
@@ -123,6 +123,7 @@ import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 import java.util.concurrent.TimeUnit
 import scala.concurrent.duration.FiniteDuration
+import scala.concurrent.duration.SECONDS
 
 import TcsBaseController.*
 import TcsBaseControllerEpics.WfsGuideStates
@@ -253,7 +254,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
   }
 
   private def gnConfig(
-    altair: Option[AltairConfiguration],
+    altair: Option[AltairConfig],
     aowfs:  Option[GuiderConfig],
     pwfs2:  Option[GuiderConfig]
   ): TcsConfig = {
@@ -284,7 +285,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
 
   // A slew with Altair, at GN. The AO star goes in the PWFS2 parameters if Altair is in NGS mode.
   private def altairSlew(
-    altair: Option[AltairConfiguration],
+    altair: Option[AltairConfig],
     aowfs:  Option[GuiderConfig],
     pwfs2:  Option[GuiderConfig]
   )(using
@@ -306,7 +307,8 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       AutoparkPwfs2(false),
       AutoparkOiwfs(false),
       AutoparkGems(false),
-      AutoparkAowfs(false)
+      AutoparkAowfs(false),
+      RestoreM1Figure(false)
     )
 
     for {
@@ -342,7 +344,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
   )
 
   private val ngsAltair =
-    AltairConfiguration(AltairMode.Ngs, FieldLens.In.some, CassRotator.Following, AltairNdFilter.In)
+    AltairTestConfig(AltairMode.Ngs, FieldLens.In.some, AltairNdFilter.In)
 
   private def aoNgsConfig: TcsConfig =
     gnConfig(ngsAltair.some,
@@ -388,7 +390,8 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       AutoparkPwfs2(false),
       AutoparkOiwfs(false),
       AutoparkGems(false),
-      AutoparkAowfs(false)
+      AutoparkAowfs(false),
+      RestoreM1Figure(false)
     )
     for {
       (st, ctr) <- createController(Site.GN)
@@ -400,6 +403,94 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     } yield {
       assertEquals(on, "Yes".some)
       assertEquals(off, "No".some)
+    }
+  }
+
+  epicsTest("Slew sets the file where the M1 figure is saved, AO or non AO") {
+    for {
+      (st, ctr) <- createController(Site.GN)
+      _         <- st.ags.update(_.focus(_.gnirsPort.value).replace(3.some))
+      _         <- ctr.slew(SlewOptions.default, aoNgsConfig)
+      ao        <- st.tcs.get.map(_.m1Cmds.saveModelFile.value)
+      _         <- ctr.slew(SlewOptions.default, gnConfig(none, none, none))
+      nonAo     <- st.tcs.get.map(_.m1Cmds.saveModelFile.value)
+    } yield {
+      assertEquals(ao, "AO".some)
+      assertEquals(nonAo, "non-AO".some)
+    }
+  }
+
+  epicsTest("Slew at GS sets the M1 figure to be saved as non AO") {
+    for {
+      (st, ctr) <- createController(Site.GS)
+      _         <- st.ags.update(_.focus(_.gnirsPort.value).replace(3.some))
+      _         <- ctr.slew(SlewOptions.default, gnConfig(none, none, none))
+      s         <- st.tcs.get
+    } yield assertEquals(s.m1Cmds.saveModelFile.value, "non-AO".some)
+  }
+
+  epicsTest("TCS config and restore target do not change the M1 models") {
+    for {
+      (st, ctr) <- createController(Site.GN)
+      _         <- ctr.tcsConfig(aoNgsConfig)(GuideConfig.defaultGuideConfig)
+      _         <- ctr.restoreTarget(gnConfig(none, none, none))
+      s         <- st.tcs.get
+    } yield {
+      assertEquals(s.m1Cmds.saveModelFile.value, none)
+      assertEquals(s.m1Cmds.loadModelFile.value, none)
+    }
+  }
+
+  // Runs a slew with the given saved M1 model in the TCS, and returns the model that was restored
+  private def slewRestoring(
+    config:  TcsConfig,
+    restore: Boolean,
+    name:    String,
+    valid:   String
+  )(using Dispatcher[IO]): IO[(Option[String], Option[String])] =
+    for {
+      (st, ctr) <- createController(Site.GN)
+      _         <- st.ags.update(_.focus(_.gnirsPort.value).replace(3.some))
+      _         <- st.tcs.update(
+                     _.focus(_.m1Cmds.savedModelName.value)
+                       .replace(name.some)
+                       .focus(_.m1Cmds.savedModelValid.value)
+                       .replace(valid.some)
+                   )
+      _         <- ctr.slew(SlewOptions.default.copy(restoreM1Figure = RestoreM1Figure(restore)), config)
+      s         <- st.tcs.get
+    } yield (s.m1Cmds.loadModelFile.value, s.m1Cmds.saveModelFile.value)
+
+  epicsTest("Slew restores the non AO figure if the option is set") {
+    slewRestoring(gnConfig(none, none, none), true, "AO", "Valid").map { (loaded, saved) =>
+      assertEquals(loaded, "non-AO".some)
+      assertEquals(saved, "non-AO".some)
+    }
+  }
+
+  epicsTest("Slew does not restore the figure if the option is not set") {
+    slewRestoring(gnConfig(none, none, none), false, "AO", "Valid").map { (loaded, saved) =>
+      assertEquals(loaded, none)
+      assertEquals(saved, "non-AO".some)
+    }
+  }
+
+  epicsTest("Slew does not restore the figure if the saved model is already non AO") {
+    slewRestoring(gnConfig(none, none, none), true, "non-AO", "Valid").map((loaded, _) =>
+      assertEquals(loaded, none)
+    )
+  }
+
+  epicsTest("Slew does not restore the figure if the saved model is not valid") {
+    slewRestoring(gnConfig(none, none, none), true, "AO", "Invalid").map((loaded, _) =>
+      assertEquals(loaded, none)
+    )
+  }
+
+  epicsTest("Slew with Altair does not restore the figure, and saves it as AO") {
+    slewRestoring(aoNgsConfig, true, "non-AO", "Valid").map { (loaded, saved) =>
+      assertEquals(loaded, none)
+      assertEquals(saved, "AO".some)
     }
   }
 
@@ -419,11 +510,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
   epicsTest("Slew with Altair in NGS mode uses the AO star as PWFS2 target") {
     val aoTracking    = TrackingConfig(true, false, true, false)
     val pwfs2Tracking = TrackingConfig(false, true, false, true)
-    val altair        = AltairConfiguration(AltairMode.Ngs,
-                                     FieldLens.In.some,
-                                     CassRotator.Following,
-                                     AltairNdFilter.In
-    )
+    val altair        = AltairTestConfig(AltairMode.Ngs, FieldLens.In.some, AltairNdFilter.In)
 
     altairSlew(
       altair.some,
@@ -455,7 +542,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     "Slew with Altair in NGS mode on auto uses the field lens for the guide star separation"
   ) {
     val altair =
-      AltairConfiguration(AltairMode.Ngs, none, CassRotator.Following, AltairNdFilter.Out)
+      AltairTestConfig(AltairMode.Ngs, none, AltairNdFilter.Out)
 
     // 1 hour from the base, far more than the 1 arcsecond threshold
     altairSlew(altair.some,
@@ -476,7 +563,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
 
   epicsTest("Slew with Altair in LGS mode uses the AO star, when given, instead of the PWFS2 one") {
     val altair =
-      AltairConfiguration(AltairMode.Lgs, none, CassRotator.Following, AltairNdFilter.Out)
+      AltairTestConfig(AltairMode.Lgs, none, AltairNdFilter.Out)
 
     altairSlew(
       altair.some,
@@ -498,7 +585,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
 
   epicsTest("Slew with Altair in LGS mode without AO star turns the AO tracking off") {
     val altair =
-      AltairConfiguration(AltairMode.Lgs, none, CassRotator.Following, AltairNdFilter.Out)
+      AltairTestConfig(AltairMode.Lgs, none, AltairNdFilter.Out)
 
     altairSlew(
       altair.some,
@@ -606,7 +693,8 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       AutoparkPwfs2(true),
       AutoparkOiwfs(false),
       AutoparkGems(true),
-      AutoparkAowfs(false)
+      AutoparkAowfs(false),
+      RestoreM1Figure(false)
     )
 
     val instrumentSpecifics: InstrumentSpecifics = InstrumentSpecifics(
@@ -2185,6 +2273,85 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       assertEquals(r3.hrwfsMech.position.value, "IN".some)
       assertEquals(r4.aoFoldMech.position.value, "IN".some)
       assertEquals(r4.scienceFoldMech.position.value, "ao2ac".some)
+    }
+  }
+
+  epicsTest("Wait for PWFS2 to park before moving the AO fold") {
+    for {
+      x        <- createController(site = Site.GN)
+      (st, ctr) = x
+      _        <- st.ags.update(
+                    _.focus(_.gmosPort.value)
+                      .replace(3.some)
+                      .focus(_.p2Parked.value)
+                      .replace(0.some)
+                      .focus(_.aoParked.value)
+                      .replace(1.some)
+                      .focus(_.hwParked.value)
+                      .replace(1.some)
+                      .focus(_.sfParked.value)
+                      .replace(0.some)
+                  )
+      fiber    <- ctr.lightPath(LightSource.AO, LightSink.GmosNorth).start
+      _        <- IO.sleep(FiniteDuration(5, SECONDS))
+      before   <- st.tcs.get
+      _        <- st.ags.update(_.focus(_.p2Parked.value).replace(1.some))
+      _        <- fiber.joinWithNever
+      after    <- st.tcs.get
+    } yield {
+      assertEquals(before.pwfs2Probe.parkDir.value, CadDirective.MARK.some)
+      assertNotEquals(before.aoFoldMech.position.value, "IN".some)
+      assertEquals(after.aoFoldMech.position.value, "IN".some)
+    }
+  }
+
+  epicsTest("Keep waiting for PWFS2 to park if its status cannot be read for a while") {
+    for {
+      x        <- createController(site = Site.GN)
+      (st, ctr) = x
+      _        <- st.ags.update(
+                    _.focus(_.gmosPort.value)
+                      .replace(3.some)
+                      .focus(_.p2Parked.value)
+                      .replace(0.some)
+                      .focus(_.aoParked.value)
+                      .replace(1.some)
+                      .focus(_.hwParked.value)
+                      .replace(1.some)
+                      .focus(_.sfParked.value)
+                      .replace(0.some)
+                  )
+      fiber    <- ctr.lightPath(LightSource.AO, LightSink.GmosNorth).start
+      _        <- IO.sleep(FiniteDuration(2, SECONDS))
+      _        <- st.ags.update(_.focus(_.p2Parked.value).replace(none))
+      _        <- IO.sleep(FiniteDuration(3, SECONDS))
+      _        <- st.ags.update(_.focus(_.p2Parked.value).replace(1.some))
+      _        <- fiber.joinWithNever
+      after    <- st.tcs.get
+    } yield assertEquals(after.aoFoldMech.position.value, "IN".some)
+  }
+
+  epicsTest("Fail if PWFS2 does not park before moving the AO fold") {
+    for {
+      x        <- createController(site = Site.GN)
+      (st, ctr) = x
+      _        <- st.ags.update(
+                    _.focus(_.gmosPort.value)
+                      .replace(3.some)
+                      .focus(_.p2Parked.value)
+                      .replace(0.some)
+                      .focus(_.aoParked.value)
+                      .replace(1.some)
+                      .focus(_.hwParked.value)
+                      .replace(1.some)
+                      .focus(_.sfParked.value)
+                      .replace(0.some)
+                  )
+      r        <- ctr.lightPath(LightSource.AO, LightSink.GmosNorth).attempt
+      tcs      <- st.tcs.get
+    } yield {
+      assert(r.isLeft)
+      assertNotEquals(tcs.aoFoldMech.position.value, "IN".some)
     }
   }
 

@@ -100,6 +100,21 @@ trait TcsEpicsSystem[F[_]] {
 
 object TcsEpicsSystem {
 
+  /**
+   * The M1 figure models the TCS can save and load, as it names them. The TCS can have any other
+   * model name saved (for example a file for a different instrument), which is not one of these.
+   */
+  enum M1Model(val name: String) {
+    case Ao    extends M1Model("AO")
+    case NonAo extends M1Model("non-AO")
+  }
+
+  object M1Model {
+    def fromName(name: String): Option[M1Model] = values.find(_.name === name)
+
+    given Eq[M1Model] = Eq.fromUniversalEquals
+  }
+
   trait TcsEpics[F[_]] {
     def post(
       timeout: FiniteDuration,
@@ -202,6 +217,12 @@ object TcsEpicsSystem {
     def absorbTipTilt: VerifiedEpics[F, F, Int]
     def m1GuideSource: VerifiedEpics[F, F, String]
     def m1Guide: VerifiedEpics[F, F, BinaryOnOff]
+
+    /** The M1 model that the TCS will save to, if it is one of the known ones. */
+    def m1SavedModel: VerifiedEpics[F, F, Option[M1Model]]
+
+    /** Whether the TCS has a valid saved M1 model. */
+    def m1SavedModelValid: VerifiedEpics[F, F, Boolean]
     def m2p1Guide: VerifiedEpics[F, F, String]
     def m2p2Guide: VerifiedEpics[F, F, String]
     def m2oiGuide: VerifiedEpics[F, F, String]
@@ -348,39 +369,47 @@ object TcsEpicsSystem {
 
     def build[F[_]: {Async, Dispatcher}](channels: TcsChannels[F]): TcsStatus[F] =
       new TcsStatus[F] {
-        override def absorbTipTilt: VerifiedEpics[F, F, Int]        =
+        override def absorbTipTilt: VerifiedEpics[F, F, Int]            =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.absorbTipTilt)
-        override def m1GuideSource: VerifiedEpics[F, F, String]     =
+        override def m1GuideSource: VerifiedEpics[F, F, String]         =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m1Source)
-        override def m1Guide: VerifiedEpics[F, F, BinaryOnOff]      =
+        override def m1Guide: VerifiedEpics[F, F, BinaryOnOff]          =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m1State)
-        override def m2p1Guide: VerifiedEpics[F, F, String]         =
+        override def m1SavedModel: VerifiedEpics[F, F, Option[M1Model]] =
+          VerifiedEpics
+            .readChannel(channels.telltale, channels.m1Channels.savedModelName)
+            .map(M1Model.fromName)
+        override def m1SavedModelValid: VerifiedEpics[F, F, Boolean]    =
+          VerifiedEpics
+            .readChannel(channels.telltale, channels.m1Channels.savedModelValid)
+            .map(_ === "Valid")
+        override def m2p1Guide: VerifiedEpics[F, F, String]             =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m2P1Guide)
-        override def m2p2Guide: VerifiedEpics[F, F, String]         =
+        override def m2p2Guide: VerifiedEpics[F, F, String]             =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m2P2Guide)
-        override def m2oiGuide: VerifiedEpics[F, F, String]         =
+        override def m2oiGuide: VerifiedEpics[F, F, String]             =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m2OiGuide)
-        override def m2aoGuide: VerifiedEpics[F, F, String]         =
+        override def m2aoGuide: VerifiedEpics[F, F, String]             =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m2AoGuide)
-        override def comaCorrect: VerifiedEpics[F, F, BinaryOnOff]  =
+        override def comaCorrect: VerifiedEpics[F, F, BinaryOnOff]      =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m2ComaCorrection)
-        override def m2GuideState: VerifiedEpics[F, F, BinaryOnOff] =
+        override def m2GuideState: VerifiedEpics[F, F, BinaryOnOff]     =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.m2State)
-        override def pwfs1On: VerifiedEpics[F, F, BinaryYesNo]      =
+        override def pwfs1On: VerifiedEpics[F, F, BinaryYesNo]          =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.pwfs1Integrating)
-        override def pwfs2On: VerifiedEpics[F, F, BinaryYesNo]      =
+        override def pwfs2On: VerifiedEpics[F, F, BinaryYesNo]          =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.pwfs2Integrating)
-        override def oiwfsOn: VerifiedEpics[F, F, BinaryYesNo]      =
+        override def oiwfsOn: VerifiedEpics[F, F, BinaryYesNo]          =
           VerifiedEpics.readChannel(channels.telltale, channels.guide.oiwfsIntegrating)
-        override def nodState: VerifiedEpics[F, F, NodState]        =
+        override def nodState: VerifiedEpics[F, F, NodState]            =
           VerifiedEpics
             .readChannel(channels.telltale, channels.nodState)
             .map(Enumerated[NodState].fromTag(_).getOrElse(NodState.A))
-        override val pwfs1ProbeGuideState: ProbeGuideState[F]       =
+        override val pwfs1ProbeGuideState: ProbeGuideState[F]           =
           buildProbeGuideState(channels.telltale, channels.p1ProbeTrackingState)
-        override val pwfs2ProbeGuideState: ProbeGuideState[F]       =
+        override val pwfs2ProbeGuideState: ProbeGuideState[F]           =
           buildProbeGuideState(channels.telltale, channels.p2ProbeTrackingState)
-        override val oiwfsProbeGuideState: ProbeGuideState[F]       =
+        override val oiwfsProbeGuideState: ProbeGuideState[F]           =
           buildProbeGuideState(channels.telltale, channels.oiProbeTrackingState)
 
         // Waits for `channel` to get the `expected` value and keep it for `stabilizationTime`. The
@@ -1308,12 +1337,12 @@ object TcsEpicsSystem {
         tcsEpics.m1Cmds.zero.setParam1(mech)
       )
 
-      override def saveModel(name: String): TcsCommands[F] = addParam(
-        tcsEpics.m1Cmds.saveModel.setParam1(name)
+      override def saveModel(model: M1Model): TcsCommands[F] = addParam(
+        tcsEpics.m1Cmds.saveModel.setParam1(model.name)
       )
 
-      override def loadModel(name: String): TcsCommands[F] = addParam(
-        tcsEpics.m1Cmds.loadModel.setParam1(name)
+      override def loadModel(model: M1Model): TcsCommands[F] = addParam(
+        tcsEpics.m1Cmds.loadModel.setParam1(model.name)
       )
 
       override def ao(enable: Boolean): TcsCommands[F] = addParam(
@@ -2461,8 +2490,8 @@ object TcsEpicsSystem {
     def unpark: S
     def figureUpdates(enable: Boolean): S
     def zero(mech:            String): S
-    def saveModel(name:       String): S
-    def loadModel(name:       String): S
+    def saveModel(model:      M1Model): S
+    def loadModel(model:      M1Model): S
     def ao(enable:            Boolean): S
   }
 

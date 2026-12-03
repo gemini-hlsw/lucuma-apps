@@ -70,6 +70,7 @@ import navigate.model.Origin
 import navigate.model.PointingCorrections
 import navigate.model.PwfsMechsState
 import navigate.model.ResetPointing
+import navigate.model.RestoreM1Figure
 import navigate.model.RotatorAngle
 import navigate.model.RotatorAngle.given
 import navigate.model.RotatorTrackConfig
@@ -116,6 +117,7 @@ import navigate.server
 import navigate.server.ApplyCommandResult
 import navigate.server.ConnectionTimeout
 import navigate.server.acm.CarState
+import navigate.server.acm.GeminiApplyCommand
 import navigate.server.acm.ObserveCommand
 import navigate.server.ephemeris.EphemerisFile
 import navigate.server.epicsdata
@@ -124,6 +126,7 @@ import navigate.server.epicsdata.BinaryOnOff
 import navigate.server.epicsdata.BinaryYesNo
 import navigate.server.tcs.AcquisitionCameraEpicsSystem.*
 import navigate.server.tcs.AgsEpicsSystem.PwfsAngles
+import navigate.server.tcs.TcsEpicsSystem.M1Model
 import navigate.server.tcs.TcsEpicsSystem.ProbeGuideState
 import navigate.server.tcs.TcsEpicsSystem.ProbeTrackingCommand
 import navigate.server.tcs.TcsEpicsSystem.PwfsMechCommands
@@ -145,7 +148,9 @@ import TcsBaseController.PwfsMechanismCommands
 import TcsBaseController.SystemDefault
 import ScienceFoldPositionCodex.*
 
-/* This class implements the common TCS commands */
+final class LightPathException(msg: String) extends GeminiApplyCommand.ApplyCommandException(msg)
+
+/** This class implements the common TCS commands */
 abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   sys:      EpicsSystems[F],
   timeout:  FiniteDuration,
@@ -487,7 +492,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   /**
    * The settings that go in the TCS command with the targets because of Altair. The AO flag is not
-   * one of them, it is set before (see `setUseAo`). There is no Altair at GS, so by default there
+   * one of them, it is set before (see `setAoFlag`). There is no Altair at GS, so by default there
    * are none.
    */
   protected def altairTcsConfig(@unused config: TcsConfig): TcsCommands[F] => TcsCommands[F] =
@@ -546,7 +551,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
              .attempt
              .map(_.toOption.flatten.getOrElse(PwfsFilter.Neutral))
     r   <- (
-             setUseAo(config)(sys.tcsEpics.startCommand(timeout)).post *>
+             setAoFlag(config)(sys.tcsEpics.startCommand(timeout)).post *>
                selectOiwfs(config) *>
                VerifiedEpics.liftF(Temporal[F].sleep(OiwfsSelectionDelay)) *>
                applyTcsConfig(config, p1f, p2f)(
@@ -577,9 +582,11 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
              .verifiedRun(ConnectionTimeout)
              .attempt
              .map(_.toOption.flatten.getOrElse(PwfsFilter.Neutral))
+    rf  <- mustRestoreM1Figure(tcsConfig, slewOptions)
     r   <- (
              selectOiwfsT(tcsConfig)
-               .andThen(setUseAo(tcsConfig))
+               .andThen(setM1Model(tcsConfig, rf))
+               .andThen(setAoFlag(tcsConfig))
                .andThen(
                  _.wrapsCommand
                    .azimuth(UnwrapMode.Auto)
@@ -1449,13 +1456,50 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   private val OiwfsSelectionDelay: Duration = 1500.milliseconds
 
   /**
+   * Whether the M1 figure saved for non AO observations must be restored: only if the slew option
+   * asks for it, the configuration does not use AO, and the TCS has a valid saved model that is not
+   * already the non AO one, as in TCC.
+   */
+  private def mustRestoreM1Figure(tcsConfig: TcsConfig, slewOptions: SlewOptions): F[Boolean] =
+    if (RestoreM1Figure.value(slewOptions.restoreM1Figure) && !usesAo(tcsConfig))
+      for {
+        model <- sys.tcsEpics.status.m1SavedModel.verifiedRun(ConnectionTimeout)
+        valid <- sys.tcsEpics.status.m1SavedModelValid.verifiedRun(ConnectionTimeout)
+      } yield model =!= M1Model.NonAo.some && valid
+    else false.pure[F]
+
+  /**
    * Set the AO flag. It must go in a TCS command that is applied before the one with the targets,
    * as TCC does. The TCS checks the guide star against the AO flag it already has, not the one that
    * comes with it in the same command, so with the flag left on by a previous configuration it
    * rejects a PWFS2 target as an AOWFS target out of bounds (REL-4159).
    */
-  private def setUseAo(tcsConfig: TcsConfig)(c: TcsCommands[F]): TcsCommands[F] =
+  private def setAoFlag(tcsConfig: TcsConfig)(c: TcsCommands[F]): TcsCommands[F] =
     c.aoConfigCommand.useAo(usesAo(tcsConfig))
+
+  /**
+   * Set the file where the TCS saves the M1 figure, AO or non AO, optionally after restoring the
+   * non AO figure. Only a slew does it: a new observation is always applied with a slew, and the
+   * other commands only change some parameters afterwards, with the same AO mode.
+   *
+   * The order of the restore and the save in the command does not matter, as TCC does not care
+   * either. The TCS writes the corrections to the file it has to save to only when it receives new
+   * ones, and that needs active guide loops. The slew pauses the guide loops first, so nothing is
+   * saved between the restore and the change of the file.
+   *
+   * The restore is decided from the name of the model the TCS has saved, which every slew
+   * overwrites, as in TCC. A slew without the restore changes it without restoring anything, and a
+   * later one with the restore will not do it because the name is already non AO. That is accepted:
+   * leaving the restore off is a decision of the operator, starting with the residual corrections
+   * of the other mode is not a big problem at GN, and M1 is commonly flattened before an
+   * observation anyway.
+   */
+  private def setM1Model(tcsConfig: TcsConfig, restoreM1Figure: Boolean)(
+    c: TcsCommands[F]
+  ): TcsCommands[F] = {
+    val restored = if (restoreM1Figure) c.m1Commands.loadModel(M1Model.NonAo) else c
+    restored.m1Commands.saveModel(if (usesAo(tcsConfig)) M1Model.Ao else M1Model.NonAo)
+  }
 
   private def selectOiwfsT(tcsConfig: TcsConfig)(c: TcsCommands[F]): TcsCommands[F] =
     c.oiwfsSelectCommand
@@ -1742,7 +1786,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
                .verifiedRun(ConnectionTimeout)
                .attempt
                .map(_.toOption.flatten.getOrElse(PwfsFilter.Neutral))
-      r   <- (setUseAo(config)(sys.tcsEpics.startCommand(timeout)).post *>
+      r   <- (setAoFlag(config)(sys.tcsEpics.startCommand(timeout)).post *>
                selectOiwfs(config) *>
                VerifiedEpics.liftF(Temporal[F].sleep(OiwfsSelectionDelay)) *>
                applyTcsConfig(config, p1f, p2f)(sys.tcsEpics.startCommand(TcsConfigTimeout)).post)
@@ -1796,6 +1840,32 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   private val LightPathTimeout = FiniteDuration(60, SECONDS)
 
+  private val Pwfs2ParkedCheckInterval = FiniteDuration(500, MILLISECONDS)
+
+  // PWFS2 and the AO fold occupy the same space when extended, so the fold cannot move until the
+  // probe reads as parked. The completion of the park command is not taken as proof of it. A
+  // failed read counts as not parked yet, so a short loss of connection does not stop the wait.
+  private val waitForPwfs2Parked: F[Unit] =
+    Temporal[F].timeoutTo(
+      Temporal[F].tailRecM(())(_ =>
+        sys.ags.status.p2Parked
+          .verifiedRun(ConnectionTimeout)
+          .map(_ === ParkStatus.Parked)
+          .handleError(_ => false)
+          .flatMap(
+            _.fold(().asRight[Unit].pure[F],
+                   Temporal[F].sleep(Pwfs2ParkedCheckInterval).as(().asLeft[Unit])
+            )
+          )
+      ),
+      Pwfs2ParkTimeout,
+      Temporal[F].raiseError(
+        new LightPathException(
+          "Timed out waiting for PWFS2 to park before moving the AO fold"
+        )
+      )
+    )
+
   // Sends the commands needed to get the requested light path. The boolean tells if any mechanism
   // was commanded to move.
   private def sendLightPath(from: LightSource, to: LightSink): F[(ApplyCommandResult, Boolean)] =
@@ -1818,7 +1888,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
                                 sys.ags.status.sfName.verifiedRun(ConnectionTimeout)
                   )
       // ports    <- getInstrumentPorts
-      _        <- pwfs2Park.whenA(!p2Parked && from === LightSource.AO)
+      _        <- (pwfs2Park *> waitForPwfs2Parked).whenA(!p2Parked && from === LightSource.AO)
       ret      <-
         getInstrumentPort(to.instrument)
           .flatMap {
@@ -1902,14 +1972,14 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   override def m1LoadAoFigure: F[ApplyCommandResult] = sys.tcsEpics
     .startCommand(timeout)
     .m1Commands
-    .loadModel("AO")
+    .loadModel(M1Model.Ao)
     .post
     .verifiedRun(ConnectionTimeout)
 
   override def m1LoadNonAoFigure: F[ApplyCommandResult] = sys.tcsEpics
     .startCommand(timeout)
     .m1Commands
-    .loadModel("non-AO")
+    .loadModel(M1Model.NonAo)
     .post
     .verifiedRun(ConnectionTimeout)
 

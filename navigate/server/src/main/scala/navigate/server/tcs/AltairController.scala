@@ -9,10 +9,10 @@ import cats.effect.Ref
 import cats.effect.syntax.all.*
 import cats.syntax.all.*
 import lucuma.core.enums.AltairMode
-import lucuma.odb.data.AltairConfiguration
 import mouse.boolean.*
 import navigate.epics.VerifiedEpics.*
 import navigate.epics.given
+import navigate.model.AltairConfig
 import navigate.server.ApplyCommandResult
 import navigate.server.ConnectionTimeout
 import navigate.server.acm.GeminiApplyCommand
@@ -33,10 +33,10 @@ trait AltairController[F[_]] {
 
   /**
    * Set Altair up for the given configuration: natural or laser guide star sensor, and neutral
-   * density filter. If there is no Altair configuration, it is remembered that Altair is not in
-   * use.
+   * density filter. With `force` the sensor is set up again even if it seems to be as needed. If
+   * there is no Altair configuration, it is remembered that Altair is not in use.
    */
-  def configure(altair: Option[AltairConfiguration]): F[Unit]
+  def configure(altair: Option[AltairConfig]): F[Unit]
 
   /**
    * Make the AOWFS probe follow the guide star, or stop doing it.
@@ -89,14 +89,15 @@ object AltairController {
          * state is wrong, or if any of the LGS mechanisms are not as they should be in LGS (the U
          * stage and the zoom) or are not at rest in NGS.
          */
-        private def selectWfs(laser: Boolean): F[Unit] = for {
+        private def selectWfs(laser: Boolean, force: Boolean): F[Unit] = for {
           usingLaser <- sys.status.usingLaserWfs.verifiedRun(ConnectionTimeout)
           uStageIn   <- sys.status.uStageIn.verifiedRun(ConnectionTimeout)
           zoomTrack  <- sys.status.zoomTracking.verifiedRun(ConnectionTimeout)
           zoomBusy   <- sys.status.zoomBusy.verifiedRun(ConnectionTimeout)
           zoomInPos  <- sys.status.zoomInPosition.verifiedRun(ConnectionTimeout)
-          mustChange  = if (laser) !usingLaser || !uStageIn || !zoomTrack || !zoomBusy || !zoomInPos
-                        else usingLaser || uStageIn || zoomBusy
+          mustChange  = force || (if (laser) {
+                                    !usingLaser || !uStageIn || !zoomTrack || !zoomBusy || !zoomInPos
+                                  } else usingLaser || uStageIn || zoomBusy)
           _          <- (Logger[F].debug(s"Switching Altair to ${laser.fold("LGS", "NGS")}") *>
                           sys.commands
                             .useLaserWfs(laser, UseLaserWfsTimeout)
@@ -106,15 +107,15 @@ object AltairController {
                             .verifiedRun(ConnectionTimeout)).whenA(mustChange)
         } yield ()
 
-        private def selectNdFilter(altair: AltairConfiguration): F[Unit] =
+        private def selectNdFilter(altair: AltairConfig): F[Unit] =
           (if (altair.mode.usesLaser) sys.commands.lgsNdFilter(altair.ndFilter, NdFilterTimeout)
            else sys.commands.ngsNdFilter(altair.ndFilter, NdFilterTimeout))
             .verifiedRun(ConnectionTimeout)
             .void
 
-        override def configure(altair: Option[AltairConfiguration]): F[Unit] =
+        override def configure(altair: Option[AltairConfig]): F[Unit] =
           altair.fold(modeRef.set(none)) { a =>
-            selectWfs(a.mode.usesLaser) *> selectNdFilter(a) *> modeRef.set(a.mode.some)
+            selectWfs(a.mode.usesLaser, a.force) *> selectNdFilter(a) *> modeRef.set(a.mode.some)
           }
 
         private def fail[A](msg: String): F[A] = new AltairException(msg).raiseError[F, A]

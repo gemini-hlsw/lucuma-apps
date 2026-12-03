@@ -1,7 +1,7 @@
 #import NonEmptyString, Offset, Angle, Sidereal, GuideProbe, TargetId, Nonsidereal from "lucuma/schemas/ObservationDB.graphql"
 #import SiderealInput, ObservationId, ProgramReferenceLabel, OffsetInput, NonsiderealInput, WavelengthInput, AngleInput from "lucuma/schemas/ObservationDB.graphql"
 #import Long, BigDecimal, Timestamp, TimeSpanInput, IntPercent from "lucuma/schemas/ObservationDB.graphql"
-#import Instrument, Site, TimeSpan, Date, AltairInput  from "lucuma/schemas/ObservationDB.graphql"
+#import Instrument, Site, TimeSpan, Date, AltairMode, FieldLens, AltairNdFilter from "lucuma/schemas/ObservationDB.graphql"
 
 """Target properties input"""
 input TargetPropertiesInput {
@@ -71,6 +71,8 @@ input SlewOptionsInput {
     autoparkOiwfs:            Boolean!
     autoparkGems:             Boolean!
     autoparkAowfs:            Boolean!
+    """Restore the non-AO figure of M1 when leaving AO. Defaults to false."""
+    restoreM1Figure:          Boolean = false
 }
 
 enum ParkStatus {
@@ -145,6 +147,37 @@ input GuiderConfig{
     tracking: ProbeTrackingInput!
 }
 
+"""Altair beam splitters"""
+enum AltairBeamSplitter {
+    BS_589
+    BS_850_2500
+    BS_850_5000
+}
+
+"""
+Altair configuration, with the same parameters as the Altair panel of TCC. The client fills them
+from the observation when it can, and the operator can change them.
+"""
+input AltairConfigInput {
+    mode: AltairMode!
+    """The field lens position chosen by the user. Null selects it automatically."""
+    fieldLens: FieldLens
+    ndFilter: AltairNdFilter = OUT
+    """Magnitude of the Altair guide star, used to prepare the control matrix."""
+    guideStarMagnitude: Float!
+    """Current seeing estimate (r0), given to the TCS as it is."""
+    seeing: Float!
+    """Current wind speed aloft, in m/s."""
+    windSpeed: Float!
+    beamSplitter: AltairBeamSplitter!
+    """Whether the atmospheric dispersion corrector is deployed."""
+    deployAdc: Boolean!
+    """Whether the corrector is adjusted during the exposure."""
+    adjustAdc: Boolean!
+    """Set up the wavefront sensor again even if Altair seems to be set up already."""
+    force: Boolean!
+}
+
 input TcsConfigInput {
     sourceATarget: TargetPropertiesInput!
     instParams: InstrumentSpecificsInput!
@@ -156,7 +189,7 @@ input TcsConfigInput {
     lightSinkVariant: LightSinkVariant
     baffles: BaffleConfigInput
     programLabel: ProgramReferenceLabel
-    altair: AltairInput
+    altair: AltairConfigInput
     """Altair guide star. Required when Altair is in NGS mode."""
     aowfs: GuiderConfig
 }

@@ -7,11 +7,10 @@ import cats.syntax.all.*
 import grackle.Result
 import lucuma.core.enums.AltairMode
 import lucuma.core.enums.AltairNdFilter
-import lucuma.core.enums.CassRotator
-import lucuma.odb.data.AltairConfiguration
 import lucuma.odb.graphql.binding.*
 import lucuma.odb.graphql.input.AngleInput
 import lucuma.odb.graphql.input.WavelengthInput
+import navigate.model.AltairConfig
 import navigate.model.AutoparkAowfs
 import navigate.model.AutoparkGems
 import navigate.model.AutoparkOiwfs
@@ -22,6 +21,7 @@ import navigate.model.GuiderConfig
 import navigate.model.InstrumentSpecifics
 import navigate.model.Origin
 import navigate.model.ResetPointing
+import navigate.model.RestoreM1Figure
 import navigate.model.RotatorTrackConfig
 import navigate.model.ShortcircuitMountFilter
 import navigate.model.ShortcircuitTargetFilter
@@ -108,21 +108,33 @@ object BaffleConfigInput:
   val Binding: Matcher[BafflesConfig] =
     OneOfBinding("autoConfig" -> AutoBinding, "manualConfig" -> ManualBinding)
 
-object AltairInput:
+object AltairConfigInput:
 
-  val Binding: Matcher[AltairConfiguration] =
+  val Binding: Matcher[AltairConfig] =
     ObjectFieldsBinding.rmap:
       case List(
             AltairModeBinding("mode", rMode),
             FieldLensBinding.Option("fieldLens", rFieldLens),
-            CassRotatorBinding.Option("cassRotator", rCassRotator),
-            AltairNdFilterBinding.Option("ndFilter", rNdFilter)
+            AltairNdFilterBinding.Option("ndFilter", rNdFilter),
+            FloatBinding("guideStarMagnitude", rMagnitude),
+            FloatBinding("seeing", rSeeing),
+            FloatBinding("windSpeed", rWindSpeed),
+            AltairBeamSplitterBinding("beamSplitter", rBeamSplitter),
+            BooleanBinding("deployAdc", rDeployAdc),
+            BooleanBinding("adjustAdc", rAdjustAdc),
+            BooleanBinding("force", rForce)
           ) =>
         (rMode,
          rFieldLens,
-         rCassRotator.map(_.getOrElse(CassRotator.Following)),
-         rNdFilter.map(_.getOrElse(AltairNdFilter.Out))
-        ).parMapN(AltairConfiguration.apply)
+         rNdFilter.map(_.getOrElse(AltairNdFilter.Out)),
+         rMagnitude,
+         rSeeing,
+         rWindSpeed,
+         rBeamSplitter,
+         rDeployAdc,
+         rAdjustAdc,
+         rForce
+        ).parMapN(AltairConfig.apply)
 
 object TcsConfigInput:
 
@@ -145,7 +157,7 @@ object TcsConfigInput:
             LightSinkVariantBinding.Option("lightSinkVariant", rLightSinkVariant),
             BaffleConfigInput.Binding.Option("baffles", rBaffles),
             ProgramReferenceBinding.Option("programLabel", rProgramLabel),
-            AltairInput.Binding.Option("altair", rAltair),
+            AltairConfigInput.Binding.Option("altair", rAltair),
             GuiderConfigInput.Binding.Option("aowfs", rAowfs)
           ) =>
         (rTarget,
@@ -194,7 +206,8 @@ object SlewOptionsInput:
             BooleanBinding("autoparkPwfs2", rAutoparkPwfs2),
             BooleanBinding("autoparkOiwfs", rAutoparkOiwfs),
             BooleanBinding("autoparkGems", rAutoparkGems),
-            BooleanBinding("autoparkAowfs", rAutoparkAowfs)
+            BooleanBinding("autoparkAowfs", rAutoparkAowfs),
+            BooleanBinding.Option("restoreM1Figure", rRestoreM1Figure)
           ) =>
         (
           rZeroChopThrow.map(ZeroChopThrow.apply),
@@ -212,5 +225,6 @@ object SlewOptionsInput:
           rAutoparkPwfs2.map(AutoparkPwfs2.apply),
           rAutoparkOiwfs.map(AutoparkOiwfs.apply),
           rAutoparkGems.map(AutoparkGems.apply),
-          rAutoparkAowfs.map(AutoparkAowfs.apply)
+          rAutoparkAowfs.map(AutoparkAowfs.apply),
+          rRestoreM1Figure.map(o => RestoreM1Figure(o.getOrElse(false)))
         ).parMapN(SlewOptions.apply)

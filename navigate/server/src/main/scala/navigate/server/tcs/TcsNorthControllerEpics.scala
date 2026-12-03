@@ -13,10 +13,10 @@ import lucuma.core.enums.FieldLens
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.Site
 import lucuma.core.math.Angle
-import lucuma.odb.data.AltairConfiguration
 import lucuma.schemas.model.navigate.LightSource
 import navigate.epics.VerifiedEpics.*
 import navigate.epics.given
+import navigate.model.AltairConfig
 import navigate.model.Target
 import navigate.model.TcsConfig
 import navigate.model.WfsConfiguration
@@ -91,7 +91,7 @@ class TcsNorthControllerEpics[F[_]: {Async, Parallel, Logger}](
    * The field lens that will be used: the one the user chose, or if left on auto, the one that
    * corresponds to the position of the guide star. With no guide star (NGS), it is out.
    */
-  private def fieldLens(config: TcsConfig, altair: AltairConfiguration): FieldLens =
+  private def fieldLens(config: TcsConfig, altair: AltairConfig): FieldLens =
     altair.fieldLens(guideStarSeparation(config)).getOrElse(FieldLens.Out)
 
   private def guideStarSeparation(config: TcsConfig): Option[Angle] =

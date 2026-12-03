@@ -1054,13 +1054,15 @@ object TestTcsEpicsSystem {
   }
 
   case class M1CommandsState(
-    telltale:      TestChannel.State[String],
-    park:          TestChannel.State[String],
-    figUpdates:    TestChannel.State[String],
-    zero:          TestChannel.State[String],
-    loadModelFile: TestChannel.State[String],
-    saveModelFile: TestChannel.State[String],
-    aoEnable:      TestChannel.State[BinaryOnOffCapitalized]
+    telltale:        TestChannel.State[String],
+    park:            TestChannel.State[String],
+    figUpdates:      TestChannel.State[String],
+    zero:            TestChannel.State[String],
+    loadModelFile:   TestChannel.State[String],
+    saveModelFile:   TestChannel.State[String],
+    aoEnable:        TestChannel.State[BinaryOnOffCapitalized],
+    savedModelName:  TestChannel.State[String],
+    savedModelValid: TestChannel.State[String]
   )
 
   case class AdjustCommandState(
@@ -1117,7 +1119,9 @@ object TestTcsEpicsSystem {
       TestChannel.State.default[String],
       TestChannel.State.default[String],
       TestChannel.State.default[String],
-      TestChannel.State.default[BinaryOnOffCapitalized]
+      TestChannel.State.default[BinaryOnOffCapitalized],
+      TestChannel.State.default[String],
+      TestChannel.State.default[String]
     )
   }
 
@@ -1140,7 +1144,11 @@ object TestTcsEpicsSystem {
     aoEnable = new TestChannel[F, State, BinaryOnOffCapitalized](
       s,
       l.andThen(Focus[M1CommandsState](_.aoEnable))
-    )
+    ),
+    savedModelName =
+      new TestChannel[F, State, String](s, l.andThen(Focus[M1CommandsState](_.savedModelName))),
+    savedModelValid =
+      new TestChannel[F, State, String](s, l.andThen(Focus[M1CommandsState](_.savedModelValid)))
   )
 
   def buildAgMechChannels[F[_]: Temporal](
