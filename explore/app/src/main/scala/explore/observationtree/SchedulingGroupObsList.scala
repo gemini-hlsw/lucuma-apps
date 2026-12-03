@@ -37,14 +37,15 @@ import lucuma.core.model.Program
 import lucuma.core.model.TimingWindow
 import lucuma.core.model.TimingWindowEnd
 import lucuma.core.syntax.display.*
-import lucuma.react.beautifuldnd.*
 import lucuma.react.common.*
 import lucuma.react.fa.FontAwesomeIcon
 import lucuma.react.floatingui.syntax.*
+import lucuma.react.pragmaticdnd.*
 import lucuma.react.primereact.Message
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.ToastCtx
 import lucuma.ui.reusability.given
+import lucuma.ui.syntax.all.given
 import lucuma.ui.syntax.render.*
 import lucuma.ui.undo.UndoButtons
 import lucuma.ui.undo.UndoSetter
@@ -132,38 +133,18 @@ object SchedulingGroupObsList:
       expanded.exists(_ === obsIds).fold(expanded - obsIds, expanded + obsIds)
     }
 
-  /**
-   * When we're dragging, we can have an observation id as the draggable id. If we have a selection,
-   * and that id is part of the selection, we drag all the items in the selection. However, the user
-   * may have something selected, but be dragging something that is NOT in the selection - in which
-   * case we just drag the individual item.
-   */
-  private def getDraggedIds(dragId: String, selected: Option[ObsIdSet]): Option[ObsIdSet] =
-    Observation.Id.parse(dragId).map { dId =>
-      val dIdSet = ObsIdSet.one(dId)
-      selected.fold(dIdSet) { selectedIds =>
-        if (selectedIds.contains(dId)) selectedIds
-        else dIdSet
-      }
-    }
-
-  private def onDragEnd(
-    observations:     UndoSetter[ObservationList],
-    expandedIds:      View[SortedSet[ObsIdSet]],
-    focusedObsSet:    Option[ObsIdSet],
-    schedulingGroups: SchedulingGroupList
-  )(using
+  private def onDrop(props: Props, obsId: Observation.Id, destIds: ObsIdSet)(using
     OdbObservationApi[IO],
     Logger[IO],
     ToastCtx[IO]
-  ): (DropResult, ResponderProvided) => Callback = (result, _) =>
+  ): Callback =
+    val observations: UndoSetter[ObservationList] = props.observations
+    val expandedIds: View[SortedSet[ObsIdSet]]    = props.expandedIds
+    val draggedIds: ObsIdSet                      = props.draggedObsIds(obsId)
+
     (for
-      destination <- result.destination.toOption
-      destIds     <- ObsIdSet.fromString.getOption(destination.droppableId)
-      draggedIds  <- getDraggedIds(result.draggableId, focusedObsSet)
-      if !destIds.intersects(draggedIds)
-      newSc       <- schedulingGroups.get(destIds)
-      grp         <- schedulingGroups.findContainingObsIds(draggedIds)
+      newSc <- props.schedulingGroups.get(destIds).filterNot(_ => destIds.intersects(draggedIds))
+      grp   <- props.schedulingGroups.findContainingObsIds(draggedIds)
     yield
       val obsEditInfo = ObsIdSetEditInfo.fromObservationList(draggedIds, observations.get)
 
@@ -196,75 +177,81 @@ object SchedulingGroupObsList:
             .set(newSc)
     ).orEmpty
 
-  private val component = ScalaFnComponent
-    .withHooks[Props]
-    .useContext(AppContext.ctx)
-    .useState(false) // dragging
-    .useEffectWithDepsBy((props, _, _) => props.schedulingGroups): (props, ctx, _) =>
-      schedulingGroups =>
-        val expandedIds: View[SortedSet[ObsIdSet]] = props.expandedIds
+  private val component = ScalaFnComponent[Props]: props =>
+    for
+      ctx         <- useContext(AppContext.ctx)
+      // The drop handler is registered once on mount, the ref gives it the current props.
+      propsRef    <- useShadowRef(props)
+      preview     <- useDragPreview[Observation.Id, ObsIdSet]:
+                       DragPreview.Offset.PreserveOffsetOnSource
+      dndScope    <- useDragAndDropScope[Observation.Id, ObsIdSet](
+                       onGenerateDragPreview = preview.onGenerateDragPreview,
+                       onDrop = payload =>
+                         import ctx.given
+                         payload.location.current.dropTargets.headOption.foldMap: target =>
+                           propsRef.get.flatMap:
+                             onDrop(_, payload.source.data.value, target.data.value)
+                       ,
+                       dragOverUpdates = DragOverUpdates.OnDropTargetChange
+                     )
+      _           <- useEffectWithDeps(props.schedulingGroups): schedulingGroups =>
+                       val expandedIds: View[SortedSet[ObsIdSet]] = props.expandedIds
 
-        val selectedGroupObsIds: Option[ObsIdSet] =
-          props.focusedObsSet
-            .flatMap(idSet => schedulingGroups.find { case (key, _) => idSet.subsetOf(key) })
-            .map(_._1)
+                       val selectedGroupObsIds: Option[ObsIdSet] =
+                         props.focusedObsSet
+                           .flatMap(idSet => schedulingGroups.find { case (key, _) => idSet.subsetOf(key) })
+                           .map(_._1)
 
-        // Unfocus the group with observations that doesn't exist
-        val unfocus: Callback =
-          if (props.focusedObsSet.nonEmpty && selectedGroupObsIds.isEmpty)
-            ctx.replacePage((AppTab.Scheduling, props.programId, Focused.None).some)
-          else Callback.empty
+                       // Unfocus the group with observations that doesn't exist
+                       val unfocus: Callback =
+                         if (props.focusedObsSet.nonEmpty && selectedGroupObsIds.isEmpty)
+                           ctx.replacePage((AppTab.Scheduling, props.programId, Focused.None).some)
+                         else Callback.empty
 
-        val expandSelected: Callback =
-          selectedGroupObsIds.foldMap(obsIds => expandedIds.mod(_ + obsIds))
+                       val expandSelected: Callback =
+                         selectedGroupObsIds.foldMap(obsIds => expandedIds.mod(_ + obsIds))
 
-        val cleanupExpandedIds: Callback =
-          expandedIds.mod:
-            _.map: obsIdSet =>
-              schedulingGroups.keys.find(_.intersect(obsIdSet).nonEmpty)
-            .collect { case Some(obsIdSet) => obsIdSet }
+                       val cleanupExpandedIds: Callback =
+                         expandedIds.mod:
+                           _.map: obsIdSet =>
+                             schedulingGroups.keys.find(_.intersect(obsIdSet).nonEmpty)
+                           .collect { case Some(obsIdSet) => obsIdSet }
 
-        unfocus >> expandSelected >> cleanupExpandedIds
-    // The observation and its scheduling group, as they were when Duplicate was pressed, waiting
-    // for a Sequence Copy choice
-    .useStateView(none[(Observation, ObsIdSet)])
-    .render: (props, ctx, dragging, duplicating) =>
+                       unfocus >> expandSelected >> cleanupExpandedIds
+      // The observation and its scheduling group, as they were when Duplicate was pressed, waiting
+      // for a Sequence Copy choice
+      duplicating <- useStateView(none[(Observation, ObsIdSet)])
+    yield
       import ctx.given
 
       val schedulingGroups: List[(ObsIdSet, SchedulingConstraints)] =
         props.schedulingGroups.toList.sortBy(_._2.timingWindows)
 
-      val renderClone: Draggable.Render = (provided, snapshot, rubric) =>
-        <.div(
-          provided.innerRef,
-          provided.draggableProps,
-          provided.dragHandleProps,
-          props.getDraggedStyle(provided.draggableStyle, snapshot)
-        )(
-          getDraggedIds(rubric.draggableId, props.focusedObsSet)
-            .flatMap(obsIds =>
-              val obsEditInfo = ObsIdSetEditInfo.fromObservationList(obsIds, props.observations.get)
+      val dragPreview: VdomNode =
+        preview.render: obsId =>
+          val obsIds: ObsIdSet              = props.draggedObsIds(obsId)
+          val obsEditInfo: ObsIdSetEditInfo =
+            ObsIdSetEditInfo.fromObservationList(obsIds, props.observations.get)
+          val content: Option[TagMod]       =
+            if (obsEditInfo.completed.nonEmpty)
+              (Message(
+                text = "Contains completed observations",
+                severity = Message.Severity.Error,
+                icon = Icons.ErrorIcon
+              ): TagMod).some
+            else if (obsIds.size === 1)
+              props.observations.get
+                .get(obsIds.head)
+                .map: obs =>
+                  props.renderObsBadge(
+                    obs,
+                    ObsBadge.Layout.ConstraintsTab,
+                    hasBlindOffset = obs.hasBlindOffset
+                  )
+            else
+              <.div(obsIds.toList.toTagMod(using id => <.div(id.show))).some
 
-              if (obsEditInfo.completed.nonEmpty)
-                (Message(
-                  text = "Contains completed observations",
-                  severity = Message.Severity.Error,
-                  icon = Icons.ErrorIcon
-                ): TagMod).some
-              else if (obsIds.size === 1)
-                props.observations.get
-                  .get(obsIds.head)
-                  .map: obs =>
-                    props.renderObsBadge(
-                      obs,
-                      ObsBadge.Layout.ConstraintsTab,
-                      hasBlindOffset = obs.hasBlindOffset
-                    )
-              else
-                <.div(obsIds.toList.toTagMod(using id => <.div(id.show))).some
-            )
-            .getOrElse(<.span("ERROR"))
-        )
+          <.div(ExploreStyles.ObsDragPreview)(content.getOrElse(<.span("ERROR")))
 
       def isObsSelected(obsId: Observation.Id): Boolean =
         props.focusedObsSet.exists(_.contains(obsId))
@@ -315,13 +302,6 @@ object SchedulingGroupObsList:
               }
             )
 
-      val handleDragEnd = onDragEnd(
-        props.observations,
-        props.expandedIds,
-        props.focusedObsSet,
-        props.schedulingGroups
-      )
-
       def handleCtrlClick(obsId: Observation.Id, groupIds: ObsIdSet) =
         props.focusedObsSet.fold(setObs(obsId)) { selectedIds =>
           if (selectedIds.forall(groupIds.contains)) {
@@ -347,70 +327,59 @@ object SchedulingGroupObsList:
             }
           )
 
-        Droppable(ObsIdSet.fromString.reverseGet(obsIds),
-                  renderClone = renderClone,
-                  isDropDisabled = props.readonly
-        ) { case (provided, snapshot) =>
-          val csHeader = <.span(ExploreStyles.ObsTreeGroupHeader)(
-            icon,
-            <.ul(ExploreStyles.ObsGroupTitleWithList)(
-              (schedulingModeBadge(s.schedulingMode)
-                .map(badge => <.li(badge): VdomNode)
-                .toList ++
-                timingWindows.map(tw => <.li(tw.renderVdom))) match
-                case Nil   => <.li(ExploreStyles.ObsGroupTitleEmpty, "No scheduling windows")
-                case items => items.toTagMod
+        val csHeader = <.span(ExploreStyles.ObsTreeGroupHeader)(
+          icon,
+          <.ul(ExploreStyles.ObsGroupTitleWithList)(
+            (schedulingModeBadge(s.schedulingMode)
+              .map(badge => <.li(badge): VdomNode)
+              .toList ++
+              timingWindows.map(tw => <.li(tw.renderVdom))) match
+              case Nil   => <.li(ExploreStyles.ObsGroupTitleEmpty, "No scheduling windows")
+              case items => items.toTagMod
+          ),
+          <.span(ExploreStyles.ObsCount, s"${obsIds.size} Obs")
+        )
+
+        def badgeItem(obs: Observation): TagMod =
+          props.renderObsBadgeItem(
+            ObsBadge.Layout.ConstraintsTab,
+            selectable = true,
+            highlightSelected = true,
+            forceHighlight = isObsSelected(obs.id),
+            linkToObsTab = false,
+            onSelect = setObs,
+            onDelete = deleteObs(ObsIdSet.one(obs.id)),
+            onClone = Option.unless(props.readonly)(
+              requestDuplicate(obs, duplicating, (obs, obsIds))(duplicate(obs, obsIds))
             ),
-            <.span(ExploreStyles.ObsCount, s"${obsIds.size} Obs")
-          )
+            onCtrlClick = id => handleCtrlClick(id, obsIds),
+            hasBlindOffset = obs.hasBlindOffset,
+            ctx = ctx
+          )(obs)
 
-          def badgeItem(obs: Observation, idx: Int): TagMod =
-            props.renderObsBadgeItem(
-              ObsBadge.Layout.ConstraintsTab,
-              selectable = true,
-              highlightSelected = true,
-              forceHighlight = isObsSelected(obs.id),
-              linkToObsTab = false,
-              onSelect = setObs,
-              onDelete = deleteObs(ObsIdSet.one(obs.id)),
-              onClone = Option.unless(props.readonly)(
-                requestDuplicate(obs, duplicating, (obs, obsIds))(duplicate(obs, obsIds))
-              ),
-              onCtrlClick = id => handleCtrlClick(id, obsIds),
-              hasBlindOffset = obs.hasBlindOffset,
-              ctx = ctx
-            )(obs, idx)
+        // Drop handlers are registered once on mount, so the key covers everything they capture.
+        val key: String = s"${ObsIdSet.fromString.reverseGet(obsIds)}-${props.readonly}"
 
+        <.div(props.getListStyle(dndScope.isDraggingOver(obsIds)))(
           <.div(
-            provided.innerRef,
-            provided.droppableProps,
-            props.getListStyle(
-              snapshot.draggingOverWith.exists(id => Observation.Id.parse(id).isDefined)
-            )
-          )(
-            <.div(
-              ExploreStyles.ObsTreeGroup |+| Option
-                .when(groupSelected)(ExploreStyles.SelectedObsTreeGroup)
-                .orElse:
-                  Option.when(!dragging.value)(ExploreStyles.UnselectedObsTreeGroup)
-                .orEmpty
-            )(^.cursor.pointer, ^.onClick --> setObsSet(obsIds.some))(
-              csHeader,
-              TagMod.when(props.expandedIds.get.contains(obsIds))(
-                cgObs.zipWithIndex.toTagMod(using badgeItem)
-              ),
-              provided.placeholder
+            ExploreStyles.ObsTreeGroup |+| Option
+              .when(groupSelected)(ExploreStyles.SelectedObsTreeGroup)
+              .orElse:
+                Option.when(!dndScope.isDragging)(ExploreStyles.UnselectedObsTreeGroup)
+              .orEmpty
+          )(^.cursor.pointer, ^.onClick --> setObsSet(obsIds.some))(
+            csHeader,
+            TagMod.when(props.expandedIds.get.contains(obsIds))(
+              cgObs.toTagMod(using badgeItem)
             )
           )
-        }
+        ).dropTarget[Observation.Id, ObsIdSet](
+          getData = _ => Data(obsIds),
+          canDrop = _ => !props.readonly
+        ).withKey(key)
       }
 
-      DragDropContext(
-        onDragStart =
-          (_: DragStart, _: ResponderProvided) => dragging.setState(true).unless_(props.readonly),
-        onDragEnd = (result, provided) =>
-          (dragging.setState(false) >> handleDragEnd(result, provided)).unless_(props.readonly)
-      )(
+      dndScope.context(
         <.div(ExploreStyles.ObsTreeWrapper)(
           <.div(ExploreStyles.TreeToolbar)(
             UndoButtons(props.undoer, size = PlSize.Mini),
@@ -438,6 +407,7 @@ object SchedulingGroupObsList:
               schedulingGroups.map((obsIds, c) => renderGroup(obsIds, c)).toTagMod
             )
           ),
-          sequenceCopyDialog
+          sequenceCopyDialog,
+          dragPreview
         )
       )

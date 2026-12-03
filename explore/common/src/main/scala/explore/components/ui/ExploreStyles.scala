@@ -96,6 +96,7 @@ object ExploreStyles:
   val GroupBadgeLeft: Css                = Css("group-badge-left")
   val GroupBadgeRight: Css               = Css("group-badge-right")
   val ObsTreeItem: Css                   = Css("obs-tree-item")
+  val ObsDragPreview: Css                = Css("obs-drag-preview")
   val ObsTreeGroupLeaf: Css              = Css("obs-tree-group-leaf")
   val TreeToolbar: Css                   = Css("tree-toolbar")
   val ObsBadge: Css                      = Css("obs-badge")

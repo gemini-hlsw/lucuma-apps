@@ -17,7 +17,7 @@ import japgolly.scalajs.react.vdom.TagMod
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.ScienceBand
 import lucuma.core.model.Program
-import lucuma.react.beautifuldnd.*
+import lucuma.react.pragmaticdnd.*
 import lucuma.ui.primereact.*
 import lucuma.ui.syntax.all.given
 import lucuma.ui.undo.UndoSetter
@@ -66,48 +66,42 @@ trait ViewCommon {
     hasBlindOffset:    Boolean = false,
     ctx:               AppContext[IO]
   )(
-    obs:               Observation,
-    idx:               Int
+    obs:               Observation
   ): TagMod =
-    <.div(ExploreStyles.ObsTreeItem)(
-      Draggable(obs.id.toString, idx, isDragDisabled = readonly) { case (provided, snapshot, _) =>
-        <.div(
-          provided.innerRef,
-          provided.draggableProps,
-          getDraggedStyle(provided.draggableStyle, snapshot),
-          (^.onClick ==> { (e: ReactMouseEvent) =>
-            e.preventDefaultCB *> e.stopPropagationCB >>
-              (if (e.ctrlKey || e.metaKey)
-                 onCtrlClick(obs.id)
-               else onSelect(obs.id))
-          }).when(selectable),
-          (^.onDoubleClick ==> { (e: ReactEvent) =>
-            e.preventDefaultCB *> e.stopPropagationCB >> focusObs(programId, obs.id.some, ctx)
-          }).when(linkToObsTab)
-        )(
-          <.span(provided.dragHandleProps)(
-            renderObsBadge(
-              obs,
-              layout,
-              highlightSelected,
-              forceHighlight,
-              onDelete,
-              onClone,
-              hasBlindOffset
-            )
+    // Drag handlers are registered once on mount, so the key covers everything they capture.
+    val key: String = s"${obs.id}-$readonly"
+    <.div(ExploreStyles.ObsTreeItem, ^.key := key)(
+      <.div(
+        (^.onClick ==> { (e: ReactMouseEvent) =>
+          e.preventDefaultCB *> e.stopPropagationCB >>
+            (if (e.ctrlKey || e.metaKey)
+               onCtrlClick(obs.id)
+             else onSelect(obs.id))
+        }).when(selectable),
+        (^.onDoubleClick ==> { (e: ReactEvent) =>
+          e.preventDefaultCB *> e.stopPropagationCB >> focusObs(programId, obs.id.some, ctx)
+        }).when(linkToObsTab)
+      )(
+        <.span(
+          renderObsBadge(
+            obs,
+            layout,
+            highlightSelected,
+            forceHighlight,
+            onDelete,
+            onClone,
+            hasBlindOffset
           )
         )
-      }
+      ).draggable[Observation.Id, ObsIdSet](
+        canDrag = _ => !readonly,
+        getInitialData = _ => Data(obs.id)
+      ).withKey(key)
     )
 
-  // Adapted from https://github.com/atlassian/react-beautiful-dnd/issues/374#issuecomment-569817782
-  def getDraggedStyle(style: TagMod, snapshot: Draggable.StateSnapshot): TagMod =
-    if (!snapshot.isDragging)
-      TagMod.empty
-    else if (!snapshot.isDropAnimating)
-      style
-    else
-      TagMod(style, ^.transitionDuration := "0.001s")
+  /** The dragged observation, or the whole selection when the observation is part of it. */
+  def draggedObsIds(obsId: Observation.Id): ObsIdSet =
+    focusedObsSet.filter(_.contains(obsId)).getOrElse(ObsIdSet.one(obsId))
 
   def getListStyle(isDragging: Boolean): TagMod =
     ExploreStyles.DraggingOver.when(isDragging)

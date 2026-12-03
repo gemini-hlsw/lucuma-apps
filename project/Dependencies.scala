@@ -315,7 +315,6 @@ object Dependencies {
     deps(
       "edu.gemini" %%% "lucuma-react-common",
       "edu.gemini" %%% "lucuma-react-tanstack-table",
-      "edu.gemini" %%% "lucuma-react-beautiful-dnd",
       "edu.gemini" %%% "lucuma-react-pragmatic-dnd",
       "edu.gemini" %%% "lucuma-react-circular-progressbar",
       "edu.gemini" %%% "lucuma-react-datepicker",

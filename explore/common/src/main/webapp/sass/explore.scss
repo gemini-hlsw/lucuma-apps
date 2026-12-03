@@ -169,6 +169,11 @@ tfoot {
   padding: 5px;
 }
 
+// The drag preview is rendered outside the tree, so it has no column to take its width from.
+.obs-drag-preview {
+  width: 15rem;
+}
+
 .obs-tree-group-header {
   display: flex;
   flex-wrap: nowrap;
