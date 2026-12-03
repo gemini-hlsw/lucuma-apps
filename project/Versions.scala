@@ -37,7 +37,7 @@ object Versions {
   val logback                = "1.6.8"
   val lucumaCore             = "0.294.0"
   val lucumaPrimeStyles      = "0.5.0"
-  val lucumaReact            = "0.109.2"
+  val lucumaReact            = "0.110.0"
   val lucumaRefined          = "0.1.4"
   val lucumaServers          = "0.116.1"
   val mouse                  = "1.4.0"

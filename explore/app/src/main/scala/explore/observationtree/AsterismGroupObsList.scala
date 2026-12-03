@@ -39,9 +39,9 @@ import lucuma.core.enums.ScienceBand
 import lucuma.core.model.Program
 import lucuma.core.model.Target
 import lucuma.core.util.NewBoolean
-import lucuma.react.beautifuldnd.*
 import lucuma.react.common.ReactFnProps
 import lucuma.react.fa.FontAwesomeIcon
+import lucuma.react.pragmaticdnd.*
 import lucuma.react.primereact.Button
 import lucuma.react.primereact.ConfirmDialog
 import lucuma.react.primereact.DialogPosition
@@ -181,8 +181,6 @@ object AsterismGroupObsList:
   private object AddingTargetOrObs extends NewBoolean
   private type AddingTargetOrObs = AddingTargetOrObs.Type
 
-  private object Dragging extends NewBoolean
-
   private def toggleExpanded(
     obsIds:      ObsIdSet,
     expandedIds: View[SortedSet[ObsIdSet]]
@@ -193,27 +191,12 @@ object AsterismGroupObsList:
         .fold(expanded - obsIds, expanded + obsIds)
     }
 
-  private def parseDragId(dragId: String): Option[Observation.Id] =
-    Observation.Id
-      .parse(dragId)
-
-  /**
-   * When we're dragging an observation, we can either be dragging a single observation or a group
-   * of them. If we have a selection, and the drag id is part of the selection, we drag all the
-   * items in the selection. However, the user may have something selected, but be dragging
-   * something that is NOT in the selection - in which case we just drag the individual item.
-   */
-  private def getDraggedIds(dragId: String, props: Props): Option[ObsIdSet] =
-    parseDragId(dragId).map: obsId =>
-      props.focusedObsSet
-        .fold(ObsIdSet.one(obsId)): selectedIds =>
-          if (selectedIds.contains(obsId)) selectedIds
-          else ObsIdSet.one(obsId)
-
-  private def onDragEnd(
-    props: Props,
-    ctx:   AppContext[IO]
-  ): (DropResult, ResponderProvided) => Callback = { (result, _) =>
+  private def onDrop(
+    props:   Props,
+    ctx:     AppContext[IO],
+    obsId:   Observation.Id,
+    destIds: ObsIdSet
+  ): Callback =
     import ctx.given
 
     def setObsSet(obsIds: ObsIdSet): Callback =
@@ -222,12 +205,11 @@ object AsterismGroupObsList:
       if (props.focused.isEmpty) Callback.empty
       else ctx.pushPage((AppTab.Targets, props.programId, Focused(obsIds.some)).some)
 
+    val draggedIds: ObsIdSet = props.draggedObsIds(obsId)
+
     (for
-      destination <- result.destination.toOption
-      destIds     <- ObsIdSet.fromString.getOption(destination.droppableId)
-      draggedIds  <- getDraggedIds(result.draggableId, props)
-      destAstIds  <- props.programSummaries.get.asterismGroups.get(destIds)
-      srcAg       <- props.programSummaries.get.asterismGroups.findContainingObsIds(draggedIds)
+      destAstIds <- props.programSummaries.get.asterismGroups.get(destIds)
+      srcAg      <- props.programSummaries.get.asterismGroups.findContainingObsIds(draggedIds)
     yield
       val obsEditInfo = ObsIdSetEditInfo.fromObservationList(draggedIds, props.observations.get)
 
@@ -252,7 +234,6 @@ object AsterismGroupObsList:
           )
           .set(props.undoCtx.zoom(ProgramSummaries.observations))(destAstIds)
     ).orEmpty
-  }
 
   private def insertSiderealTarget(
     programId:             Program.Id,
@@ -296,7 +277,19 @@ object AsterismGroupObsList:
   private val component = ScalaFnComponent[Props]: props =>
     for {
       ctx               <- useContext(AppContext.ctx)
-      dragging          <- useState(Dragging(false))
+      // The drop handler is registered once on mount, the ref gives it the current props.
+      propsRef          <- useShadowRef(props)
+      preview           <- useDragPreview[Observation.Id, ObsIdSet]:
+                             DragPreview.Offset.PreserveOffsetOnSource
+      dndScope          <- useDragAndDropScope[Observation.Id, ObsIdSet](
+                             onGenerateDragPreview = preview.onGenerateDragPreview,
+                             onDrop = payload =>
+                               payload.location.current.dropTargets.headOption.foldMap: target =>
+                                 propsRef.get.flatMap:
+                                   onDrop(_, ctx, payload.source.data.value, target.data.value)
+                             ,
+                             dragOverUpdates = DragOverUpdates.OnDropTargetChange
+                           )
       addingTargetOrObs <- useStateView(AddingTargetOrObs(false))
       // The observation and its asterism group, as they were when Duplicate was pressed, waiting
       // for a Sequence Copy choice
@@ -399,45 +392,16 @@ object AsterismGroupObsList:
           onCancel = duplicating.set(none)
         )
 
-      def renderObsClone(obsIds: ObsIdSet): Option[TagMod] =
-        obsIds.single.fold {
-          val list        = obsIds.toList
-          val div: TagMod = <.div(
-            <.div(
-              list.toTagMod(using id => <.div(id.show))
-            )
+      val dragPreview: VdomNode =
+        preview.render:
+          props.renderDragPreview(
+            _,
+            props.observations.get,
+            ObsBadge.Layout.TargetsTab,
+            editInfo => Option.when(editInfo.executed.nonEmpty)("Contains executed observations")
           )
-          div.some
-        }(obsId =>
-          observations
-            .get(obsId)
-            .map(summ => props.renderObsBadge(summ, ObsBadge.Layout.TargetsTab))
-        )
 
-      val renderClone: Draggable.Render = (provided, snapshot, rubric) =>
-        <.div(
-          provided.innerRef,
-          provided.draggableProps,
-          provided.dragHandleProps,
-          props.getDraggedStyle(provided.draggableStyle, snapshot)
-        )(
-          getDraggedIds(rubric.draggableId, props)
-            .flatMap: draggedIds =>
-              val obsEditInfo =
-                ObsIdSetEditInfo.fromObservationList(draggedIds, props.observations.get)
-              if (obsEditInfo.executed.nonEmpty)
-                val m: TagMod =
-                  Message(
-                    text = "Contains executed observations",
-                    severity = Message.Severity.Error,
-                    icon = Icons.ErrorIcon
-                  )
-                m.some
-              else renderObsClone(draggedIds)
-            .getOrElse(<.span("ERROR"))
-        )
-
-      val handleDragEnd = onDragEnd(props, ctx)
+      val draggedIds: Option[ObsIdSet] = dndScope.draggingValue.map(props.draggedObsIds)
 
       def handleCtrlClick(obsId: Observation.Id, groupIds: ObsIdSet) =
         props.focused.obsSet.fold(setFocused(props.focused.withSingleObs(obsId))) { selectedIds =>
@@ -522,82 +486,70 @@ object AsterismGroupObsList:
             }
           )
 
-        Droppable(
-          ObsIdSet.fromString.reverseGet(obsIds),
-          renderClone = renderClone,
-          isDropDisabled = props.readonly
-        ) { case (provided, snapshot) =>
-          val csHeader = <.span(ExploreStyles.ObsTreeGroupHeader)(
-            icon,
-            <.span(ExploreStyles.ObsGroupTitleWithWrap)(
-              makeAsterismGroupName(names)
+        val csHeader = <.span(ExploreStyles.ObsTreeGroupHeader)(
+          icon,
+          <.span(ExploreStyles.ObsGroupTitleWithWrap)(
+            makeAsterismGroupName(names)
+          ),
+          <.span(ExploreStyles.ObsCount, s"${obsIds.size} Obs")
+        )
+
+        val clickFocus =
+          props.focused.withObsSet(obsIds).validateOrSetTarget(asterismGroup.targetIds)
+
+        def badgeItem(obs: Observation): TagMod =
+          props.renderObsBadgeItem(
+            ObsBadge.Layout.TargetsTab,
+            selectable = true,
+            highlightSelected = true,
+            forceHighlight = isObsSelected(obs.id),
+            linkToObsTab = false,
+            onSelect = obsId =>
+              setFocused(
+                props.focused
+                  .withSingleObs(obsId)
+                  .validateOrSetTarget(obs.scienceTargetIds)
+              ),
+            onDelete = deleteObs(asterismGroup)(ObsIdSet.one(obs.id)),
+            onClone = Option.unless(props.readonly)(
+              requestDuplicate(obs, duplicating, (obs, obsIds))(duplicate(obs, obsIds))
             ),
-            <.span(ExploreStyles.ObsCount, s"${obsIds.size} Obs")
-          )
+            onCtrlClick = _ => handleCtrlClick(obs.id, obsIds),
+            hasBlindOffset = obs.hasBlindOffset,
+            dragged = draggedIds.exists(_.contains(obs.id)),
+            ctx = ctx
+          )(obs)
 
-          val clickFocus =
-            props.focused.withObsSet(obsIds).validateOrSetTarget(asterismGroup.targetIds)
+        // Drop handlers are registered once on mount, so the key covers everything they capture.
+        val key: String = s"${ObsIdSet.fromString.reverseGet(obsIds)}-${props.readonly}"
 
-          def badgeItem(obs: Observation, idx: Int): TagMod =
-            props.renderObsBadgeItem(
-              ObsBadge.Layout.TargetsTab,
-              selectable = true,
-              highlightSelected = true,
-              forceHighlight = isObsSelected(obs.id),
-              linkToObsTab = false,
-              onSelect = obsId =>
-                setFocused(
-                  props.focused
-                    .withSingleObs(obsId)
-                    .validateOrSetTarget(obs.scienceTargetIds)
-                ),
-              onDelete = deleteObs(asterismGroup)(ObsIdSet.one(obs.id)),
-              onClone = Option.unless(props.readonly)(
-                requestDuplicate(obs, duplicating, (obs, obsIds))(duplicate(obs, obsIds))
-              ),
-              onCtrlClick = _ => handleCtrlClick(obs.id, obsIds),
-              hasBlindOffset = obs.hasBlindOffset,
-              ctx = ctx
-            )(obs, idx)
-
-          <.div(
-            provided.innerRef,
-            provided.droppableProps,
-            props.getListStyle(
-              snapshot.draggingOverWith.exists(id => parseDragId(id).isDefined)
-            )
+        <.div(props.getListStyle(dndScope.isDraggingOver(obsIds)))(
+          <.a(
+            ExploreStyles.ObsTreeGroup |+| Option
+              .when(groupSelected)(ExploreStyles.SelectedObsTreeGroup)
+              .orElse:
+                Option.when(!dndScope.isDragging)(ExploreStyles.UnselectedObsTreeGroup)
+              .orEmpty
           )(
-            <.a(
-              ExploreStyles.ObsTreeGroup |+| Option
-                .when(groupSelected)(ExploreStyles.SelectedObsTreeGroup)
-                .orElse:
-                  Option.when(!dragging.value.value)(ExploreStyles.UnselectedObsTreeGroup)
-                .orEmpty
-            )(
-              ^.draggable := false, // Avoid HTML5 drag and drop, we use react-beautiful-dnd
-              ^.cursor.pointer,
-              ^.href      := ctx.pageUrl((AppTab.Targets, props.programId, clickFocus).some),
-              ^.onClick ==> { (e: ReactEvent) =>
-                e.preventDefaultCB *> e.stopPropagationCB *> setFocused(clickFocus)
-              }
-            )(
-              csHeader,
-              TagMod.when(props.expandedIds.get.contains(obsIds))(
-                TagMod(cgObs.zipWithIndex.toTagMod(using badgeItem))
-              ),
-              provided.placeholder
+            ^.draggable := false, // The anchor must not be natively draggable
+            ^.cursor.pointer,
+            ^.href      := ctx.pageUrl((AppTab.Targets, props.programId, clickFocus).some),
+            ^.onClick ==> { (e: ReactEvent) =>
+              e.preventDefaultCB *> e.stopPropagationCB *> setFocused(clickFocus)
+            }
+          )(
+            csHeader,
+            TagMod.when(props.expandedIds.get.contains(obsIds))(
+              TagMod(cgObs.toTagMod(using badgeItem))
             )
           )
-        }
+        ).dropTarget[Observation.Id, ObsIdSet](
+          getData = _ => Data(obsIds),
+          canDrop = _ => !props.readonly
+        ).withKey(key)
       }
 
-      DragDropContext(
-        onDragStart = (_: DragStart, _: ResponderProvided) =>
-          dragging.setState(Dragging(true)).unless_(props.readonly),
-        onDragEnd = (result, provided) =>
-          (dragging.setState(Dragging(false)) >> handleDragEnd(result, provided))
-            .unless_(props.readonly)
-      ) {
+      dndScope.context {
         // make the target name sort case insensitive
         given Ordering[String] = Ordering.fromLessThan(_.toLowerCase < _.toLowerCase)
         import scala.Ordering.Implicits.seqOrdering
@@ -680,6 +632,7 @@ object AsterismGroupObsList:
                 .toTagMod
             )
           ),
-          sequenceCopyDialog
+          sequenceCopyDialog,
+          dragPreview
         )
       }

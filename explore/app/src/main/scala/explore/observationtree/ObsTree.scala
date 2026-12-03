@@ -565,11 +565,10 @@ object ObsTree:
                 canDrop = _ => !inSystemTree,
                 onDropTargetDrop = onDragDrop(_)
               ),
-              (dndScope.dragOver.headOption.map(_.data), dndScope.dragging.map(_.value)).tupled
-                .filter: (dragOverData, draggingDataValue) =>
-                  dragOverData.value.id === item.id &&
-                    dragOverData.value.id =!= draggingDataValue.id
-                .flatMap(_._1.extractInstruction)
+              dndScope
+                .dragOverWhere: (dragged, target) =>
+                  target.id === item.id && target.id =!= dragged.id
+                .flatMap(_.extractInstruction)
                 .map: instruction =>
                   ListItemDropIndicator(instruction, gap = CssSize("4px"))
             )
@@ -623,11 +622,10 @@ object ObsTree:
               canDrop = _ => !inSystemTree && !group.isObsCalibration,
               onDropTargetDrop = onDragDrop(_)
             ),
-            (dndScope.dragOver.headOption.map(_.data), dndScope.dragging.map(_.value)).tupled
-              .filter: (dragOverData, draggingDataValue) =>
-                dragOverData.value.id === group.id.asRight &&
-                  dragOverData.value.id =!= draggingDataValue.id
-              .flatMap(_._1.extractInstruction)
+            dndScope
+              .dragOverWhere: (dragged, target) =>
+                target.id === group.id.asRight && target.id =!= dragged.id
+              .flatMap(_.extractInstruction)
               .map: instruction =>
                 ListItemDropIndicator(instruction, gap = CssSize("4px"))
           )
@@ -784,15 +782,15 @@ object ObsTree:
               <.div(^.overflow := "auto", ^.untypedRef := autoScrollRef)(
                 Tree(
                   props.treeNodes(
-                    dndScope.dragging.map(_.value),
-                    dndScope.dragOver.headOption
-                      .map(_.data.value.id)
+                    dndScope.draggingValue,
+                    dndScope.dragOverInnermost
+                      .map(_.value.id)
                       .foldMap: dragOverIds =>
                         props.parentGroups(dragOverIds) ++ dragOverIds.toOption
                   ),
                   (n, _) => renderItem(n, inSystemTree = false),
                   expandedKeys = expandedGroups.get --
-                    dndScope.dragging.flatMap(_.value.toOption.map(g => Tree.Id(g.id.toString))),
+                    dndScope.draggingValue.flatMap(_.toOption.map(g => Tree.Id(g.id.toString))),
                   onToggle = expandedGroups.set
                 ),
                 Tree(

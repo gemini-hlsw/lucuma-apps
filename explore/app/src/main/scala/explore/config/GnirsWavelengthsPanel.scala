@@ -144,11 +144,8 @@ object GnirsWavelengthsPanel:
                   // The drop gap opens on the row the pointer is over, on the side the
                   // dragged row would land.
                   val dropGap: TagMod =
-                    dndScope.dragOver.headOption
-                      .map(_.data)
-                      .filter(d =>
-                        d.value === idx && !dndScope.dragging.map(_.value).contains_(idx)
-                      )
+                    dndScope
+                      .dragOverWhere((dragged, target) => target === idx && dragged =!= idx)
                       .flatMap(_.extractClosestEdge)
                       .fold(TagMod.empty)(dragOverStyle(DropGapHeight, _))
 

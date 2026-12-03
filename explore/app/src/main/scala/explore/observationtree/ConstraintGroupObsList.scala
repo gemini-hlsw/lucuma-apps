@@ -31,9 +31,9 @@ import lucuma.core.enums.ScienceBand
 import lucuma.core.model.ConstraintSet
 import lucuma.core.model.Program
 import lucuma.core.syntax.all.*
-import lucuma.react.beautifuldnd.*
 import lucuma.react.common.ReactFnProps
 import lucuma.react.fa.FontAwesomeIcon
+import lucuma.react.pragmaticdnd.*
 import lucuma.react.primereact.Button
 import lucuma.react.primereact.Message
 import lucuma.schemas.odb.input.*
@@ -99,38 +99,18 @@ object ConstraintGroupObsList:
       expanded.exists(_ === obsIds).fold(expanded - obsIds, expanded + obsIds)
     }
 
-  /**
-   * When we're dragging, we can have an observation id as the draggable id. If we have a selection,
-   * and that id is part of the selection, we drag all the items in the selection. However, the user
-   * may have something selected, but be dragging something that is NOT in the selection - in which
-   * case we just drag the individual item.
-   */
-  private def getDraggedIds(dragId: String, selected: Option[ObsIdSet]): Option[ObsIdSet] =
-    Observation.Id.parse(dragId).map { dId =>
-      val dIdSet = ObsIdSet.one(dId)
-      selected.fold(dIdSet) { selectedIds =>
-        if (selectedIds.contains(dId)) selectedIds
-        else dIdSet
-      }
-    }
-
-  private def onDragEnd(
-    observations:     UndoSetter[ObservationList],
-    expandedIds:      View[SortedSet[ObsIdSet]],
-    focusedObsSet:    Option[ObsIdSet],
-    constraintGroups: ConstraintGroupList
-  )(using
+  private def onDrop(props: Props, obsId: Observation.Id, destIds: ObsIdSet)(using
     OdbObservationApi[IO],
     Logger[IO],
     ToastCtx[IO]
-  ): (DropResult, ResponderProvided) => Callback = (result, _) =>
+  ): Callback =
+    val observations: UndoSetter[ObservationList] = props.observations
+    val expandedIds: View[SortedSet[ObsIdSet]]    = props.expandedIds
+    val draggedIds: ObsIdSet                      = props.draggedObsIds(obsId)
+
     (for
-      destination <- result.destination.toOption
-      destIds     <- ObsIdSet.fromString.getOption(destination.droppableId)
-      draggedIds  <- getDraggedIds(result.draggableId, focusedObsSet)
-      if !destIds.intersects(draggedIds)
-      newCs       <- constraintGroups.get(destIds)
-      grp         <- constraintGroups.findContainingObsIds(draggedIds)
+      newCs <- props.constraintGroups.get(destIds).filterNot(_ => destIds.intersects(draggedIds))
+      grp   <- props.constraintGroups.findContainingObsIds(draggedIds)
     yield
       val obsEditInfo = ObsIdSetEditInfo.fromObservationList(draggedIds, observations.get)
 
@@ -168,7 +148,20 @@ object ConstraintGroupObsList:
   private val component = ScalaFnComponent[Props]: props =>
     for
       ctx         <- useContext(AppContext.ctx)
-      dragging    <- useState(false)
+      // The drop handler is registered once on mount, the ref gives it the current props.
+      propsRef    <- useShadowRef(props)
+      preview     <- useDragPreview[Observation.Id, ObsIdSet]:
+                       DragPreview.Offset.PreserveOffsetOnSource
+      dndScope    <- useDragAndDropScope[Observation.Id, ObsIdSet](
+                       onGenerateDragPreview = preview.onGenerateDragPreview,
+                       onDrop = payload =>
+                         import ctx.given
+                         payload.location.current.dropTargets.headOption.foldMap: target =>
+                           propsRef.get.flatMap:
+                             onDrop(_, payload.source.data.value, target.data.value)
+                       ,
+                       dragOverUpdates = DragOverUpdates.OnDropTargetChange
+                     )
       // The observation and its constraint group, as they were when Duplicate was pressed,
       // waiting for a Sequence Copy choice
       duplicating <- useStateView(none[(Observation, ObsIdSet)])
@@ -204,37 +197,16 @@ object ConstraintGroupObsList:
       val constraintGroups: List[(ObsIdSet, ConstraintSet)] =
         props.constraintGroups.toList.sortBy(_._2.summaryString)
 
-      val renderClone: Draggable.Render = (provided, snapshot, rubric) =>
-        <.div(
-          provided.innerRef,
-          provided.draggableProps,
-          provided.dragHandleProps,
-          props.getDraggedStyle(provided.draggableStyle, snapshot)
-        )(
-          getDraggedIds(rubric.draggableId, props.focusedObsSet)
-            .flatMap(obsIds =>
-              val obsEditInfo = ObsIdSetEditInfo.fromObservationList(obsIds, props.observations.get)
+      val dragPreview: VdomNode =
+        preview.render:
+          props.renderDragPreview(
+            _,
+            props.observations.get,
+            ObsBadge.Layout.ConstraintsTab,
+            editInfo => Option.when(editInfo.executed.nonEmpty)("Contains executed observations")
+          )
 
-              if (obsEditInfo.executed.nonEmpty)
-                (Message(
-                  text = "Contains executed observations",
-                  severity = Message.Severity.Error,
-                  icon = Icons.ErrorIcon
-                ): TagMod).some
-              else if (obsIds.size === 1)
-                props.observations.get
-                  .get(obsIds.head)
-                  .map: obs =>
-                    props.renderObsBadge(
-                      obs,
-                      ObsBadge.Layout.ConstraintsTab,
-                      hasBlindOffset = obs.hasBlindOffset
-                    )
-              else
-                <.div(obsIds.toList.toTagMod(using id => <.div(id.show))).some
-            )
-            .getOrElse(<.span("ERROR"))
-        )
+      val draggedIds: Option[ObsIdSet] = dndScope.draggingValue.map(props.draggedObsIds)
 
       def isObsSelected(obsId: Observation.Id): Boolean =
         props.focusedObsSet.exists(_.contains(obsId))
@@ -268,13 +240,6 @@ object ConstraintGroupObsList:
               duplicating.get.foldMap((obs, groupObsIds) => duplicate(obs, groupObsIds)(choice)),
           onCancel = duplicating.set(none)
         )
-
-      val handleDragEnd = onDragEnd(
-        props.observations,
-        props.expandedIds,
-        props.focusedObsSet,
-        props.constraintGroups
-      )
 
       def handleCtrlClick(obsId: Observation.Id, groupIds: ObsIdSet) =
         props.focusedObsSet.fold(setObs(obsId)) { selectedIds =>
@@ -315,65 +280,54 @@ object ConstraintGroupObsList:
             }
           )
 
-        Droppable(
-          ObsIdSet.fromString.reverseGet(obsIds),
-          renderClone = renderClone,
-          isDropDisabled = props.readonly
-        ) { case (provided, snapshot) =>
-          val csHeader = <.span(ExploreStyles.ObsTreeGroupHeader)(
-            icon,
-            <.span(ExploreStyles.ObsGroupTitleWithWrap)(constraintSet.shortName),
-            <.span(ExploreStyles.ObsCount, s"${obsIds.size} Obs")
-          )
+        val csHeader = <.span(ExploreStyles.ObsTreeGroupHeader)(
+          icon,
+          <.span(ExploreStyles.ObsGroupTitleWithWrap)(constraintSet.shortName),
+          <.span(ExploreStyles.ObsCount, s"${obsIds.size} Obs")
+        )
 
-          def badgeItem(obs: Observation, idx: Int): TagMod =
-            props.renderObsBadgeItem(
-              ObsBadge.Layout.ConstraintsTab,
-              selectable = true,
-              highlightSelected = true,
-              forceHighlight = isObsSelected(obs.id),
-              linkToObsTab = false,
-              onSelect = setObs,
-              onDelete = deleteObs(ObsIdSet.one(obs.id)),
-              onClone = Option.unless(props.readonly)(
-                requestDuplicate(obs, duplicating, (obs, obsIds))(duplicate(obs, obsIds))
-              ),
-              onCtrlClick = id => handleCtrlClick(id, obsIds),
-              hasBlindOffset = obs.hasBlindOffset,
-              ctx = ctx
-            )(obs, idx)
+        def badgeItem(obs: Observation): TagMod =
+          props.renderObsBadgeItem(
+            ObsBadge.Layout.ConstraintsTab,
+            selectable = true,
+            highlightSelected = true,
+            forceHighlight = isObsSelected(obs.id),
+            linkToObsTab = false,
+            onSelect = setObs,
+            onDelete = deleteObs(ObsIdSet.one(obs.id)),
+            onClone = Option.unless(props.readonly)(
+              requestDuplicate(obs, duplicating, (obs, obsIds))(duplicate(obs, obsIds))
+            ),
+            onCtrlClick = id => handleCtrlClick(id, obsIds),
+            hasBlindOffset = obs.hasBlindOffset,
+            dragged = draggedIds.exists(_.contains(obs.id)),
+            ctx = ctx
+          )(obs)
 
+        // Drop handlers are registered once on mount, so the key covers everything they capture.
+        val key: String = s"${ObsIdSet.fromString.reverseGet(obsIds)}-${props.readonly}"
+
+        <.div(props.getListStyle(dndScope.isDraggingOver(obsIds)))(
           <.div(
-            provided.innerRef,
-            provided.droppableProps,
-            props.getListStyle(
-              snapshot.draggingOverWith.exists(id => Observation.Id.parse(id).isDefined)
-            )
-          )(
-            <.div(
-              ExploreStyles.ObsTreeGroup |+| Option
-                .when(groupSelected)(ExploreStyles.SelectedObsTreeGroup)
-                .orElse(
-                  Option.when(!dragging.value)(ExploreStyles.UnselectedObsTreeGroup)
-                )
-                .orEmpty
-            )(^.cursor.pointer, ^.onClick --> setObsSet(obsIds.some))(
-              csHeader,
-              TagMod.when(props.expandedIds.get.contains(obsIds))(
-                cgObs.zipWithIndex.toTagMod(using badgeItem)
-              ),
-              provided.placeholder
+            ExploreStyles.ObsTreeGroup |+| Option
+              .when(groupSelected)(ExploreStyles.SelectedObsTreeGroup)
+              .orElse(
+                Option.when(!dndScope.isDragging)(ExploreStyles.UnselectedObsTreeGroup)
+              )
+              .orEmpty
+          )(^.cursor.pointer, ^.onClick --> setObsSet(obsIds.some))(
+            csHeader,
+            TagMod.when(props.expandedIds.get.contains(obsIds))(
+              cgObs.toTagMod(using badgeItem)
             )
           )
-        }
+        ).dropTarget[Observation.Id, ObsIdSet](
+          getData = _ => Data(obsIds),
+          canDrop = _ => !props.readonly
+        ).withKey(key)
       }
 
-      DragDropContext(
-        onDragStart =
-          (_: DragStart, _: ResponderProvided) => dragging.setState(true).unless_(props.readonly),
-        onDragEnd = (result, provided) =>
-          (dragging.setState(false) >> handleDragEnd(result, provided)).unless_(props.readonly)
-      )(
+      dndScope.context(
         <.div(ExploreStyles.ObsTreeWrapper)(
           <.div(ExploreStyles.TreeToolbar)(
             UndoButtons(props.undoer, size = PlSize.Mini),
@@ -411,6 +365,7 @@ object ConstraintGroupObsList:
               constraintGroups.map((obsIds, c) => renderGroup(obsIds, c)).toTagMod
             )
           ),
-          sequenceCopyDialog
+          sequenceCopyDialog,
+          dragPreview
         )
       )
