@@ -40,7 +40,7 @@ class OdbApiHelperSuite extends CatsEffectSuite:
         result <- helper.warnings(GraphQLResponse(Ior.right(1)))
         reset  <- resets.get
       yield
-        assertEquals(result, WithWarnings(1, Nil))
+        assertEquals(result, WithWarnings(1, none))
         assertEquals(reset, Nil)
 
   test("data with an ODB error is returned with the error's message as a warning"):
@@ -50,7 +50,7 @@ class OdbApiHelperSuite extends CatsEffectSuite:
         result <- helper.warnings(GraphQLResponse(Ior.both(errors, 1)))
         reset  <- resets.get
       yield
-        assertEquals(result, WithWarnings(1, List(EmailWarning)))
+        assertEquals(result, WithWarnings(1, NonEmptyList.one(EmailWarning).some))
         assertEquals(reset, Nil)
 
   test("data with a plain GraphQL error is returned with its message as a warning"):
@@ -60,7 +60,7 @@ class OdbApiHelperSuite extends CatsEffectSuite:
         result <- helper.warnings(GraphQLResponse(Ior.both(errors, 1)))
         reset  <- resets.get
       yield
-        assertEquals(result, WithWarnings(1, List("first", "second")))
+        assertEquals(result, WithWarnings(1, NonEmptyList.of("first", "second").some))
         assertEquals(reset, Nil)
 
   test("errors without data are raised as a server rejection and reset the cache"):

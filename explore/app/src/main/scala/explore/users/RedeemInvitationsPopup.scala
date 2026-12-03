@@ -3,6 +3,7 @@
 
 package explore.users
 
+import cats.data.NonEmptyList
 import cats.effect.IO
 import cats.syntax.all.*
 import clue.ResponseException
@@ -56,7 +57,7 @@ object RedeemInvitationsPopup:
       isKeyValid <- useStateView(IsKeyValid(false))
       errorMsg   <- useStateView(ErrorMsg(none))
       result     <- useStateView(none[RedeemInvitationResult])
-      warnings   <- useStateView(List.empty[String])
+      warnings   <- useStateView(none[NonEmptyList[String]])
     } yield
       import ctx.given
 
@@ -93,6 +94,7 @@ object RedeemInvitationsPopup:
           )
         ),
         warnings.get
+          .foldMap(_.toList)
           .map(w => Message(text = w, severity = Message.Severity.Warning): VdomNode)
           .toTagMod,
         Button(

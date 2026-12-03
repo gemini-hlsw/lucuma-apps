@@ -197,7 +197,7 @@ trait OdbProgramApiImpl[F[_]: MonadThrow](using StreamingClient[F, ObservationDB
       .execute:
         ChangePrincipalInvestigatorInput(programUserId = programUserId)
       .processWarnings
-      .map(_.map(_ => ()))
+      .map(_.void)
 
   // Note: If justification is none, it is ignored, not un-set. We
   // (currently, at least) do not allow unsetting justifications in explore.

@@ -328,7 +328,7 @@ object ProgramUsersTable:
         .flatMap: result =>
           users.mod(promotePi(newPi.id)).to[IO] *>
             result.warnings.traverse_(
-              ctx.toastCtx.showToast(_, Message.Severity.Warning, sticky = true)
+              _.traverse_(w => ctx.toastCtx.showToast(w, Message.Severity.Warning, sticky = true))
             )
 
     val promote: Callback =
