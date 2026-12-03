@@ -7,6 +7,7 @@ import cats.data.NonEmptyList
 import cats.effect.IO
 import cats.syntax.all.*
 import eu.timepit.refined.types.string.NonEmptyString
+import io.circe.Json
 import lucuma.core.enums.GhostBinning
 import lucuma.core.enums.GhostIfu1FiberAgitator
 import lucuma.core.enums.GhostIfu2FiberAgitator
@@ -34,6 +35,7 @@ import lucuma.core.syntax.timespan.*
 import lucuma.core.util.Timestamp
 import lucuma.core.util.TimestampInterval
 import lucuma.schemas.model.AtomRecord
+import lucuma.schemas.model.Dataset
 import lucuma.schemas.model.ExecutionVisits
 import lucuma.schemas.model.StepRecord
 import lucuma.schemas.model.Visit
@@ -305,5 +307,22 @@ class VisitDecodersSuite extends InputStreamSuite {
       .map(_.as[Option[ExecutionVisits]])
       .flatMap(IO.fromEither)
       .map(visits => assertEquals(visits, Some(expectedVisitsGhost)))
+  }
+
+  private def datasetJson(filename: String): Json =
+    Json.obj(
+      "id"        -> Json.fromString("d-1"),
+      "index"     -> Json.fromInt(1),
+      "filename"  -> Json.fromString(filename),
+      "qaState"   -> Json.Null,
+      "comment"   -> Json.Null,
+      "interval"  -> Json.Null,
+      "isWritten" -> Json.False
+    )
+
+  test("Dataset decoder keeps the file suffix") {
+    List("S20270501S0001.fits", "S20270501S0001_001.fits", "S20270501S0001_12345.fits").foreach:
+      filename =>
+        assertEquals(datasetJson(filename).as[Dataset].map(_.filename.format), filename.asRight)
   }
 }

@@ -37,14 +37,9 @@ import lucuma.schemas.model.*
 import lucuma.schemas.model.enums.AtomExecutionState
 import lucuma.schemas.model.enums.StepExecutionState
 
-trait VisitDecoders:
-  given Decoder[Dataset.Filename] = Decoder.instance: c =>
-    c.as[String]
-      .flatMap:
-        Dataset.Filename
-          .parse(_)
-          .toRight(DecodingFailure("Error parsing Dataset.Filename", c.history))
+import lucuma.odb.json.sequence.given Decoder[lucuma.core.model.sequence.Dataset.Filename]
 
+trait VisitDecoders:
   given Decoder[Dataset] = Decoder.instance: c =>
     for
       id        <- c.downField("id").as[Dataset.Id]
