@@ -295,6 +295,19 @@ What the program is billed for a Visit: its Night Time less any other discounts,
 staff corrections. It counts program time only, not the time the observatory absorbs.
 _Avoid_: time change, used time
 
+### Dataset files
+
+**File Number**:
+The running number in a dataset's filename, counted per site and night (the `0001` in
+`S20270501S0001.fits`). The "Files" range of a Visit is a range of File Numbers.
+_Avoid_: index (that is a dataset's position within its step), file id, sequence number
+
+**File Suffix**:
+The optional extra number after the File Number (the `_001` in `S20270501S0001_001.fits`),
+present when an instrument writes several files for one step. Each suffixed file is its own
+dataset, and the number carries no meaning beyond telling those files apart.
+_Avoid_: channel, exposure number, extension (that is the `.fits`)
+
 ### Telluric calibrations
 
 **Telluric Type**:
