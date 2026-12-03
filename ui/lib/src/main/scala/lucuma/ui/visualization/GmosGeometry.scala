@@ -67,10 +67,10 @@ object GmosGeometry extends WithPwfsGeometry:
 
   /** The target bundle and, separately so it can be labelled, the sky bundle 60" away. */
   private def ifuShapes(
-    base:             SortedMap[Css, ShapeExpression],
-    posAngle:         Angle,
-    offset:           Offset,
-    fpu:              GmosIfuFpu
+    base:           SortedMap[Css, ShapeExpression],
+    posAngle:       Angle,
+    offset:         Offset,
+    fpu:            GmosIfuFpu
   ): SortedMap[Css, ShapeExpression] =
     base
       + (GmosFpu       -> gmos.scienceArea.ifuMode.shapeAt(posAngle, offset, fpu.fieldWidth))
