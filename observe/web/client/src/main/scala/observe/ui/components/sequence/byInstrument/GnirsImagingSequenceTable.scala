@@ -19,12 +19,13 @@ import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.gnirs.GnirsStaticConfig
 import lucuma.react.common.*
 import lucuma.schemas.model.ExecutionVisits
+import lucuma.schemas.model.GnirsAcquisitionItcResult
 import lucuma.schemas.model.ItcResultValues
 import lucuma.ui.sequence.IsEditEnabled
 import lucuma.ui.sequence.IsEditing
 import lucuma.ui.sequence.SelectedRowId
 import lucuma.ui.sequence.SequenceColumnProfile
-import lucuma.ui.sequence.byInstrument.ImagingSequenceTable
+import lucuma.ui.sequence.byInstrument.GnirsImagingItcSequenceTable
 import observe.model.ExecutionState
 import observe.model.StepProgress
 import observe.model.odb.RecordedVisit
@@ -37,6 +38,7 @@ final case class GnirsImagingSequenceTable(
   clientMode:           ClientMode,
   obsId:                Observation.Id,
   config:               View[ExecutionConfig[GnirsStaticConfig, GnirsDynamicConfig]],
+  acquisitionItc:       Option[GnirsAcquisitionItcResult],
   itcPerFilter:         Map[GnirsFilter, ItcResultValues],
   visits:               View[Option[ExecutionVisits]],
   executionState:       ExecutionState,
@@ -57,7 +59,7 @@ final case class GnirsImagingSequenceTable(
   ]
 ) extends ReactFnProps(GnirsImagingSequenceTable.component)
     with SequenceTable[GnirsStaticConfig, GnirsDynamicConfig](Instrument.Gnirs)
-    with ImagingSequenceTable[GnirsDynamicConfig, GnirsFilter]:
+    with GnirsImagingItcSequenceTable:
   lazy val toInstrumentVisits =
     case ExecutionVisits.Gnirs(visits) => visits
 
