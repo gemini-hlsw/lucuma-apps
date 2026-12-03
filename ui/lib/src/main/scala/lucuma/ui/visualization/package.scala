@@ -26,6 +26,7 @@ import lucuma.core.math.Coordinates
 import lucuma.core.math.Offset
 import lucuma.core.model.Target
 import lucuma.core.model.sequence.flamingos2.Flamingos2FpuMask
+import lucuma.core.model.sequence.gmos.GmosIfuFpu
 import lucuma.core.model.sequence.gnirs.GnirsFpu
 import lucuma.core.util.NewBoolean
 import lucuma.react.common.Css
@@ -287,9 +288,9 @@ extension (conf: BasicConfiguration)
         case BasicConfiguration.GmosSouthMos(_, _, _, _)                                     =>
           AgsParams.GmosMos(Site.GS, port).some
         case BasicConfiguration.GmosNorthIfu(fpu = fpu)                                      =>
-          AgsParams.GmosIfu(fpu.asLeft, port).some
+          AgsParams.GmosIfu(GmosIfuFpu.North(fpu), port).some
         case BasicConfiguration.GmosSouthIfu(fpu = fpu)                                      =>
-          AgsParams.GmosIfu(fpu.asRight, port).some
+          AgsParams.GmosIfu(GmosIfuFpu.South(fpu), port).some
         case BasicConfiguration.GmosNorthImaging(_)                                          =>
           AgsParams.GmosImaging(port).some
         case BasicConfiguration.GmosSouthImaging(_)                                          =>
