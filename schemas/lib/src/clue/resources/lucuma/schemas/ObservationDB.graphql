@@ -11379,7 +11379,10 @@ enum GmosNorthIfuFpu {
   ONE_SLIT_RED
 }
 
-"""See `GmosNorthIfuFpu`.  The apertures are the same at both sites."""
+"""
+See `GmosNorthIfuFpu`.  The South also has nod & shuffle apertures, which are
+not accepted yet.
+"""
 enum GmosSouthIfuFpu {
   """Both pseudo-slits, covering the full 7" x 5" target field."""
   TWO_SLITS
@@ -11389,6 +11392,15 @@ enum GmosSouthIfuFpu {
 
   """The right pseudo-slit alone, covering half the field."""
   ONE_SLIT_RED
+
+  """Both nod & shuffle pseudo-slits, covering a 5" x 5" target field."""
+  NS_TWO_SLITS
+
+  """The left nod & shuffle pseudo-slit alone, covering half the field."""
+  NS_ONE_SLIT_BLUE
+
+  """The right nod & shuffle pseudo-slit alone, covering half the field."""
+  NS_ONE_SLIT_RED
 }
 
 """How the ITC samples the IFU field.  Exactly one of the two is set."""
@@ -14852,8 +14864,8 @@ input ScorpioImagingInput {
   z: ExposureTimeModeInput
 
   """
-  Offset generator for the science object datasets.  Defaults to a 15 arcsec
-  spiral when skipped on create.  A null value removes the offsets.
+  Offset generator for the science object datasets.  If not specified, no
+  offsets are used.  May be unset by assigning a null value.
   """
   offsets: TelescopeConfigGeneratorInput
 
@@ -16632,6 +16644,13 @@ enum ObservationValidationCode {
   taken without a guide star.
   """
   UNGUIDED
+
+  """
+  A MOS observation in a program whose observations may be set Ready has no
+  mask selected.  The observation stays Defined but cannot be set Ready until
+  a mask is selected.  This warning cannot be dismissed.
+  """
+  MOS_MASK_MISSING
 }
 
 """
