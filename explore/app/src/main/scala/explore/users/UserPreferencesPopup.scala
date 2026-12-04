@@ -144,7 +144,7 @@ object UserPreferencesContent:
     .withHooks[Props]
     .useContext(AppContext.ctx)
     .useStateView[IsActive](IsActive(false))
-    .useEffectResultWithDepsBy((_, _, isActive) => isActive.get): (props, ctx, _) =>
+    .useEffectKeepResultWithDepsBy((_, _, isActive) => isActive.get): (props, ctx, _) =>
       _ =>
         import ctx.given
         UserQuery[IO].query(modParams = props.vault.addAuthorizationHeaderTo).raiseGraphQLErrors
