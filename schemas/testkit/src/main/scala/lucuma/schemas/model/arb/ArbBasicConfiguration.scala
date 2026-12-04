@@ -197,6 +197,11 @@ trait ArbBasicConfiguration {
       arbitrary[ScorpioFpu].map(BasicConfiguration.ScorpioLongSlit(_))
     )
 
+  given Arbitrary[BasicConfiguration.ScorpioImaging.type] =
+    Arbitrary[BasicConfiguration.ScorpioImaging.type](
+      Gen.const(BasicConfiguration.ScorpioImaging)
+    )
+
   given Arbitrary[BasicConfiguration.GnirsSpectroscopy] =
     Arbitrary[BasicConfiguration.GnirsSpectroscopy](
       for {
@@ -276,6 +281,7 @@ trait ArbBasicConfiguration {
       arbitrary[BasicConfiguration.Igrins2LongSlit.type],
       arbitrary[BasicConfiguration.GhostIfu],
       arbitrary[BasicConfiguration.ScorpioLongSlit],
+      arbitrary[BasicConfiguration.ScorpioImaging.type],
       arbitrary[BasicConfiguration.Visitor],
       arbitrary[BasicConfiguration.KeckExchange],
       arbitrary[BasicConfiguration.SubaruExchange],
@@ -363,6 +369,9 @@ trait ArbBasicConfiguration {
   given Cogen[BasicConfiguration.ScorpioLongSlit] =
     Cogen[ScorpioFpu].contramap(_.fpu)
 
+  given Cogen[BasicConfiguration.ScorpioImaging.type] =
+    Cogen[Unit].contramap(_ => ())
+
   given Cogen[BasicConfiguration.GnirsSpectroscopy] =
     Cogen[(GnirsFilter, GnirsFpu.Spectroscopy, GnirsPrism, GnirsGrating, GnirsCamera, Wavelength)]
       .contramap(o => (o.filter, o.fpu, o.prism, o.grating, o.camera, o.centralWavelength.value))
@@ -443,7 +452,10 @@ trait ArbBasicConfiguration {
                                         BasicConfiguration.GmosSouthIfu,
                                         Either[
                                           BasicConfiguration.DaytimeCalibration,
-                                          BasicConfiguration.ScorpioLongSlit
+                                          Either[
+                                            BasicConfiguration.ScorpioLongSlit,
+                                            BasicConfiguration.ScorpioImaging.type
+                                          ]
                                         ]
                                       ]
                                     ]
@@ -498,6 +510,8 @@ trait ArbBasicConfiguration {
         case d: BasicConfiguration.DaytimeCalibration =>
           d.asLeft.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
         case s: BasicConfiguration.ScorpioLongSlit    =>
-          s.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
+          s.asLeft.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
+        case BasicConfiguration.ScorpioImaging        =>
+          BasicConfiguration.ScorpioImaging.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
 }
 object ArbBasicConfiguration extends ArbBasicConfiguration

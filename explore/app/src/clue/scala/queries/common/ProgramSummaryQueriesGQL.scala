@@ -49,6 +49,7 @@ object ProgramSummaryQueriesGQL {
         $$includeGnirsIfu: Boolean!,
         $$includeGhostIfu: Boolean!,
         $$includeScorpioLongSlit: Boolean!,
+        $$includeScorpioImaging: Boolean!,
         $$includeVisitor: Boolean!,
         $$includeExchange: Boolean!,
         $$includeDaytimeCalibration: Boolean!

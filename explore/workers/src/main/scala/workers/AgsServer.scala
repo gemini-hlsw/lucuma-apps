@@ -35,7 +35,7 @@ object AgsServer extends WorkerServer[AgsMessage.Request] {
   @JSExport
   def runWorker(): Unit = run.unsafeRunAndForget()
 
-  private val AgsCacheVersion: Int = 52
+  private val AgsCacheVersion: Int = 53
 
   private val CacheRetention: Duration = Duration.ofDays(60)
 

@@ -322,6 +322,8 @@ extension (conf: BasicConfiguration)
           AgsParams.Visitor(ags, fov, port).some
         case BasicConfiguration.ScorpioLongSlit(fpu)                                         =>
           AgsParams.ScorpioLongSlit(fpu, port).some
+        case BasicConfiguration.ScorpioImaging                                               =>
+          AgsParams.ScorpioImaging(port).some
         case BasicConfiguration.KeckExchange(_, _) | BasicConfiguration.SubaruExchange(_, _) |
             BasicConfiguration.DaytimeCalibration(_) =>
           none

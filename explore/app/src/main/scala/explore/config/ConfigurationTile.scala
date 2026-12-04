@@ -979,7 +979,13 @@ object ConfigurationTile
                       props.sequenceChanged,
                       props.permissions,
                       props.units
+                    ),
+                  props.mode.get.collect { case ObservingMode.ScorpioImaging =>
+                    <.div(
+                      ExploreStyles.ConfigurationLoadingMessage,
+                      "SCORPIO Imaging configuration cannot be edited in Explore yet."
                     )
+                  }
                 )
             )
           )

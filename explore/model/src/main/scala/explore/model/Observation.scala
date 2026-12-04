@@ -493,6 +493,7 @@ final case class Observation(
             )
           )
         case _: ObservingMode.ScorpioLongSlit    => List.empty
+        case ObservingMode.ScorpioImaging        => List.empty
         case _: ObservingMode.Visitor            => List.empty
         case _: ObservingMode.KeckExchange       => List.empty
         case _: ObservingMode.SubaruExchange     => List.empty

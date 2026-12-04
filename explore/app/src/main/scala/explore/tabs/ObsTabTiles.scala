@@ -673,7 +673,8 @@ object ObsTabTiles:
             case Some(_: BasicConfiguration.Visitor) | Some(_: BasicConfiguration.KeckExchange) |
                 Some(_: BasicConfiguration.SubaruExchange) |
                 Some(_: BasicConfiguration.DaytimeCalibration) |
-                Some(_: BasicConfiguration.ScorpioLongSlit) =>
+                Some(_: BasicConfiguration.ScorpioLongSlit) |
+                Some(BasicConfiguration.ScorpioImaging) =>
               none
             case None => ItcEmptyTile().some
 
