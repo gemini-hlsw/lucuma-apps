@@ -98,7 +98,7 @@ case class SSOClient[F[_]: {Async, Random, Logger}](config: SSOConfig):
         .flatMap(
           _.run(
             Request(
-              Method.GET,
+              Method.POST,
               (config.uri / "auth" / "v1" / "set-role").withQueryParam("role", roleId.show)
             )
           )
