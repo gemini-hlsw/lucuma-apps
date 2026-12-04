@@ -3,7 +3,9 @@
 
 package observe.web.server.config
 
+import cats.effect.Resource
 import cats.effect.Sync
+import cats.syntax.all.*
 import com.typesafe.config.ConfigFactory
 import com.typesafe.config.ConfigObject
 import com.typesafe.config.ConfigRenderOptions
@@ -11,7 +13,10 @@ import com.typesafe.config.ConfigValueFactory
 import lucuma.core.enums.Site
 import observe.model.config.SubsystemControlModes
 import pureconfig.ConfigWriter
+import pureconfig.module.catseffect.saveConfigToStreamF
 
+import java.io.OutputStream
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -26,6 +31,9 @@ import scala.util.Try
  */
 object SubsystemControlModesFile:
   private val ConfigPath: String = "observe-engine.subsystem-control-modes"
+
+  private val RenderOptions: ConfigRenderOptions =
+    ConfigRenderOptions.defaults.setOriginComments(false).setComments(false).setJson(false)
 
   /** Location of the file, `<base>/conf/local/subsystems.conf`. */
   def path(base: Path): Path =
@@ -49,40 +57,49 @@ object SubsystemControlModesFile:
     config: SubsystemControlModes,
     user:   String
   ): F[Unit] =
-    Sync[F].blocking:
-      val written: ConfigObject  =
-        ConfigWriter[SubsystemControlModes].to(config) match
-          case o: ConfigObject => o
-          case other           => throw new IllegalStateException(s"Unexpected config value $other")
-      val siteKeys               = SubsystemControlModes.fieldsFor(site).map(_.configKey)
-      val filtered: ConfigObject =
-        ConfigValueFactory.fromMap(
-          siteKeys.map(k => k -> written.get(k).unwrapped).toMap.asJava
-        )
-      val base                   =
-        if Files.exists(path) then ConfigFactory.parseFile(path.toFile) else ConfigFactory.empty
-      val rendered               =
-        base
-          .withValue(ConfigPath, filtered)
-          .root
-          .render(
-            ConfigRenderOptions.defaults.setOriginComments(false).setComments(false).setJson(false)
+    val dir: Path = Option(path.getParent).getOrElse(Path.of("."))
+
+    val root: F[ConfigObject] =
+      Sync[F].blocking:
+        val written: ConfigObject  =
+          ConfigWriter[SubsystemControlModes].to(config) match
+            case o: ConfigObject => o
+            case other           => throw new IllegalStateException(s"Unexpected config value $other")
+        val siteKeys: List[String] = SubsystemControlModes.fieldsFor(site).map(_.configKey)
+        val filtered: ConfigObject =
+          ConfigValueFactory.fromMap(
+            siteKeys.map(k => k -> written.get(k).unwrapped).toMap.asJava
           )
-      val content                = header(Instant.now, user) + rendered
-      val dir                    = Option(path.getParent).getOrElse(Path.of("."))
-      // Written directly rather than with pureconfig's `saveConfigAsPropertyFileF`: up to 0.17.11 it
-      // leaves trailing NUL bytes in the file, which then fails to parse. Fixed by
-      // https://github.com/pureconfig/pureconfig/pull/2018; we can switch once it is released.
-      Files.createDirectories(dir)
-      val tmp                    = Files.createTempFile(dir, "subsystems", ".conf.tmp")
-      try
-        Files.writeString(tmp, content)
-        Try(Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--")))
-        val _ = Files.move(
-          tmp,
-          path,
-          StandardCopyOption.ATOMIC_MOVE,
-          StandardCopyOption.REPLACE_EXISTING
-        )
-      finally
-        val _ = Files.deleteIfExists(tmp)
+        val base                   =
+          if Files.exists(path) then ConfigFactory.parseFile(path.toFile) else ConfigFactory.empty
+        base.withValue(ConfigPath, filtered).root
+
+    val tmpFile: Resource[F, Path] =
+      Resource.make(
+        Sync[F].blocking:
+          Files.createDirectories(dir)
+          Files.createTempFile(dir, "subsystems", ".conf.tmp")
+      )(tmp => Sync[F].blocking(Files.deleteIfExists(tmp)).void)
+
+    def output(tmp: Path): Resource[F, OutputStream] =
+      Resource.fromAutoCloseable(Sync[F].blocking(Files.newOutputStream(tmp)))
+
+    tmpFile.use: tmp =>
+      for
+        rendered  <- root
+        timestamp <- Sync[F].realTimeInstant
+        _         <- output(tmp).use: os =>
+                       Sync[F].blocking(
+                         os.write(header(timestamp, user).getBytes(StandardCharsets.UTF_8))
+                       ) >> saveConfigToStreamF(rendered, os, RenderOptions)
+        _         <- Sync[F].blocking:
+                       Try(
+                         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"))
+                       )
+                       Files.move(
+                         tmp,
+                         path,
+                         StandardCopyOption.ATOMIC_MOVE,
+                         StandardCopyOption.REPLACE_EXISTING
+                       )
+      yield ()
