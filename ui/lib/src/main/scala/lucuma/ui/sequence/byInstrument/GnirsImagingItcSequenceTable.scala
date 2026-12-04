@@ -15,8 +15,9 @@ import lucuma.ui.sequence.SignalToNoiseValue
 
 /**
  * GNIRS imaging science steps take the ITC result for their filter, but the acquisition has an ITC
- * result of its own. It only describes the steps taken with the exposure it computed, so the
- * keyhole image of a Bright or Very Bright acquisition, which has a fixed exposure, shows nothing.
+ * result of its own. Sky frames such as the keyhole image are left out by their offset purpose (see
+ * `getSignalToNoise`); the exposure check here also leaves out on-target steps whose exposure was
+ * edited, since the ITC values only hold for the exposure it computed.
  */
 trait GnirsImagingItcSequenceTable extends ImagingSequenceTable[GnirsDynamicConfig, GnirsFilter]:
   def acquisitionItc: Option[GnirsAcquisitionItcResult]
