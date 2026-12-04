@@ -58,9 +58,9 @@ object Breakpoints:
       case InstrumentExecutionConfig.Igrins2(ec)    => f(ec)
       case InstrumentExecutionConfig.Ghost(ec)      => f(ec)
       case InstrumentExecutionConfig.Gnirs(ec)      => f(ec)
+      case InstrumentExecutionConfig.Scorpio(ec)    => f(ec)
       case InstrumentExecutionConfig.Visitor(_)     => default
       case InstrumentExecutionConfig.Exchange       => default
-      case InstrumentExecutionConfig.Scorpio(_)     => default
 
   /** The breakpoints of both sequences of `config`, as on load. */
   def fromInstrumentExecutionConfig(config: InstrumentExecutionConfig): Breakpoints =
