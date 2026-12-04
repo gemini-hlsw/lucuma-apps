@@ -3253,6 +3253,17 @@ svg.fa-check.explore-success-icon {
     max-width: 100%;
   }
 
+  .new-api-key-value {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    min-width: 0;
+
+    .lucuma-copy-control-icon {
+      float: none;
+    }
+  }
+
   .new-api-key-label {
     font-weight: bold;
     grid-column: 1 / -1;

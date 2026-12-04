@@ -351,8 +351,10 @@ object UserPreferencesContent:
               newKey.get.value.map { k =>
                 <.div(LucumaPrimeStyles.FormColumnCompact)(
                   <.label(LucumaPrimeStyles.FormFieldLabel, "Key: "),
-                  <.label(ExploreStyles.NewApiKey, k),
-                  CopyControl("", k),
+                  <.div(ExploreStyles.NewApiKeyValue)(
+                    <.label(ExploreStyles.NewApiKey, k),
+                    CopyControl("", k)
+                  ),
                   <.label(ExploreStyles.NewApiKeyLabel, "This API key won't be displayed again.")
                 )
               },
