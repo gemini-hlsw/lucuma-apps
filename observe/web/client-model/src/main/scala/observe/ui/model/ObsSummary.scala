@@ -89,6 +89,8 @@ case class ObsSummary(
           none
         case BasicConfiguration.ScorpioLongSlit(fpu)                  =>
           fpu.shortName.some
+        case BasicConfiguration.ScorpioImaging                        =>
+          BasicConfiguration.ScorpioImaging.filterShortName
         case BasicConfiguration.GhostIfu(resolutionMode, _, _, _, _)  =>
           resolutionMode.shortName.some
         case BasicConfiguration.Visitor(mode, _, _, _)                =>

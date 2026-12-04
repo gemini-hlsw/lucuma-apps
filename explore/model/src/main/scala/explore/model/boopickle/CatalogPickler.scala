@@ -88,6 +88,8 @@ trait CatalogPicklers extends ItcPicklers:
 
   given Pickler[AgsParams.ScorpioLongSlit] = generatePickler
 
+  given Pickler[AgsParams.ScorpioImaging] = generatePickler
+
   given Pickler[AgsParams] =
     compositePickler[AgsParams]
       .addConcreteType[AgsParams.GmosImaging]
@@ -104,6 +106,7 @@ trait CatalogPicklers extends ItcPicklers:
       .addConcreteType[AgsParams.GhostIfu]
       .addConcreteType[AgsParams.Visitor]
       .addConcreteType[AgsParams.ScorpioLongSlit]
+      .addConcreteType[AgsParams.ScorpioImaging]
 
   given Pickler[Area] =
     transformPickler((x: Long) =>
