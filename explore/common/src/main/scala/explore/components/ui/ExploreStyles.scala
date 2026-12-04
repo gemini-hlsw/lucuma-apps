@@ -169,6 +169,7 @@ object ExploreStyles:
   val ApiKeyDelete          = Css("api-keys-delete")
   val ApiKeysTableMod       = Css("api-keys-table-mod")
   val NewApiKey             = Css("new-api-key")
+  val NewApiKeyValue        = Css("new-api-key-value")
   val NewApiKeyLabel        = Css("new-api-key-label")
   val UserPreferencesFooter = Css("user-preferences-footer")
   val UserPreferencesNewKey = Css("user-preferences-new-key")

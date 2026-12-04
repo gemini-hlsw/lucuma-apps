@@ -144,7 +144,7 @@ object UserPreferencesContent:
     .withHooks[Props]
     .useContext(AppContext.ctx)
     .useStateView[IsActive](IsActive(false))
-    .useEffectResultWithDepsBy((_, _, isActive) => isActive.get): (props, ctx, _) =>
+    .useEffectKeepResultWithDepsBy((_, _, isActive) => isActive.get): (props, ctx, _) =>
       _ =>
         import ctx.given
         UserQuery[IO].query(modParams = props.vault.addAuthorizationHeaderTo).raiseGraphQLErrors
@@ -351,8 +351,10 @@ object UserPreferencesContent:
               newKey.get.value.map { k =>
                 <.div(LucumaPrimeStyles.FormColumnCompact)(
                   <.label(LucumaPrimeStyles.FormFieldLabel, "Key: "),
-                  <.label(ExploreStyles.NewApiKey, k),
-                  CopyControl("", k),
+                  <.div(ExploreStyles.NewApiKeyValue)(
+                    <.label(ExploreStyles.NewApiKey, k),
+                    CopyControl("", k)
+                  ),
                   <.label(ExploreStyles.NewApiKeyLabel, "This API key won't be displayed again.")
                 )
               },
