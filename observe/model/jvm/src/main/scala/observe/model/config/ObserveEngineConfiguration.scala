@@ -20,6 +20,9 @@ type GhostUriSettings = GhostUriSettings.Type
 object Igrins2UriSettings extends NewType[Uri]
 type Igrins2UriSettings = Igrins2UriSettings.Type
 
+object ScorpioUriSettings extends NewType[Uri]
+type ScorpioUriSettings = ScorpioUriSettings.Type
+
 /**
  * Configuration of the Observe Engine
  * @param odbHttp
@@ -52,6 +55,10 @@ type Igrins2UriSettings = Igrins2UriSettings.Type
  *   URL for IGRINS-2 GMP
  * @param igrins2Gds
  *   URL for IGRINS-2 GDS
+ * @param scorpioUrl
+ *   URL for Scorpio GMP
+ * @param scorpioGds
+ *   URL for Scorpio GDS
  * @param tops
  *   Used to select the top component for epics subsystems
  * @param epicsCaAddrList
@@ -79,6 +86,8 @@ case class ObserveEngineConfiguration(
   ghostGds:                GhostUriSettings,
   igrins2Url:              Igrins2UriSettings,
   igrins2Gds:              Igrins2UriSettings,
+  scorpioUrl:              ScorpioUriSettings,
+  scorpioGds:              ScorpioUriSettings,
   tops:                    String,
   epicsCaAddrList:         Option[String],
   readRetries:             Int,

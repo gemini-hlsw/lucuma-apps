@@ -22,7 +22,7 @@ class ConfigModelSuite extends munit.DisciplineSuite {
     val gs = SubsystemControlModes.fieldsFor(Site.GS).map(_.configKey)
     val gn = SubsystemControlModes.fieldsFor(Site.GN).map(_.configKey)
     assertEquals(gs.take(5), List("tcs", "gcal", "dhs", "gws", "gmos"))
-    assertEquals(gs.drop(5).toSet, Set("gems", "gsaoi", "flamingos-2", "ghost"))
+    assertEquals(gs.drop(5).toSet, Set("gems", "gsaoi", "flamingos-2", "ghost", "scorpio"))
     assertEquals(gn.drop(5).toSet, Set("altair", "gnirs", "niri", "nifs", "igrins-2"))
   }
 

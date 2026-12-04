@@ -25,6 +25,7 @@ trait ArbSubsystemControlModes {
         gnirs   <- arbitrary[SubsystemControlMode]
         ghost   <- arbitrary[SubsystemControlMode]
         igrins2 <- arbitrary[SubsystemControlMode]
+        scorpio <- arbitrary[SubsystemControlMode]
         gsaoi   <- arbitrary[SubsystemControlMode]
         gws     <- arbitrary[SubsystemControlMode]
         nifs    <- arbitrary[SubsystemControlMode]
@@ -39,6 +40,7 @@ trait ArbSubsystemControlModes {
                                     gnirs,
                                     ghost,
                                     igrins2,
+                                    scorpio,
                                     gsaoi,
                                     gws,
                                     nifs,
@@ -50,6 +52,7 @@ trait ArbSubsystemControlModes {
   given Cogen[SubsystemControlModes] =
     Cogen[
       (
+        SubsystemControlMode,
         SubsystemControlMode,
         SubsystemControlMode,
         SubsystemControlMode,
@@ -75,6 +78,7 @@ trait ArbSubsystemControlModes {
        x.gnirs,
        x.ghost,
        x.igrins2,
+       x.scorpio,
        x.gsaoi,
        x.gws,
        x.nifs,

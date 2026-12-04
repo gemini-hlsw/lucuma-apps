@@ -84,6 +84,8 @@ given ConfigReader[GhostUriSettings] = ConfigReader[Uri].map(GhostUriSettings.ap
 
 given ConfigReader[Igrins2UriSettings] = ConfigReader[Uri].map(Igrins2UriSettings.apply)
 
+given ConfigReader[ScorpioUriSettings] = ConfigReader[Uri].map(ScorpioUriSettings.apply)
+
 given ConfigReader[ObserveEngineConfiguration] = ConfigReader.derived
 
 given ConfigReader[TLSConfig] = ConfigReader.derived

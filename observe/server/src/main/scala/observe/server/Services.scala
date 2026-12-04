@@ -24,6 +24,7 @@ import edu.gemini.epics.acm.CaService
 import fs2.io.net.tls.TLSContext
 import giapi.client.ghost.GhostClient
 import giapi.client.igrins2.Igrins2Client
+import giapi.client.scorpio.ScorpioClient
 import io.circe.syntax.*
 import lucuma.core.enums.Site
 import lucuma.schemas.NavigateDB
@@ -55,6 +56,9 @@ import observe.server.odb.OdbCommandsImpl
 import observe.server.odb.OdbEventSender
 import observe.server.odb.OdbProxy
 import observe.server.odb.StepSpans
+import observe.server.scorpio.ScorpioController
+import observe.server.scorpio.ScorpioControllerDisabled
+import observe.server.scorpio.ScorpioControllerSim
 import observe.server.tcs.*
 import org.http4s.AuthScheme
 import org.http4s.Credentials
@@ -83,6 +87,7 @@ case class Services[F[_]] private[server] (
   gmosNorth:           GmosNorthController[F],
   ghost:               GhostController[F],
   igrins2:             Igrins2Controller[F],
+  scorpio:             ScorpioController[F],
   gnirs:               GnirsController[F],
   guideDb:             GuideConfigDb[F],
   tcsKeywordReader:    TcsKeywordsReader[F],
@@ -458,6 +463,19 @@ object Services {
       } else
         Resource.eval(Igrins2ControllerSim[F])
 
+    def scorpio[F[_]: {Async, Logger, UUIDGen}](
+      httpClient:   Client[F],
+      instanceName: String
+    ): Resource[F, ScorpioController[F]] =
+      if (settings.subsystemControlModes.scorpio.command)
+        ScorpioClient
+          .scorpioClient[F](s"scorpio-observe-$instanceName",
+                            settings.scorpioUrl.value.renderString
+          )
+          .map(ScorpioController(_, GdsClient.json(httpClient, settings.scorpioGds.value)))
+      else
+        Resource.eval(ScorpioControllerSim[F])
+
     def gws: IO[GwsKeywordReader[IO]] =
       if (settings.subsystemControlModes.gws.realKeywords)
         GwsEpics.instance[IO](service, tops).map(GwsKeywordsReaderEpics[IO])
@@ -503,6 +521,8 @@ object Services {
         //        gpiController                              <- gpi[IO](httpClient, instanceName)
         ghostController                        <-
           startup("GHOST", modes.ghost.some)(ghost[IO](httpClient, instanceName))
+        scorpioCtr                             <-
+          startup("Scorpio", modes.scorpio.some)(scorpio[IO](httpClient, instanceName))
         gwsKR                                  <- startup("GWS", modes.gws.some)(Resource.eval(gws))
       } yield Services[IO](
         odbProxy,
@@ -519,6 +539,7 @@ object Services {
         //        niriCtr,
         //        nifsCtr,
         igrins2Ctr,
+        scorpioCtr,
         gnirsCtr,
         gcdb,
         tcsKR,
@@ -568,6 +589,7 @@ object Services {
           GmosControllerDisabled[F, GmosController.GmosSite.North.type]("north"),
           GhostControllerDisabled[F],
           Igrins2ControllerDisabled[F],
+          ScorpioControllerDisabled[F],
           GnirsControllerDisabled[F],
           guideDb,
           DummyTcsKeywordsReader[F],
@@ -589,6 +611,7 @@ object Services {
     private val gcalDisabled: GcalController[F]             = new GcalControllerDisabled[F]
     private val flamingos2Disabled: Flamingos2Controller[F] = new Flamingos2ControllerDisabled[F]
     private val igrins2Disabled: Igrins2Controller[F]       = new Igrins2ControllerDisabled[F]
+    private val scorpioDisabled: ScorpioController[F]       = new ScorpioControllerDisabled[F]
     private val gmosSouthDisabled: GmosSouthController[F]   =
       new GmosControllerDisabled[F, GmosSite.South.type]("GMOS-S")
     private val gmosNorthDisabled: GmosNorthController[F]   =
@@ -627,6 +650,10 @@ object Services {
     def igrins2(overrides: SubsystemOverrides): Igrins2Controller[F] =
       if (overrides.isInstrumentEnabled.value) services.igrins2
       else igrins2Disabled
+
+    def scorpio(overrides: SubsystemOverrides): ScorpioController[F] =
+      if (overrides.isInstrumentEnabled.value) services.scorpio
+      else scorpioDisabled
 
     def ghost(overrides: SubsystemOverrides): GhostController[F] =
       if (overrides.isInstrumentEnabled) services.ghost

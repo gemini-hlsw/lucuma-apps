@@ -33,7 +33,7 @@ class SubsystemControlModesRoutesSuite extends munit.CatsEffectSuite with TestRo
 
   private val Initial: SubsystemControlModes =
     val s: SubsystemControlMode = SubsystemControlMode.Simulated
-    SubsystemControlModes(s, s, s, s, s, s, s, s, s, s, s, s, s, s)
+    SubsystemControlModes(s, s, s, s, s, s, s, s, s, s, s, s, s, s, s)
 
   private val NoUser: AbstractSsoClient[IO, User] = new AbstractSsoClient[IO, User]:
     override def get(authorization: Authorization): IO[Either[String, User]] =
