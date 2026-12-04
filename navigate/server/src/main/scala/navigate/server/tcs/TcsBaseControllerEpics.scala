@@ -508,6 +508,12 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   protected def configureAltair(@unused config: TcsConfig): F[Unit] = ().pure[F]
 
   /**
+   * Put the target filter back as Altair needs it, after the sky exposure disabled it. There is no
+   * Altair at GS, where the filter stays disabled, so by default nothing is done.
+   */
+  protected def restoreTargetFilter: F[Unit] = ().pure[F]
+
+  /**
    * Where the light comes from by default. It is the sky, unless the configuration puts something
    * in the way, like Altair at GN, which sends the light through the AO system.
    */
@@ -1439,6 +1445,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
     _  <- skyOffset(SkyOffset)
     r  <- takeSky(guide)(exposureTime)
     _  <- skyOffset(-SkyOffset)
+    _  <- restoreTargetFilter
     _  <- resumeWfsTracking(WfsGuideStates.noTracking, pg).verifiedRun(ConnectionTimeout)
     _  <- resumeGuide(guide.tcsGuide)
   } yield r

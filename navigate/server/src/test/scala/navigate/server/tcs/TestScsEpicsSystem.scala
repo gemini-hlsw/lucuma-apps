@@ -8,6 +8,7 @@ import cats.effect.Temporal
 import monocle.Focus
 import navigate.epics.EpicsSystem.TelltaleChannel
 import navigate.epics.TestChannel
+import navigate.server.acm.CadDirective
 
 object TestScsEpicsSystem {
 
@@ -15,14 +16,18 @@ object TestScsEpicsSystem {
     telltale:         TestChannel.State[String],
     follow:           TestChannel.State[String],
     centralBaffle:    TestChannel.State[String],
-    deployableBaffle: TestChannel.State[String]
+    deployableBaffle: TestChannel.State[String],
+    deadband:         TestChannel.State[String],
+    deadbandDir:      TestChannel.State[CadDirective]
   )
 
   val defaultState: State = State(
     TestChannel.State.of(""),
     TestChannel.State.of(""),
     TestChannel.State.of("Open"),
-    TestChannel.State.of("Visible")
+    TestChannel.State.of("Visible"),
+    TestChannel.State.default,
+    TestChannel.State.default
   )
 
   def buildChannels[F[_]: Temporal](
@@ -32,7 +37,9 @@ object TestScsEpicsSystem {
       TelltaleChannel[F]("SCS", new TestChannel[F, State, String](s, Focus[State](_.telltale))),
     follow = new TestChannel[F, State, String](s, Focus[State](_.follow)),
     centralBaffle = new TestChannel[F, State, String](s, Focus[State](_.centralBaffle)),
-    deployableBaffle = new TestChannel[F, State, String](s, Focus[State](_.deployableBaffle))
+    deployableBaffle = new TestChannel[F, State, String](s, Focus[State](_.deployableBaffle)),
+    deadband = new TestChannel[F, State, String](s, Focus[State](_.deadband)),
+    deadbandDir = new TestChannel[F, State, CadDirective](s, Focus[State](_.deadbandDir))
   )
 
   def build[F[_]: Temporal](

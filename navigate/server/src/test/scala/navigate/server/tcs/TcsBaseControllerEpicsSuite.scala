@@ -534,7 +534,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       assertEquals(ao.ngsNdFilter, AltairNdFilter.In.some)
       assertEquals(ao.lgsNdFilter, none)
       // It is already in NGS
-      assertEquals(ao.commands, List("ngsNdFilter"))
+      assertEquals(ao.commands, List("calibrationSourceOff", "ngsNdFilter", "beamSplitter"))
     }
   }
 
@@ -579,7 +579,10 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       assertEquals(ao.initWfs, true.some)
       assertEquals(ao.lgsNdFilter, AltairNdFilter.Out.some)
       assertEquals(ao.ngsNdFilter, none)
-      assertEquals(ao.commands, List("useLaserWfs", "initWfs", "lgsNdFilter"))
+      assertEquals(
+        ao.commands,
+        List("useLaserWfs", "initWfs", "calibrationSourceOff", "lgsNdFilter", "beamSplitter")
+      )
     }
   }
 
@@ -4091,6 +4094,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       ao   <- Ref.of[IO, TestAltairEpicsSystem.State](TestAltairEpicsSystem.defaultState)
       altr <- AltairController.fromEpics[IO](TestAltairEpicsSystem.build(ao),
                                              TestTcsEpicsSystem.build(tcs),
+                                             TestScsEpicsSystem.build(scs),
                                              DefaultTimeout
               )
     } yield {

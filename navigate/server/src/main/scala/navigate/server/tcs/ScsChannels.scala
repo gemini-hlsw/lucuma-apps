@@ -9,12 +9,15 @@ import navigate.epics.Channel
 import navigate.epics.EpicsService
 import navigate.epics.EpicsSystem.TelltaleChannel
 import navigate.epics.given
+import navigate.server.acm.CadDirective
 
 case class ScsChannels[F[_]](
   telltale:         TelltaleChannel[F],
   follow:           Channel[F, String],
   centralBaffle:    Channel[F, String],
-  deployableBaffle: Channel[F, String]
+  deployableBaffle: Channel[F, String],
+  deadband:         Channel[F, String],
+  deadbandDir:      Channel[F, CadDirective]
 )
 
 object ScsChannels {
@@ -28,5 +31,7 @@ object ScsChannels {
     f  <- service.getChannel[String](top, "followS.VAL")
     cb <- service.getChannel[String](top, "CentralBafflePos.VAL")
     db <- service.getChannel[String](top, "DeployBafflePos.VAL")
-  } yield ScsChannels(t, f, cb, db)
+    dd <- service.getChannel[String](top, "tolerance.F")
+    ds <- service.getChannel[CadDirective](top, "tolerance.DIR")
+  } yield ScsChannels(t, f, cb, db, dd, ds)
 }

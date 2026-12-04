@@ -112,6 +112,8 @@ class TcsNorthControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   override protected def configureAltair(config: TcsConfig): F[Unit] =
     altairController.configure(config.altair)
+
+  override protected def restoreTargetFilter: F[Unit] = altairController.restoreTargetFilter
 }
 
 object TcsNorthControllerEpics {
@@ -121,7 +123,7 @@ object TcsNorthControllerEpics {
     timeout: FiniteDuration
   ): F[TcsNorthControllerEpics[F]] =
     for {
-      altair <- AltairController.fromEpics(sys.altair, sys.tcsEpics, timeout)
+      altair <- AltairController.fromEpics(sys.altair, sys.tcsEpics, sys.scs, timeout)
       state  <- Ref.of[F, TcsBaseControllerEpics.State](TcsBaseControllerEpics.State.default)
     } yield new TcsNorthControllerEpics(sys, altair, timeout, state)
 

@@ -12,8 +12,11 @@ import eu.timepit.refined.types.string.NonEmptyString
 import lucuma.core.enums.AltairNdFilter
 import mouse.boolean.*
 import navigate.epics.EpicsService
+import navigate.epics.VerifiedEpics
 import navigate.epics.VerifiedEpics.*
+import navigate.model.enums.AltairBeamSplitter
 import navigate.server.ApplyCommandResult
+import navigate.server.acm.CadDirective
 import navigate.server.acm.CarState
 import navigate.server.acm.TaskControlCommand
 import navigate.server.acm.writeCadParam
@@ -68,6 +71,18 @@ object AltairEpicsSystem {
     /** Initialize the wavefront sensor, laser or natural */
     def initWfs(laser: Boolean, timeout: FiniteDuration): VerifiedEpics[F, F, ApplyCommandResult]
 
+    /**
+     * Select the beam splitter. It is a CAD record without a completion status, so, as in TCC, it
+     * only starts the movement and does not wait for it.
+     */
+    def beamSplitter(position: AltairBeamSplitter): VerifiedEpics[F, F, ApplyCommandResult]
+
+    /**
+     * Turn off the lamps of the calibration source of Altair. Like the beam splitter, it is a CAD
+     * record without a completion status.
+     */
+    def calibrationSourceOff: VerifiedEpics[F, F, ApplyCommandResult]
+
     /** Move the neutral density filter of the natural guide star wavefront sensor */
     def ngsNdFilter(
       position: AltairNdFilter,
@@ -84,12 +99,21 @@ object AltairEpicsSystem {
   // Value of the MODE parameter of the assemblies that makes them move to the demanded position
   private val AssemblyMoveMode: String = "1"
 
+  // Value of the MODE parameter of the calibration source selection, as in TCC
+  private val CalSourceMode: String = "1"
+
   private def encodeNdFilter(f: AltairNdFilter): String = f match {
     case AltairNdFilter.In  => "IN"
     case AltairNdFilter.Out => "OUT"
   }
 
-  private[tcs] def buildSystem[F[_]: MonadThrow](
+  private def encodeBeamSplitter(b: AltairBeamSplitter): String = b match {
+    case AltairBeamSplitter.Bs589     => "BS_589"
+    case AltairBeamSplitter.Bs8502500 => "BS_850_2500"
+    case AltairBeamSplitter.Bs8505000 => "BS_850_5000"
+  }
+
+  private[tcs] def buildSystem[F[_]: {MonadThrow, Temporal}](
     ch:        AltairChannels[F],
     useLwfs:   TaskControlCommand[F],
     wfsInit:   TaskControlCommand[F],
@@ -143,6 +167,23 @@ object AltairEpicsSystem {
           timeout,
           writeCadParam(ch.telltale, ch.wfsInitParam)(laser.fold(1, 0))
         )
+
+      override def beamSplitter(
+        position: AltairBeamSplitter
+      ): VerifiedEpics[F, F, ApplyCommandResult] =
+        writeCadParam(ch.telltale, ch.beamSplitterParam)(encodeBeamSplitter(position)) *>
+          writeChannel(ch.telltale, ch.beamSplitterDir)(CadDirective.START.pure[F]) *>
+          VerifiedEpics.liftF(
+            Temporal[F].sleep(OiwfsEpicsSystem.commandWaitTime).as(ApplyCommandResult.Completed)
+          )
+
+      override def calibrationSourceOff: VerifiedEpics[F, F, ApplyCommandResult] =
+        writeCadParam(ch.telltale, ch.calSourceDemand)("OFF") *>
+          writeCadParam(ch.telltale, ch.calSourceMode)(CalSourceMode) *>
+          writeChannel(ch.telltale, ch.calSourceDir)(CadDirective.START.pure[F]) *>
+          VerifiedEpics.liftF(
+            Temporal[F].sleep(OiwfsEpicsSystem.commandWaitTime).as(ApplyCommandResult.Completed)
+          )
 
       private def moveNdFilter(
         cmd:      TaskControlCommand[F],

@@ -477,7 +477,21 @@ object TestTcsEpicsSystem {
     aoFieldLens:              TestChannel.State[String],
     aoFieldLensPrepare:       TestChannel.State[String],
     aoFollow:                 TestChannel.State[String],
-    aoPark:                   TestChannel.State[String]
+    aoPark:                   TestChannel.State[String],
+    aoFlatten:                TestChannel.State[String],
+    aoDeployAdc:              TestChannel.State[String],
+    aoAdcRotator:             TestChannel.State[String],
+    aoAdcZenithDist:          TestChannel.State[String],
+    aoAdcWavelength:          TestChannel.State[String],
+    aoAdcAdjust:              TestChannel.State[String],
+    aoCmX:                    TestChannel.State[String],
+    aoCmY:                    TestChannel.State[String],
+    aoCmSeeing:               TestChannel.State[String],
+    aoCmMagnitude:            TestChannel.State[String],
+    aoCmWindSpeed:            TestChannel.State[String],
+    aoDemandX:                TestChannel.State[Double],
+    aoDemandY:                TestChannel.State[Double],
+    demandElevation:          TestChannel.State[String]
   )
 
   val defaultState: State = State(
@@ -644,17 +658,31 @@ object TestTcsEpicsSystem {
     pwfs1UnwrapDir = TestChannel.State.default,
     pwfs2UnwrapDir = TestChannel.State.default,
     demandAzimuth = TestChannel.State.default,
-    demandRotator = TestChannel.State.default,
+    demandRotator = TestChannel.State.of(0.0),
     instrAA = TestChannel.State.default,
     focalPlaneOffsetAX = TestChannel.State.default,
     focalPlaneOffsetAY = TestChannel.State.default,
-    sourceAWavelength = TestChannel.State.default,
+    sourceAWavelength = TestChannel.State.of(5000.0),
     programId = TestChannel.State.default,
     useAo = TestChannel.State.default,
     aoFieldLens = TestChannel.State.default,
     aoFieldLensPrepare = TestChannel.State.default,
     aoFollow = TestChannel.State.default,
-    aoPark = TestChannel.State.default
+    aoPark = TestChannel.State.default,
+    aoFlatten = TestChannel.State.default,
+    aoDeployAdc = TestChannel.State.default,
+    aoAdcRotator = TestChannel.State.default,
+    aoAdcZenithDist = TestChannel.State.default,
+    aoAdcWavelength = TestChannel.State.default,
+    aoAdcAdjust = TestChannel.State.default,
+    aoCmX = TestChannel.State.default,
+    aoCmY = TestChannel.State.default,
+    aoCmSeeing = TestChannel.State.default,
+    aoCmMagnitude = TestChannel.State.default,
+    aoCmWindSpeed = TestChannel.State.default,
+    aoDemandX = TestChannel.State.of(0.0),
+    aoDemandY = TestChannel.State.of(0.0),
+    demandElevation = TestChannel.State.of("45:00:00.0")
   )
 
   def buildEnclosureChannels[F[_]: Temporal](s: Ref[F, State]): EnclosureChannels[F] =
@@ -1370,7 +1398,21 @@ object TestTcsEpicsSystem {
         aoFieldLensPrepare =
           new TestChannel[F, State, String](s, Focus[State](_.aoFieldLensPrepare)),
         aoFollow = new TestChannel[F, State, String](s, Focus[State](_.aoFollow)),
-        aoPark = new TestChannel[F, State, String](s, Focus[State](_.aoPark))
+        aoPark = new TestChannel[F, State, String](s, Focus[State](_.aoPark)),
+        aoFlatten = new TestChannel[F, State, String](s, Focus[State](_.aoFlatten)),
+        aoDeployAdc = new TestChannel[F, State, String](s, Focus[State](_.aoDeployAdc)),
+        aoAdcRotator = new TestChannel[F, State, String](s, Focus[State](_.aoAdcRotator)),
+        aoAdcZenithDist = new TestChannel[F, State, String](s, Focus[State](_.aoAdcZenithDist)),
+        aoAdcWavelength = new TestChannel[F, State, String](s, Focus[State](_.aoAdcWavelength)),
+        aoAdcAdjust = new TestChannel[F, State, String](s, Focus[State](_.aoAdcAdjust)),
+        aoCmX = new TestChannel[F, State, String](s, Focus[State](_.aoCmX)),
+        aoCmY = new TestChannel[F, State, String](s, Focus[State](_.aoCmY)),
+        aoCmSeeing = new TestChannel[F, State, String](s, Focus[State](_.aoCmSeeing)),
+        aoCmMagnitude = new TestChannel[F, State, String](s, Focus[State](_.aoCmMagnitude)),
+        aoCmWindSpeed = new TestChannel[F, State, String](s, Focus[State](_.aoCmWindSpeed)),
+        aoDemandX = new TestChannel[F, State, Double](s, Focus[State](_.aoDemandX)),
+        aoDemandY = new TestChannel[F, State, Double](s, Focus[State](_.aoDemandY)),
+        demandElevation = new TestChannel[F, State, String](s, Focus[State](_.demandElevation))
       )
     )
 

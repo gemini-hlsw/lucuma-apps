@@ -1180,7 +1180,21 @@ object TcsChannels {
     aoFieldLens:        Channel[F, String],
     aoFieldLensPrepare: Channel[F, String],
     aoFollow:           Channel[F, String],
-    aoPark:             Channel[F, String]
+    aoPark:             Channel[F, String],
+    aoFlatten:          Channel[F, String],
+    aoDeployAdc:        Channel[F, String],
+    aoAdcRotator:       Channel[F, String],
+    aoAdcZenithDist:    Channel[F, String],
+    aoAdcWavelength:    Channel[F, String],
+    aoAdcAdjust:        Channel[F, String],
+    aoCmX:              Channel[F, String],
+    aoCmY:              Channel[F, String],
+    aoCmSeeing:         Channel[F, String],
+    aoCmMagnitude:      Channel[F, String],
+    aoCmWindSpeed:      Channel[F, String],
+    aoDemandX:          Channel[F, Double],
+    aoDemandY:          Channel[F, Double],
+    demandElevation:    Channel[F, String]
   )
 
   object AoChannels {
@@ -1193,12 +1207,40 @@ object TcsChannels {
       aoflp <- service.getChannel[String](tcsTop.value, "aoPrepareCm.F")
       aofo  <- service.getChannel[String](tcsTop.value, "aoFollow.A")
       aopk  <- service.getChannel[String](tcsTop.value, "aoPark.A")
+      aofl2 <- service.getChannel[String](tcsTop.value, "aoFlatten.A")
+      adcd  <- service.getChannel[String](tcsTop.value, "aoDeployAdc.A")
+      adcr  <- service.getChannel[String](tcsTop.value, "aoMoveAdc.A")
+      adcz  <- service.getChannel[String](tcsTop.value, "aoMoveAdc.B")
+      adcw  <- service.getChannel[String](tcsTop.value, "aoMoveAdc.C")
+      adca  <- service.getChannel[String](tcsTop.value, "aoMoveAdc.D")
+      cmx   <- service.getChannel[String](tcsTop.value, "aoPrepareCm.A")
+      cmy   <- service.getChannel[String](tcsTop.value, "aoPrepareCm.B")
+      cms   <- service.getChannel[String](tcsTop.value, "aoPrepareCm.C")
+      cmm   <- service.getChannel[String](tcsTop.value, "aoPrepareCm.D")
+      cmw   <- service.getChannel[String](tcsTop.value, "aoPrepareCm.E")
+      aodx  <- service.getChannel[Double](tcsTop.value, "drives:driveAOS.VALC")
+      aody  <- service.getChannel[Double](tcsTop.value, "drives:driveAOS.VALB")
+      del   <- service.getChannel[String](tcsTop.value, "sad:demandEl.VAL")
     } yield AoChannels(
       useAo = uao,
       aoFieldLens = aofl,
       aoFieldLensPrepare = aoflp,
       aoFollow = aofo,
-      aoPark = aopk
+      aoPark = aopk,
+      aoFlatten = aofl2,
+      aoDeployAdc = adcd,
+      aoAdcRotator = adcr,
+      aoAdcZenithDist = adcz,
+      aoAdcWavelength = adcw,
+      aoAdcAdjust = adca,
+      aoCmX = cmx,
+      aoCmY = cmy,
+      aoCmSeeing = cms,
+      aoCmMagnitude = cmm,
+      aoCmWindSpeed = cmw,
+      aoDemandX = aodx,
+      aoDemandY = aody,
+      demandElevation = del
     )
   }
 
