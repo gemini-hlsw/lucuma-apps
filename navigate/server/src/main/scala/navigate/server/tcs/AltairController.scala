@@ -15,6 +15,7 @@ import navigate.epics.VerifiedEpics.*
 import navigate.epics.given
 import navigate.model.AltairConfig
 import navigate.model.RotatorAngle.toDoubleDegrees
+import navigate.model.ShortcircuitTargetFilter
 import navigate.server.ApplyCommandResult
 import navigate.server.ConnectionTimeout
 import navigate.server.acm.GeminiApplyCommand
@@ -60,6 +61,13 @@ trait AltairController[F[_]] {
    */
   def park: F[ApplyCommandResult]
 
+  /**
+   * Put the target filter back as the Altair configuration needs it, after a sky exposure disabled
+   * it. Nothing is done if Altair is not in use, or if it has not been configured since Navigate
+   * started and the mode is not known.
+   */
+  def restoreTargetFilter: F[Unit]
+
 }
 
 object AltairController {
@@ -71,6 +79,17 @@ object AltairController {
   private val UseLaserWfsTimeout = FiniteDuration(90, SECONDS)
   private val InitWfsTimeout     = FiniteDuration(20, SECONDS)
   private val NdFilterTimeout    = FiniteDuration(60, SECONDS)
+
+  // Settings of the target filter that limit the speed of the offsets with Altair, as in TCC
+  private val TargetFilterBandwidth   = 200.0
+  private val TargetFilterGrabRadius  = 0.1
+  private val TargetFilterMaxVelocity = 2.0
+
+  /**
+   * XY deadband of M2, in microns. TCC uses 100 only for the gaos configuration named `LGS+TTGS`
+   * and 50 for everything else, including no AO. Navigate has no equivalent of that configuration.
+   */
+  private val M2Deadband = 50.0
 
   // How long, and how often, to check that the probe and Altair are idle when parking, as in TCC
   private val IdleTimeout       = FiniteDuration(10, SECONDS)
@@ -85,6 +104,7 @@ object AltairController {
   def fromEpics[F[_]: {Async, Parallel, Logger}](
     sys:        AltairEpicsSystem[F],
     tcs:        TcsEpicsSystem[F],
+    scs:        ScsEpicsSystem[F],
     tcsTimeout: FiniteDuration
   ): F[AltairController[F]] =
     Ref.of[F, Option[AltairMode]](none).map { modeRef =>
@@ -113,6 +133,46 @@ object AltairController {
                             .initWfs(laser, InitWfsTimeout)
                             .verifiedRun(ConnectionTimeout)).whenA(mustChange)
         } yield ()
+
+        private def calibrationSourceOff: F[Unit] =
+          sys.commands.calibrationSourceOff.verifiedRun(ConnectionTimeout).void
+
+        private def setM2Deadband: F[Unit] =
+          scs.setDeadband(M2Deadband).verifiedRun(ConnectionTimeout)
+
+        private def flattenMirror: F[Unit] =
+          tcs
+            .startCommand(tcsTimeout)
+            .aoConfigCommand
+            .flatten
+            .post
+            .verifiedRun(ConnectionTimeout)
+            .void
+
+        /**
+         * With NGS and LGS the target filter is enabled (its short circuit open) with these
+         * settings, to limit the speed of the offsets. TCC does that in every Altair mode, but the
+         * filter must not be enabled when P1 provides the tip/tilt, so there it is disabled.
+         */
+        private def setTargetFilter(mode: AltairMode): F[Unit] =
+          (if (mode === AltairMode.LgsP1)
+             tcs.startCommand(tcsTimeout).targetFilter.shortcircuit(ShortcircuitTargetFilter(true))
+           else
+             tcs
+               .startCommand(tcsTimeout)
+               .targetFilter
+               .bandwidth(TargetFilterBandwidth)
+               .targetFilter
+               .maxVelocity(TargetFilterMaxVelocity)
+               .targetFilter
+               .grabRadius(TargetFilterGrabRadius)
+               .targetFilter
+               .shortcircuit(ShortcircuitTargetFilter(false))).post
+            .verifiedRun(ConnectionTimeout)
+            .void
+
+        override def restoreTargetFilter: F[Unit] =
+          modeRef.get.flatMap(_.traverse_(setTargetFilter))
 
         private def selectNdFilter(altair: AltairConfig): F[Unit] =
           (if (altair.mode.usesLaser) sys.commands.lgsNdFilter(altair.ndFilter, NdFilterTimeout)
@@ -164,11 +224,19 @@ object AltairController {
                             .verifiedRun(ConnectionTimeout)
           } yield ()
 
+        /**
+         * Same order as TCC. The deadband of M2 is set even when Altair is not used. The mirror is
+         * flattened, and the target filter set, after the rest was applied.
+         */
         override def configure(altair: Option[AltairConfig]): F[Unit] =
-          altair.fold(modeRef.set(none)) { a =>
-            selectWfs(a.mode.usesLaser, a.force) *> selectNdFilter(a) *> selectBeamSplitter(a) *>
-              applyTcsParameters(a) *> modeRef.set(a.mode.some)
-          }
+          setM2Deadband *>
+            altair.fold(modeRef.set(none)) { a =>
+              selectWfs(a.mode.usesLaser, a.force) *> calibrationSourceOff *> selectNdFilter(a) *>
+                selectBeamSplitter(a) *> applyTcsParameters(
+                  a
+                ) *> flattenMirror *> setTargetFilter(a.mode) *>
+                modeRef.set(a.mode.some)
+            }
 
         private def fail[A](msg: String): F[A] = new AltairException(msg).raiseError[F, A]
 

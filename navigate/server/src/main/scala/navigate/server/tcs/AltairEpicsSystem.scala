@@ -77,6 +77,12 @@ object AltairEpicsSystem {
      */
     def beamSplitter(position: AltairBeamSplitter): VerifiedEpics[F, F, ApplyCommandResult]
 
+    /**
+     * Turn off the lamps of the calibration source of Altair. Like the beam splitter, it is a CAD
+     * record without a completion status.
+     */
+    def calibrationSourceOff: VerifiedEpics[F, F, ApplyCommandResult]
+
     /** Move the neutral density filter of the natural guide star wavefront sensor */
     def ngsNdFilter(
       position: AltairNdFilter,
@@ -92,6 +98,9 @@ object AltairEpicsSystem {
 
   // Value of the MODE parameter of the assemblies that makes them move to the demanded position
   private val AssemblyMoveMode: String = "1"
+
+  // Value of the MODE parameter of the calibration source selection, as in TCC
+  private val CalSourceMode: String = "1"
 
   private def encodeNdFilter(f: AltairNdFilter): String = f match {
     case AltairNdFilter.In  => "IN"
@@ -164,6 +173,14 @@ object AltairEpicsSystem {
       ): VerifiedEpics[F, F, ApplyCommandResult] =
         writeCadParam(ch.telltale, ch.beamSplitterParam)(encodeBeamSplitter(position)) *>
           writeChannel(ch.telltale, ch.beamSplitterDir)(CadDirective.START.pure[F]) *>
+          VerifiedEpics.liftF(
+            Temporal[F].sleep(OiwfsEpicsSystem.commandWaitTime).as(ApplyCommandResult.Completed)
+          )
+
+      override def calibrationSourceOff: VerifiedEpics[F, F, ApplyCommandResult] =
+        writeCadParam(ch.telltale, ch.calSourceDemand)("OFF") *>
+          writeCadParam(ch.telltale, ch.calSourceMode)(CalSourceMode) *>
+          writeChannel(ch.telltale, ch.calSourceDir)(CadDirective.START.pure[F]) *>
           VerifiedEpics.liftF(
             Temporal[F].sleep(OiwfsEpicsSystem.commandWaitTime).as(ApplyCommandResult.Completed)
           )

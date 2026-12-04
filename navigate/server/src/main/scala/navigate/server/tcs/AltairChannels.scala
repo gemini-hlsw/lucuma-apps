@@ -23,6 +23,9 @@ case class AltairChannels[F[_]](
   wfsInitParam:      Channel[F, String],
   beamSplitterParam: Channel[F, String],
   beamSplitterDir:   Channel[F, CadDirective],
+  calSourceDemand:   Channel[F, String],
+  calSourceMode:     Channel[F, String],
+  calSourceDir:      Channel[F, CadDirective],
   ngsNdFilterParams: AltairChannels.NdFilterParamChannels[F],
   lgsNdFilterParams: AltairChannels.NdFilterParamChannels[F],
   useLwfs:           Channel[F, String],
@@ -43,6 +46,9 @@ object AltairChannels {
 
   // Name of the beam splitter CAD record, relative to the Altair top
   val BeamSplitterRecord: String = "selectBs"
+
+  // Name of the calibration source CAD record, relative to the Altair top
+  val CalSourceRecord: String = "selectCalMode"
 
   // Names of the ND filter assemblyControl records, relative to the Altair top
   val NgsNdFilterRecord: String = "cc:ngsNDfiltAssembly"
@@ -73,6 +79,9 @@ object AltairChannels {
     wip <- service.getChannel[String](top, s"$WfsInitRecord.A")
     bsp <- service.getChannel[String](top, s"$BeamSplitterRecord.A")
     bsd <- service.getChannel[CadDirective](top, s"$BeamSplitterRecord.DIR")
+    csa <- service.getChannel[String](top, s"$CalSourceRecord.A")
+    csm <- service.getChannel[String](top, s"$CalSourceRecord.MODE")
+    csd <- service.getChannel[CadDirective](top, s"$CalSourceRecord.DIR")
     ngs <- NdFilterParamChannels.build(service, top, NgsNdFilterRecord)
     lgs <- NdFilterParamChannels.build(service, top, LgsNdFilterRecord)
     ul  <- service.getChannel[String](top, s"$UseLwfsRecord.VALA")
@@ -82,5 +91,22 @@ object AltairChannels {
     zp  <- service.getChannel[Int](top, "cc:lgszoomPosition.VALA")
     wpb <- service.getChannel[CarState](top, "cc:wfsposAssembly.BUSY")
     gb  <- service.getChannel[CarState](top, "WfcsCcC.VAL")
-  } yield AltairChannels(t, ulp, wip, bsp, bsd, ngs, lgs, ul, us, zm, zb, zp, wpb, gb)
+  } yield AltairChannels(t,
+                         ulp,
+                         wip,
+                         bsp,
+                         bsd,
+                         csa,
+                         csm,
+                         csd,
+                         ngs,
+                         lgs,
+                         ul,
+                         us,
+                         zm,
+                         zb,
+                         zp,
+                         wpb,
+                         gb
+  )
 }

@@ -115,19 +115,6 @@ object TcsEpicsSystem {
     given Eq[M1Model] = Eq.fromUniversalEquals
   }
 
-  /** Reads an angle written as degrees, minutes and seconds separated by colons, like 45:30:15.5 */
-  private[tcs] def parseDms(s: String): Option[Angle] =
-    s.trim.split(':') match {
-      case Array(d, m, sec) =>
-        (d.trim.toDoubleOption, m.trim.toDoubleOption, sec.trim.toDoubleOption).mapN {
-          (d, m, sec) =>
-            val sign =
-              if (d < 0 || d.toString.startsWith("-") || s.trim.startsWith("-")) -1.0 else 1.0
-            Angle.fromDoubleDegrees(sign * (d.abs + m / 60.0 + sec / 3600.0))
-        }
-      case _                => none
-    }
-
   trait TcsEpics[F[_]] {
     def post(
       timeout: FiniteDuration,
@@ -154,6 +141,7 @@ object TcsEpicsSystem {
     val aoPrepareCmCmd: Command5Channels[F, Double, Double, Double, Double, Double]
     val aoFollowCmd: Command1Channels[F, BinaryOnOff]
     val aoParkCmd: Command1Channels[F, Int]
+    val aoFlattenCmd: Command1Channels[F, Int]
     val rotatorConfigCmd: Command4Channels[F, Double, String, String, Double]
     val originCmd: Command6Channels[F, Double, Double, Double, Double, Double, Double]
     val focusOffsetCmd: Command2Channels[F, Double, Double]
@@ -658,9 +646,11 @@ object TcsEpicsSystem {
           readChannel(channels.telltale, channels.demandElevation)
             .mapRun(
               _.flatMap(v =>
-                parseDms(v).liftTo[F](
-                  new IllegalStateException(s"Cannot read the elevation demand from '$v'")
-                )
+                Angle.fromStringSignedDMS
+                  .getOption(v.trim)
+                  .liftTo[F](
+                    new IllegalStateException(s"Cannot read the elevation demand from '$v'")
+                  )
               )
             )
 
@@ -969,6 +959,8 @@ object TcsEpicsSystem {
 
         override def deployAdc(deploy: Boolean): TcsCommands[F] =
           addParam(tcsEpics.aoDeployAdcCmd.setParam1(deploy.fold("IN", "OUT")))
+
+        override def flatten: TcsCommands[F] = addParam(tcsEpics.aoFlattenCmd.setParam1(1))
 
         override def moveAdc(
           rotator:        Angle,
@@ -1830,6 +1822,9 @@ object TcsEpicsSystem {
     override val aoParkCmd: Command1Channels[F, Int] =
       Command1Channels(channels.telltale, channels.aoPark)
 
+    override val aoFlattenCmd: Command1Channels[F, Int] =
+      Command1Channels(channels.telltale, channels.aoFlatten)
+
     override val aoFieldLensCmd: AoFieldLensCommandChannels[F] =
       AoFieldLensCommandChannels(channels.telltale,
                                  channels.aoFieldLens,
@@ -2433,6 +2428,9 @@ object TcsEpicsSystem {
 
     /** Deploy the atmospheric dispersion corrector, or take it out. */
     def deployAdc(deploy: Boolean): S
+
+    /** Flatten the deformable mirror. */
+    def flatten: S
 
     /**
      * Move the corrector for the given cassegrain rotator position and zenith distance. Without a

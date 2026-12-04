@@ -1181,6 +1181,7 @@ object TcsChannels {
     aoFieldLensPrepare: Channel[F, String],
     aoFollow:           Channel[F, String],
     aoPark:             Channel[F, String],
+    aoFlatten:          Channel[F, String],
     aoDeployAdc:        Channel[F, String],
     aoAdcRotator:       Channel[F, String],
     aoAdcZenithDist:    Channel[F, String],
@@ -1206,6 +1207,7 @@ object TcsChannels {
       aoflp <- service.getChannel[String](tcsTop.value, "aoPrepareCm.F")
       aofo  <- service.getChannel[String](tcsTop.value, "aoFollow.A")
       aopk  <- service.getChannel[String](tcsTop.value, "aoPark.A")
+      aofl2 <- service.getChannel[String](tcsTop.value, "aoFlatten.A")
       adcd  <- service.getChannel[String](tcsTop.value, "aoDeployAdc.A")
       adcr  <- service.getChannel[String](tcsTop.value, "aoMoveAdc.A")
       adcz  <- service.getChannel[String](tcsTop.value, "aoMoveAdc.B")
@@ -1225,6 +1227,7 @@ object TcsChannels {
       aoFieldLensPrepare = aoflp,
       aoFollow = aofo,
       aoPark = aopk,
+      aoFlatten = aofl2,
       aoDeployAdc = adcd,
       aoAdcRotator = adcr,
       aoAdcZenithDist = adcz,

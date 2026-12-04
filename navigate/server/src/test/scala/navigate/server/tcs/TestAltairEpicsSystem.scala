@@ -100,6 +100,9 @@ object TestAltairEpicsSystem {
           ): VerifiedEpics[F, F, ApplyCommandResult] =
             record("beamSplitter")(Focus[State](_.beamSplitter).replace(position.some))
 
+          override def calibrationSourceOff: VerifiedEpics[F, F, ApplyCommandResult] =
+            record("calibrationSourceOff")(identity)
+
           override def ngsNdFilter(
             position: AltairNdFilter,
             timeout:  FiniteDuration

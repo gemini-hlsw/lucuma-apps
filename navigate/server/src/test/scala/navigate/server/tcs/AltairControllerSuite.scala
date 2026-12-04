@@ -14,6 +14,7 @@ import lucuma.core.enums.FieldLens
 import monocle.syntax.all.focus
 import munit.CatsEffectSuite
 import navigate.model.AltairConfig
+import navigate.server.acm.CadDirective
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
@@ -33,6 +34,16 @@ class AltairControllerSuite extends CatsEffectSuite {
       Ref[IO, TestAltairEpicsSystem.State]
     ) => IO[Any]
   )(using munit.Location): Unit =
+    altairScsTest(name)((ctrl, tcs, ao, _) => body(ctrl, tcs, ao))
+
+  private def altairScsTest(name: String)(
+    body: (
+      AltairController[IO],
+      Ref[IO, TestTcsEpicsSystem.State],
+      Ref[IO, TestAltairEpicsSystem.State],
+      Ref[IO, TestScsEpicsSystem.State]
+    ) => IO[Any]
+  )(using munit.Location): Unit =
     test(name)(
       TestControl.executeEmbed(
         Dispatcher.parallel[IO](await = true).use { d =>
@@ -40,11 +51,13 @@ class AltairControllerSuite extends CatsEffectSuite {
           for {
             tcs  <- Ref.of[IO, TestTcsEpicsSystem.State](TestTcsEpicsSystem.defaultState)
             ao   <- Ref.of[IO, TestAltairEpicsSystem.State](TestAltairEpicsSystem.defaultState)
+            scs  <- Ref.of[IO, TestScsEpicsSystem.State](TestScsEpicsSystem.defaultState)
             ctrl <- AltairController.fromEpics[IO](TestAltairEpicsSystem.build(ao),
                                                    TestTcsEpicsSystem.build(tcs),
+                                                   TestScsEpicsSystem.build(scs),
                                                    5.seconds
                     )
-            _    <- body(ctrl, tcs, ao)
+            _    <- body(ctrl, tcs, ao, scs)
           } yield ()
         }
       )
@@ -109,7 +122,89 @@ class AltairControllerSuite extends CatsEffectSuite {
         s <- ao.get
       } yield {
         assertEquals(s.beamSplitter, AltairTestConfig.beamSplitter.some)
-        assertEquals(s.commands, List("ngsNdFilter", "beamSplitter"))
+        assertEquals(s.commands, List("calibrationSourceOff", "ngsNdFilter", "beamSplitter"))
+      }
+  }
+
+  altairScsTest("The M2 deadband is set, also when Altair is not used") { (ctrl, _, ao, scs) =>
+    for {
+      _  <- ctrl.configure(none)
+      s1 <- scs.get
+      s2 <- ao.get
+      _  <- ctrl.configure(config(AltairMode.Ngs).some)
+      s3 <- scs.get
+    } yield {
+      assertEquals(s1.deadband.value, "50.0".some)
+      assertEquals(s1.deadbandDir.value, CadDirective.START.some)
+      assertEquals(s2.commands, Nil)
+      assertEquals(s3.deadband.value, "50.0".some)
+    }
+  }
+
+  altairTest("Altair enables the target filter with the settings that limit the offset speed") {
+    (ctrl, tcs, _) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        s <- tcs.get
+      } yield {
+        assertEquals(s.targetFilter.bandwidth.value, "200.0".some)
+        assertEquals(s.targetFilter.maxVelocity.value, "2.0".some)
+        assertEquals(s.targetFilter.grabRadius.value, "0.1".some)
+        assertEquals(s.targetFilter.shortcircuit.value, "Open".some)
+      }
+  }
+
+  altairTest("LGS with P1 disables the target filter") { (ctrl, tcs, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      _ <- ctrl.configure(config(AltairMode.LgsP1).some)
+      s <- tcs.get
+    } yield assertEquals(s.targetFilter.shortcircuit.value, "Closed".some)
+  }
+
+  altairTest("Restoring the target filter enables it again in NGS") { (ctrl, tcs, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      _ <- tcs.update(_.focus(_.targetFilter.shortcircuit.value).replace("Closed".some))
+      _ <- ctrl.restoreTargetFilter
+      s <- tcs.get
+    } yield assertEquals(s.targetFilter.shortcircuit.value, "Open".some)
+  }
+
+  altairTest("Restoring the target filter keeps it disabled in LGS with P1") { (ctrl, tcs, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.LgsP1).some)
+      _ <- tcs.update(_.focus(_.targetFilter.shortcircuit.value).replace("Open".some))
+      _ <- ctrl.restoreTargetFilter
+      s <- tcs.get
+    } yield assertEquals(s.targetFilter.shortcircuit.value, "Closed".some)
+  }
+
+  altairTest("Restoring the target filter does nothing if Altair is not in use") { (ctrl, tcs, _) =>
+    for {
+      _ <- ctrl.configure(none)
+      _ <- ctrl.restoreTargetFilter
+      s <- tcs.get
+    } yield assertEquals(s.targetFilter.shortcircuit.value, none)
+  }
+
+  altairTest("The target filter is not touched when Altair is not used") { (ctrl, tcs, _) =>
+    for {
+      _ <- ctrl.configure(none)
+      s <- tcs.get
+    } yield assertEquals(s.targetFilter.shortcircuit.value, none)
+  }
+
+  altairTest("The mirror is flattened when Altair is configured, and not otherwise") {
+    (ctrl, tcs, _) =>
+      for {
+        _  <- ctrl.configure(none)
+        s1 <- tcs.get
+        _  <- ctrl.configure(config(AltairMode.Ngs).some)
+        s2 <- tcs.get
+      } yield {
+        assertEquals(s1.aoFlatten.value, none)
+        assertEquals(s2.aoFlatten.value, "1".some)
       }
   }
 
@@ -117,7 +212,7 @@ class AltairControllerSuite extends CatsEffectSuite {
     (ctrl, tcs, _) =>
       for {
         _ <- tcs.update(_.focus(_.aoDemandX.value).replace(1.5.some))
-        _ <- tcs.update(_.focus(_.aoDemandY.value).replace(-2.5.some))
+        _ <- tcs.update(_.focus(_.aoDemandY.value).replace((-2.5).some))
         _ <- ctrl.configure(config(AltairMode.Ngs).some)
         s <- tcs.get
       } yield {
@@ -132,7 +227,7 @@ class AltairControllerSuite extends CatsEffectSuite {
   altairTest("LGS prepares the control matrix with the guide star at the center") { (ctrl, tcs, _) =>
     for {
       _ <- tcs.update(_.focus(_.aoDemandX.value).replace(1.5.some))
-      _ <- tcs.update(_.focus(_.aoDemandY.value).replace(-2.5.some))
+      _ <- tcs.update(_.focus(_.aoDemandY.value).replace((-2.5).some))
       _ <- ctrl.configure(config(AltairMode.Lgs).some)
       s <- tcs.get
     } yield {
@@ -182,14 +277,6 @@ class AltairControllerSuite extends CatsEffectSuite {
         assertEquals(s.aoDeployAdc.value, none)
         assertEquals(as.commands, Nil)
       }
-  }
-
-  test("Elevations are read as degrees, minutes and seconds") {
-    assertEquals(TcsEpicsSystem.parseDms("45:30:15.0").map(_.toDoubleDegrees),
-                 (45.0 + 0.5 + 15.0 / 3600).some
-    )
-    assertEquals(TcsEpicsSystem.parseDms("45.5"), none)
-    assertEquals(TcsEpicsSystem.parseDms("a:b:c"), none)
   }
 
   // REL-4159: the probe must never be commanded in LGS with P1, in either direction
