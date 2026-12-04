@@ -150,7 +150,6 @@ trait ObservationDB {
     type GmosMosAcquisitionType              = enums.GmosMosAcquisitionType
     type GmosGratingOrder                    = enums.GmosGratingOrder
     type GmosDtax                            = enums.GmosDtax
-    type GmosEOffsetting                     = enums.GmosEOffsetting
     type ImagingVariantType                  = enums.ImagingVariantType
     type GmosNorthBuiltinFpu                 = enums.GmosNorthFpu
     type GmosNorthDetector                   = enums.GmosNorthDetector

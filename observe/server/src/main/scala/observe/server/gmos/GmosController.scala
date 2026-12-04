@@ -6,10 +6,10 @@ package observe.server.gmos
 import cats.Show
 import cats.syntax.all.*
 import fs2.Stream
-import lucuma.core.enums.GmosEOffsetting
 import lucuma.core.enums.GmosRoi
 import lucuma.core.enums.GmosXBinning
 import lucuma.core.enums.GmosYBinning
+import lucuma.core.enums.UseElectronicOffsetting
 import lucuma.core.math.Offset
 import lucuma.core.math.Wavelength
 import lucuma.core.refined.numeric.NonZeroInt
@@ -98,14 +98,6 @@ object GmosController {
       case OutOfBeam extends Beam("OutOfBeam")
     }
 
-    type ElectronicOffset = GmosEOffsetting
-
-    object ElectronicOffset {
-
-      def fromBoolean(v: Boolean): ElectronicOffset =
-        if (v) GmosEOffsetting.On else GmosEOffsetting.Off
-    }
-
     sealed trait GmosFPU[T <: GmosSite] extends Product with Serializable
 
 //    case object UnknownFPU extends GmosFPU
@@ -135,7 +127,7 @@ object GmosController {
       stage:               GmosSite.StageMode[T],
       dtaX:                DTAX,
       adc:                 ADC,
-      useElectronicOffset: ElectronicOffset
+      useElectronicOffset: UseElectronicOffsetting
     ) extends CCConfig[T]
 
     final case class CCDReadout(

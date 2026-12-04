@@ -11,8 +11,8 @@ import edu.gemini.epics.acm.CarStateGeneric
 import fs2.Stream
 import lucuma.core.enums.GmosAmpCount
 import lucuma.core.enums.GmosAmpReadMode
-import lucuma.core.enums.GmosEOffsetting
 import lucuma.core.enums.GmosGratingOrder
+import lucuma.core.enums.UseElectronicOffsetting
 import lucuma.core.math.Wavelength
 import lucuma.core.util.TimeSpan
 import mouse.all.*
@@ -88,11 +88,8 @@ trait GmosEncoders {
   given EncodeEpicsValue[Wavelength, Double] =
     EncodeEpicsValue((l: Wavelength) => l.toNanometers.value.value.toDouble)
 
-  given EncodeEpicsValue[ElectronicOffset, Int] =
-    EncodeEpicsValue {
-      case GmosEOffsetting.On  => 1
-      case GmosEOffsetting.Off => 0
-    }
+  given EncodeEpicsValue[UseElectronicOffsetting, Int] =
+    EncodeEpicsValue(_.fold(1, 0))
 
   val InBeamVal: String                             = "IN-BEAM"
   val OutOfBeamVal: String                          = "OUT-OF-BEAM"
@@ -395,7 +392,7 @@ object GmosControllerEpics extends GmosEncoders {
 
       private def setElectronicOffset(
         state: GmosCCEpicsState,
-        e:     ElectronicOffset
+        e:     UseElectronicOffsetting
       ): Option[F[Unit]] =
         applyParam(state.useElectronicOffsetting,
                    encode(e),

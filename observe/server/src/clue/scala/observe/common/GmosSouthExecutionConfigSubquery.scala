@@ -23,9 +23,9 @@ object GmosSouthExecutionConfigSubquery
         detector
         mosPreImaging
         nodAndShuffle {
-          posA $OffsetSubquery
-          posB $OffsetSubquery
-          eOffset
+          telescopeConfigA $TelescopeConfigSubquery
+          telescopeConfigB $TelescopeConfigSubquery
+          useElectronicOffsetting
           shuffleOffset
           shuffleCycles
         }

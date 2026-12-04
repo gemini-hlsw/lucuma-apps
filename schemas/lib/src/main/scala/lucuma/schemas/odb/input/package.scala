@@ -1446,7 +1446,7 @@ extension (ns: GmosNodAndShuffle)
   def toInput: GmosNodAndShuffleInput = GmosNodAndShuffleInput(
     ns.posA.offset.toInput,
     ns.posB.offset.toInput,
-    ns.eOffset,
+    ns.useElectronicOffsetting.value,
     ns.shuffleOffset,
     ns.shuffleCycles
   )
@@ -1470,7 +1470,7 @@ extension (gmosSStatic: gmos.StaticConfig.GmosSouth)
 extension (flamingos2Static: Flamingos2StaticConfig)
   def toInput: Flamingos2StaticInput = Flamingos2StaticInput(
     flamingos2Static.mosPreImaging.assign,
-    flamingos2Static.useElectronicOffsetting.assign
+    flamingos2Static.useElectronicOffsetting.value.assign
   )
 
 extension (igrins2Static: Igrins2StaticConfig)

@@ -83,9 +83,9 @@ object ExecutionVisitsSubquery
   // fragments need to be redeclared where this subquery is used...
   val Fragments = s"""
     fragment nodAndShuffleFields on GmosNodAndShuffle {
-      posA $OffsetSubquery
-      posB $OffsetSubquery
-      eOffset
+      telescopeConfigA $TelescopeConfigSubquery
+      telescopeConfigB $TelescopeConfigSubquery
+      useElectronicOffsetting
       shuffleOffset
       shuffleCycles
     }

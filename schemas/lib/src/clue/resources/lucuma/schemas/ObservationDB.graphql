@@ -1875,15 +1875,6 @@ enum GmosDtax {
   SIX
 }
 
-"""Electronic offsetting"""
-enum GmosEOffsetting {
-  """GmosEOffsetting On"""
-  ON
-
-  """GmosEOffsetting Off"""
-  OFF
-}
-
 """GMOS grating order"""
 enum GmosGratingOrder {
   """GmosGratingOrder Zero"""
@@ -1896,20 +1887,30 @@ enum GmosGratingOrder {
   TWO
 }
 
+"""
+GMOS nod & shuffle configuration.  In each cycle the telescope nods between
+positions A and B while the detector shuffles the charge.
+"""
 type GmosNodAndShuffle {
-  """Offset position A"""
-  posA: Offset!
+  """
+  Nod position A: its offset, whether to guide there and whether it is on the
+  object or on sky.
+  """
+  telescopeConfigA: TelescopeConfig!
 
-  """Offset position B"""
-  posB: Offset!
+  """Nod position B, as for `telescopeConfigA`."""
+  telescopeConfigB: TelescopeConfig!
 
-  """Whether to use electronic offsetting"""
-  eOffset: GmosEOffsetting!
+  """
+  Whether to nod with electronic offsets (moving the guide point of the OIWFS)
+  rather than by moving its probe.
+  """
+  useElectronicOffsetting: Boolean!
 
-  """Shuffle offset"""
+  """Shuffle distance, in unbinned detector rows"""
   shuffleOffset: Int!
 
-  """Shuffle cycles"""
+  """Number of nod cycles in an exposure"""
   shuffleCycles: Int!
 }
 
@@ -1921,8 +1922,8 @@ input GmosNodAndShuffleInput {
   """Offset position B"""
   posB: OffsetInput!
 
-  """Electronic offsetting"""
-  eOffset: GmosEOffsetting!
+  """Whether to use electronic offsetting"""
+  useElectronicOffsetting: Boolean!
 
   """Shuffle offset"""
   shuffleOffset: PosInt!

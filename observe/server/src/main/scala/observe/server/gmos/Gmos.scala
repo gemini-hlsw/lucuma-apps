@@ -11,12 +11,12 @@ import cats.effect.Temporal
 import cats.syntax.all.*
 import eu.timepit.refined.api.Refined.*
 import lucuma.core.enums.GmosAdc
-import lucuma.core.enums.GmosEOffsetting
 import lucuma.core.enums.GmosGratingOrder
 import lucuma.core.enums.GmosRoi
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.LightSinkName
 import lucuma.core.enums.MosPreImaging
+import lucuma.core.enums.UseElectronicOffsetting
 import lucuma.core.math.Wavelength
 import lucuma.core.model.MaskDefinition
 import lucuma.core.model.sequence.gmos.GmosCcdMode
@@ -236,7 +236,10 @@ object Gmos {
             getters.stageMode.get(staticCfg),
             getters.dtax.get(dynamicCfg),
             GmosAdc.Follow,
-            getters.nodAndShuffle.get(staticCfg).map(_.eOffset).getOrElse(GmosEOffsetting.Off)
+            getters.nodAndShuffle
+              .get(staticCfg)
+              .map(_.useElectronicOffsetting)
+              .getOrElse(UseElectronicOffsetting.False)
           )
     }
 
