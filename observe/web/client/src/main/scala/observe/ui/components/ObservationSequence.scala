@@ -511,11 +511,12 @@ object ObservationSequence
                     isEditingScience,
                     remoteReplace(editApi.replaceGnirsSequence)
                   )
-                case ModeSignalToNoise.GnirsImaging(snByFilter)                      =>
+                case ModeSignalToNoise.GnirsImaging(acquisitionSn, snByFilter)       =>
                   GnirsImagingSequenceTable(
                     props.clientMode,
                     props.obsId,
                     config,
+                    acquisitionSn,
                     snByFilter,
                     props.visits,
                     props.executionState.get,

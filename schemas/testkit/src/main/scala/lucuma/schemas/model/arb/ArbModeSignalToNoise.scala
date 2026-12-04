@@ -15,6 +15,7 @@ import lucuma.core.util.TimeSpan
 import lucuma.core.util.arb.ArbEnumerated.given
 import lucuma.core.util.arb.ArbTimeSpan.given
 import lucuma.itc.SignalToNoiseAt
+import lucuma.schemas.model.GnirsAcquisitionItcResult
 import lucuma.schemas.model.GnirsCentralWavelengthItcResult
 import lucuma.schemas.model.ItcResultValues
 import lucuma.schemas.model.ModeSignalToNoise
@@ -115,13 +116,28 @@ trait ArbModeSignalToNoise:
     Cogen[List[(lucuma.core.enums.Flamingos2Filter, ItcResultValues)]].contramap: sn =>
       sn.science.toList
 
+  given Arbitrary[GnirsAcquisitionItcResult] = Arbitrary:
+    for
+      exposureTime <- arbitrary[TimeSpan]
+      values       <- arbitrary[ItcResultValues]
+    yield GnirsAcquisitionItcResult(exposureTime, values)
+
+  given Cogen[GnirsAcquisitionItcResult] =
+    Cogen[(TimeSpan, ItcResultValues)].contramap: r =>
+      (r.exposureTime, r.values)
+
   given Arbitrary[ModeSignalToNoise.GnirsImaging] = Arbitrary:
-    for scienceSN <- arbitrary[Map[lucuma.core.enums.GnirsFilter, ItcResultValues]]
-    yield ModeSignalToNoise.GnirsImaging(scienceSN)
+    for
+      acquisitionSN <- arbitrary[Option[GnirsAcquisitionItcResult]]
+      scienceSN     <- arbitrary[Map[lucuma.core.enums.GnirsFilter, ItcResultValues]]
+    yield ModeSignalToNoise.GnirsImaging(acquisitionSN, scienceSN)
 
   given Cogen[ModeSignalToNoise.GnirsImaging] =
-    Cogen[List[(lucuma.core.enums.GnirsFilter, ItcResultValues)]].contramap: sn =>
-      sn.science.toList
+    Cogen[
+      (Option[GnirsAcquisitionItcResult], List[(lucuma.core.enums.GnirsFilter, ItcResultValues)])
+    ]
+      .contramap: sn =>
+        (sn.acquisition, sn.science.toList)
 
   given Arbitrary[ModeSignalToNoise.GhostIfu] = Arbitrary:
     for

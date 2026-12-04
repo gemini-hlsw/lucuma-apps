@@ -114,3 +114,39 @@ class ModeSignalToNoiseDecoderSuite extends FunSuite:
         assertEquals(acq.signalToNoise, None)
       case other                                               =>
         fail(s"Unexpected decoding result: $other")
+
+  private def gnirsImaging(acquisition: Json): Json =
+    Json.obj(
+      "itcType"                 -> "GNIRS_IMAGING".asJson,
+      "gnirsImagingAcquisition" -> acquisition,
+      "gnirsImagingScience"     -> Json.arr(
+        Json.obj("filter" -> "J".asJson, "results" -> science)
+      )
+    )
+
+  test("GNIRS imaging decodes its acquisition result"):
+    val json = gnirsImaging(
+      Json.obj(
+        "selected" -> Json.obj(
+          "exposureTime"    -> Json.obj("microseconds" -> 5000000L.asJson),
+          "signalToNoiseAt" -> sn(5.0, 20.0),
+          "peakPixel"       -> Json.obj("flux" -> 10.0.asJson, "adu" -> 20.asJson)
+        )
+      )
+    )
+
+    json.as[ModeSignalToNoise] match
+      case Right(ModeSignalToNoise.GnirsImaging(Some(acq), science)) =>
+        assertEquals(acq.exposureTime, 5.secondTimeSpan)
+        assertEquals(acq.values.signalToNoise.map(_.total.value.toBigDecimal.toDouble), Some(20.0))
+        assertEquals(acq.values.peakPixel.map(_.adu), Some(20))
+        assertEquals(science.size, 1)
+      case other                                                     =>
+        fail(s"Unexpected decoding result: $other")
+
+  test("GNIRS imaging decodes a null acquisition as none"):
+    gnirsImaging(Json.Null).as[ModeSignalToNoise] match
+      case Right(ModeSignalToNoise.GnirsImaging(None, science)) =>
+        assertEquals(science.size, 1)
+      case other                                                =>
+        fail(s"Unexpected decoding result: $other")

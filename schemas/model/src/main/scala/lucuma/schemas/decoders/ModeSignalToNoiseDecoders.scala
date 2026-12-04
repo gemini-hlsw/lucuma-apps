@@ -19,6 +19,7 @@ import lucuma.itc.SignalToNoiseAt
 import lucuma.itc.client.json.decoders.given
 import lucuma.odb.json.time.decoder.given
 import lucuma.odb.json.wavelength.decoder.given
+import lucuma.schemas.model.GnirsAcquisitionItcResult
 import lucuma.schemas.model.GnirsCentralWavelengthItcResult
 import lucuma.schemas.model.ItcResultValues
 import lucuma.schemas.model.ModeSignalToNoise
@@ -97,10 +98,27 @@ trait ModeSignalToNoiseDecoders:
       .as[List[(Flamingos2Filter, ItcResultValues)]](using itcTupleListDecoder[Flamingos2Filter])
       .map(m => ModeSignalToNoise.Flamingos2Imaging(m.toMap))
 
-  given Decoder[ModeSignalToNoise.GnirsImaging] = Decoder.instance:
-    _.downField("gnirsImagingScience")
-      .as[List[(GnirsFilter, ItcResultValues)]](using itcTupleListDecoder[GnirsFilter])
-      .map(m => ModeSignalToNoise.GnirsImaging(m.toMap))
+  private val gnirsAcquisitionDecoder: Decoder[GnirsAcquisitionItcResult] =
+    Decoder.instance: c =>
+      val selected = c.downField("selected")
+      for
+        exposureTime <- selected.downField("exposureTime").as[TimeSpan]
+        values       <- itcResultValues(selected)
+      yield GnirsAcquisitionItcResult(exposureTime, values)
+
+  // The query aliases the nullable `ItcGnirsImaging.acquisition`, since GraphQL won't merge it
+  // with the non-null `acquisition` of the spectroscopy types in the same selection.
+  given Decoder[ModeSignalToNoise.GnirsImaging] = Decoder.instance: c =>
+    for
+      acquisition <-
+        c.downField("gnirsImagingAcquisition")
+          .as[Option[GnirsAcquisitionItcResult]](using
+            Decoder.decodeOption(using gnirsAcquisitionDecoder)
+          )
+      science     <-
+        c.downField("gnirsImagingScience")
+          .as[List[(GnirsFilter, ItcResultValues)]](using itcTupleListDecoder[GnirsFilter])
+    yield ModeSignalToNoise.GnirsImaging(acquisition, science.toMap)
 
   given Decoder[ModeSignalToNoise.GhostIfu] = Decoder.instance: c =>
     for

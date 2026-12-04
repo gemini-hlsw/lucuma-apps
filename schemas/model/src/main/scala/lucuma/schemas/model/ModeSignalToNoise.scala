@@ -21,5 +21,9 @@ enum ModeSignalToNoise derives Eq:
   case GmosNorthImaging(science: Map[GmosNorthFilter, ItcResultValues])
   case GmosSouthImaging(science: Map[GmosSouthFilter, ItcResultValues])
   case Flamingos2Imaging(science: Map[Flamingos2Filter, ItcResultValues])
-  case GnirsImaging(science: Map[GnirsFilter, ItcResultValues])
+  // `acquisition` is empty when the ODB has no acquisition ITC result.
+  case GnirsImaging(
+    acquisition: Option[GnirsAcquisitionItcResult],
+    science:     Map[GnirsFilter, ItcResultValues]
+  )
   case GhostIfu(red: ItcResultValues, blue: ItcResultValues)

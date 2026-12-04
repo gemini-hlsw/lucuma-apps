@@ -15,6 +15,7 @@ import lucuma.core.enums.GnirsDecker
 import lucuma.core.enums.GnirsFpuOther
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.ObserveClass
+import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.SequenceType
 import lucuma.core.model.Visit
 import lucuma.core.model.sequence.Step
@@ -177,23 +178,30 @@ extension [D](instrumentConfig: D)
       case _                                                        => false
 
 extension [D](step: Step[D])
+  // A GNIRS acquisition sky frame (the keyhole or slit image, or a Faint sky offset) does not have
+  // the target in it, so it shows no ITC values. Its exposure may still equal the ITC's.
+  private def showsAcquisitionItc: Boolean =
+    step.instrumentConfig.shouldShowAcquisitionSn && (step.instrumentConfig match
+      case GnirsDynamicConfig(decker = _) => step.telescopeConfig.purpose =!= OffsetPurpose.Sky
+      case _                              => true)
+
   // Only acquisitions show saturation; a science step without a signal to noise shows nothing.
   def getSignalToNoise(
     signalToNoise: D => Option[SignalToNoiseValue]
   ): Option[SignalToNoiseValue] =
     step.observeClass match
-      case ObserveClass.Acquisition if step.instrumentConfig.shouldShowAcquisitionSn =>
+      case ObserveClass.Acquisition if step.showsAcquisitionItc =>
         signalToNoise(step.instrumentConfig)
-      case ObserveClass.Science                                                      =>
+      case ObserveClass.Science                                 =>
         signalToNoise(step.instrumentConfig).collect:
           case v @ SignalToNoiseValue.Value(_) => v
-      case _                                                                         =>
+      case _                                                    =>
         none
 
   // The ODB reports no peak pixel flux at all for a saturated source.
   def getPeakPixel(peakPixel: D => Option[PeakPixel]): Option[PeakPixel] =
     val shows = step.observeClass match
-      case ObserveClass.Acquisition => step.instrumentConfig.shouldShowAcquisitionSn
+      case ObserveClass.Acquisition => step.showsAcquisitionItc
       case ObserveClass.Science     => true
       case _                        => false
     Option.when(shows)(peakPixel(step.instrumentConfig)).flatten

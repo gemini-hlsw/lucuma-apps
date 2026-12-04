@@ -80,6 +80,16 @@ object ModeSignalToNoiseSubquery extends GraphQLSubquery.Typed[ObservationDB, Mo
           }
         }
         ... on ItcGnirsImaging {
+          gnirsImagingAcquisition: acquisition {
+            selected {
+              exposureTime $TimeSpanSubquery
+              signalToNoiseAt $SignalToNoiseAtSubquery
+              peakPixel {
+                flux
+                adu
+              }
+            }
+          }
           gnirsImagingScience {
             filter
             results {

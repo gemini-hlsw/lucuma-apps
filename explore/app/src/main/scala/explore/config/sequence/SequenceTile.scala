@@ -619,12 +619,13 @@ object SequenceTile
                           .toOptionView
                           .map: gnirsExecutionView =>
                             signalToNoise match
-                              case ModeSignalToNoise.GnirsImaging(itcPerFilter)                  =>
+                              case ModeSignalToNoise.GnirsImaging(acquisitionItc, itcPerFilter)  =>
                                 GnirsImagingSequenceTable(
                                   visitsViewOpt,
                                   config.static,
                                   gnirsExecutionView.flatAcquisition,
                                   gnirsExecutionView.flatScience,
+                                  acquisitionItc,
                                   itcPerFilter,
                                   isEditEnabled,
                                   props.isEditingAcquisition,
