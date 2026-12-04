@@ -1009,6 +1009,8 @@ extension (b: ObservingMode)
       ObservingModeInput.GhostIfu(o.toInput)
     case o: ObservingMode.ScorpioLongSlit    =>
       ObservingModeInput.ScorpioLongSlit(o.toInput)
+    case ObservingMode.ScorpioImaging        =>
+      ObservingModeInput.ScorpioImaging(ScorpioImagingInput())
     case v: ObservingMode.Visitor            =>
       ObservingModeInput.Visitor:
         VisitorInput(
@@ -1149,6 +1151,9 @@ extension (i: BasicConfiguration)
     case BasicConfiguration.ScorpioLongSlit(fpu)                                                  =>
       ObservingModeInput.ScorpioLongSlit:
         ScorpioLongSlitInput(fpu = fpu.assign)
+    case BasicConfiguration.ScorpioImaging                                                        =>
+      ObservingModeInput.ScorpioImaging:
+        ScorpioImagingInput()
     case BasicConfiguration.GhostIfu(resolutionMode = res,
                                      stepCount = sc,
                                      red = red,

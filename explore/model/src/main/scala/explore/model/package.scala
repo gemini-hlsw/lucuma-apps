@@ -141,8 +141,7 @@ val SupportedInstruments: NonEmptyList[Instrument] =
 
 val SpectroscopyInstruments: NonEmptyList[Instrument] = SupportedInstruments
 
-val ImagingInstruments: NonEmptyList[Instrument] =
-  NonEmptyList.fromListUnsafe(SupportedInstruments.filterNot(_ === Instrument.Scorpio))
+val ImagingInstruments: NonEmptyList[Instrument] = SupportedInstruments
 
 val InstrumentsWithoutItc: NonEmptyList[Instrument] =
   NonEmptyList.of(Instrument.Alopeke, Instrument.Zorro, Instrument.MaroonX, Instrument.Scorpio)

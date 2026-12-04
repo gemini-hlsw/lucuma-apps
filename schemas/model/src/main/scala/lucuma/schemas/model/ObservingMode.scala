@@ -76,6 +76,7 @@ sealed abstract class ObservingMode(val instrument: Option[Instrument])
     case _: ObservingMode.GnirsIfu           => ObservingModeType.GnirsIfu
     case _: ObservingMode.GhostIfu           => ObservingModeType.GhostIfu
     case _: ObservingMode.ScorpioLongSlit    => ObservingModeType.ScorpioLongSlit
+    case ObservingMode.ScorpioImaging        => ObservingModeType.ScorpioImaging
     case v: ObservingMode.Visitor            => v.mode
     case _: ObservingMode.KeckExchange       => ObservingModeType.ExchangeKeck
     case _: ObservingMode.SubaruExchange     => ObservingModeType.ExchangeSubaru
@@ -104,6 +105,7 @@ sealed abstract class ObservingMode(val instrument: Option[Instrument])
     case _: ObservingMode.GnirsIfu           => Site.GN.some
     case _: ObservingMode.GhostIfu           => Site.GS.some
     case _: ObservingMode.ScorpioLongSlit    => Site.GS.some
+    case ObservingMode.ScorpioImaging        => Site.GS.some
     case v: ObservingMode.Visitor            => v.toBasicConfiguration.siteFor
     case _: ObservingMode.KeckExchange       => none
     case _: ObservingMode.SubaruExchange     => none
@@ -186,6 +188,8 @@ sealed abstract class ObservingMode(val instrument: Option[Instrument])
       )
     case s: ObservingMode.ScorpioLongSlit                          =>
       BasicConfiguration.ScorpioLongSlit(s.fpu)
+    case ObservingMode.ScorpioImaging                              =>
+      BasicConfiguration.ScorpioImaging
     case v: ObservingMode.Visitor                                  =>
       BasicConfiguration.Visitor(v.mode, v.centralWavelength, v.agsDiameter, v.scienceFovDiameter)
     case ObservingMode.KeckExchange(keckInstrument, requested)     =>
@@ -245,6 +249,8 @@ object ObservingMode:
             c.downField("ghostIfu").as[GhostIfu]
           .orElse:
             c.downField("scorpioLongSlit").as[ScorpioLongSlit]
+          .orElse:
+            c.downField("scorpioImaging").as[ScorpioImaging.type]
           .orElse:
             c.downField("visitor").as[Visitor]
           .orElse:
@@ -1749,6 +1755,14 @@ object ObservingMode:
         telescopeConfigPresets.retain(explicitTelescopeConfigs, defaultTelescopeConfigs)
       )
 
+  // Placeholder until Explore edits SCORPIO imaging: only records that the mode is set.
+  case object ScorpioImaging extends ObservingMode(Instrument.Scorpio.some):
+    def isCustomized: Boolean = false
+
+    given Decoder[ScorpioImaging.type] = Decoder.instance: c =>
+      if c.value.isNull then DecodingFailure("scorpioImaging is null", c.history).asLeft
+      else ScorpioImaging.asRight
+
   object ScorpioLongSlit:
     given Decoder[ScorpioLongSlit] = deriveDecoder
 
@@ -2604,6 +2618,9 @@ object ObservingMode:
 
   val scorpioLongSlit: Prism[ObservingMode, ScorpioLongSlit] =
     GenPrism[ObservingMode, ScorpioLongSlit]
+
+  val scorpioImaging: Prism[ObservingMode, ScorpioImaging.type] =
+    GenPrism[ObservingMode, ScorpioImaging.type]
 
   val visitor: Prism[ObservingMode, Visitor] =
     GenPrism[ObservingMode, Visitor]

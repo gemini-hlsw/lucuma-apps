@@ -67,6 +67,7 @@ import lucuma.schemas.ObservationDB.Types.GnirsImagingInput
 import lucuma.schemas.ObservationDB.Types.GnirsLongSlitInput
 import lucuma.schemas.ObservationDB.Types.Igrins2LongSlitInput
 import lucuma.schemas.ObservationDB.Types.ObservingModeInput
+import lucuma.schemas.ObservationDB.Types.ScorpioImagingInput
 import lucuma.schemas.ObservationDB.Types.ScorpioLongSlitInput
 import lucuma.schemas.ObservationDB.Types.VisitorInput
 import lucuma.schemas.model.CentralWavelength
@@ -184,6 +185,7 @@ enum ObservingModeSummary derives Order:
     z:       ExposureTimeMode,
     repeats: PosInt
   )                                                        extends ObservingModeSummary
+  case ScorpioImaging                                      extends ObservingModeSummary
   case Visitor(
     mode:               VisitorObservingModeType,
     centralWavelength:  CentralWavelength,
@@ -220,6 +222,7 @@ enum ObservingModeSummary derives Order:
     case GnirsSpectroscopy(fpu = GnirsFpu.Spectroscopy.Ifu(_))  => ObservingModeType.GnirsIfu
     case GhostIfu(_, _, _, _)                                   => ObservingModeType.GhostIfu
     case ScorpioLongSlit(_, _, _, _, _, _)                      => ObservingModeType.ScorpioLongSlit
+    case ScorpioImaging                                         => ObservingModeType.ScorpioImaging
     case Visitor(mode, _, _, _, _, _)                           => mode
     case KeckExchange(_)                                        => ObservingModeType.ExchangeKeck
     case SubaruExchange(_)                                      => ObservingModeType.ExchangeSubaru
@@ -396,6 +399,8 @@ enum ObservingModeSummary derives Order:
           repeats = repeats.assign
         )
       )
+    case ScorpioImaging                                                                    =>
+      ObservingModeInput.ScorpioImaging(ScorpioImagingInput())
     case Visitor(mode,
                  centralWavelength,
                  agsDiameter,
@@ -530,6 +535,8 @@ enum ObservingModeSummary derives Order:
         s"GHOST IFU ${resolutionMode.shortName}\n${steps.value} steps\nBlue: ${blue.summary}\nRed: ${red.summary}"
       case ScorpioLongSlit(fpu, g, r, i, z, repeats)                                         =>
         s"SCORPIO Longslit ${fpu.shortName}\n${repeats.value} repeats\ng: ${g.formatSpec}\nr: ${r.formatSpec}\ni: ${i.formatSpec}\nz: ${z.formatSpec}"
+      case ScorpioImaging                                                                    =>
+        "SCORPIO Imaging"
       case Visitor(VisitorObservingModeType.VisitorNorth, _, _, _, Some(name), _)            =>
         s"Gemini North Visitor: ${name.value}"
       case Visitor(VisitorObservingModeType.VisitorSouth, _, _, _, Some(name), _)            =>
@@ -676,6 +683,8 @@ object ObservingModeSummary:
         GhostIfu(g.resolutionMode, g.stepCount, g.red, g.blue)
       case s: ObservingMode.ScorpioLongSlit    =>
         ScorpioLongSlit(s.fpu, s.g, s.r, s.i, s.z, s.repeats)
+      case ObservingMode.ScorpioImaging        =>
+        ScorpioImaging
       case v: ObservingMode.Visitor            =>
         Visitor(
           v.mode,
@@ -752,6 +761,8 @@ object ObservingModeSummary:
       s"GHOST IFU ${resolutionMode.shortName}"
     case ScorpioLongSlit(fpu = fpu)                                                      =>
       s"SCORPIO Longslit ${fpu.shortName}"
+    case ScorpioImaging                                                                  =>
+      "SCORPIO Imaging"
     case Visitor(VisitorObservingModeType.VisitorNorth, _, _, _, Some(name), _)          =>
       s"Gemini North Visitor: ${name.value}"
     case Visitor(VisitorObservingModeType.VisitorSouth, _, _, _, Some(name), _)          =>

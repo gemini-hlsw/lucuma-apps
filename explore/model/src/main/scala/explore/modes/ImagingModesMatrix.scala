@@ -35,16 +35,22 @@ case class ImagingModeRow(
   val enabled                                                    = SupportedInstruments.contains_(instrumentConfig.instrument)
   val instrumentLabel: String                                    =
     display.withAltairSuffix(instrumentConfig.instrumentLabel, altair)
-  // Alopeke and Zorro rows stand for their whole filter set, given as a comma separated label
+  // Alopeke, Zorro and SCORPIO rows stand for their whole filter set, given as a comma separated
+  // label
   private val visitorFilters: List[(String, Option[FilterType])] =
     instrumentConfig match
-      case ItcInstrumentConfig.GenericImaging(Instrument.Alopeke | Instrument.Zorro, label, _, _) =>
+      case ItcInstrumentConfig.GenericImaging(
+            Instrument.Alopeke | Instrument.Zorro | Instrument.Scorpio,
+            label,
+            _,
+            _
+          ) =>
         label.value
           .split(',')
           .toList
           .map(_.trim)
           .map(f => f -> ImagingModeRow.visitorFilterType.get(f))
-      case _                                                                                      =>
+      case _ =>
         Nil
 
   val filterTypes: Set[FilterType] =

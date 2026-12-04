@@ -15,7 +15,7 @@ import lucuma.schemas.model.ObservingMode
 @GraphQLType("ObservingMode")
 object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, ObservingMode]:
   type VariableDefs =
-    "($includeGmosNorthIfu: Boolean!, $includeGmosSouthIfu: Boolean!, $includeGmosNorthLongSlit: Boolean!, $includeGmosSouthLongSlit: Boolean!, $includeGmosNorthImaging: Boolean!, $includeGmosSouthImaging: Boolean!, $includeGmosNorthMos: Boolean!, $includeGmosSouthMos: Boolean!, $includeFlamingos2LongSlit: Boolean!, $includeFlamingos2Mos: Boolean!, $includeFlamingos2Imaging: Boolean!, $includeGnirsLongSlit: Boolean!, $includeGnirsIfu: Boolean!, $includeGnirsImaging: Boolean!, $includeIgrins2LongSlit: Boolean!, $includeGhostIfu: Boolean!, $includeScorpioLongSlit: Boolean!, $includeVisitor: Boolean!, $includeExchange: Boolean!, $includeDaytimeCalibration: Boolean!)"
+    "($includeGmosNorthIfu: Boolean!, $includeGmosSouthIfu: Boolean!, $includeGmosNorthLongSlit: Boolean!, $includeGmosSouthLongSlit: Boolean!, $includeGmosNorthImaging: Boolean!, $includeGmosSouthImaging: Boolean!, $includeGmosNorthMos: Boolean!, $includeGmosSouthMos: Boolean!, $includeFlamingos2LongSlit: Boolean!, $includeFlamingos2Mos: Boolean!, $includeFlamingos2Imaging: Boolean!, $includeGnirsLongSlit: Boolean!, $includeGnirsIfu: Boolean!, $includeGnirsImaging: Boolean!, $includeIgrins2LongSlit: Boolean!, $includeGhostIfu: Boolean!, $includeScorpioLongSlit: Boolean!, $includeScorpioImaging: Boolean!, $includeVisitor: Boolean!, $includeExchange: Boolean!, $includeDaytimeCalibration: Boolean!)"
 
   override val subquery = gql"""
         {
@@ -496,6 +496,9 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             defaultTelescopeConfigs $SlitTelescopeConfigsSubquery
             explicitTelescopeConfigs $SlitTelescopeConfigsSubquery
             repeats
+          }
+          scorpioImaging @include(if: $$includeScorpioImaging) {
+            channelSelection
           }
           visitor @include(if: $$includeVisitor) {
             mode

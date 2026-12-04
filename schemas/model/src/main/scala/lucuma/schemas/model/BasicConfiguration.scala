@@ -71,6 +71,7 @@ sealed trait BasicConfiguration extends Product with Serializable derives Eq:
     case _: BasicConfiguration.GnirsSpectroscopy  => Site.GN.some
     case BasicConfiguration.Igrins2LongSlit       => Site.GN.some
     case _: BasicConfiguration.ScorpioLongSlit    => Site.GS.some
+    case BasicConfiguration.ScorpioImaging        => Site.GS.some
     case v: BasicConfiguration.Visitor            => v.site.some
     case _: BasicConfiguration.KeckExchange       => none
     case _: BasicConfiguration.SubaruExchange     => none
@@ -93,6 +94,7 @@ sealed trait BasicConfiguration extends Product with Serializable derives Eq:
     case g: BasicConfiguration.GnirsSpectroscopy  => g.gnirsObsModeType
     case BasicConfiguration.Igrins2LongSlit       => ObservingModeType.Igrins2LongSlit
     case _: BasicConfiguration.ScorpioLongSlit    => ObservingModeType.ScorpioLongSlit
+    case BasicConfiguration.ScorpioImaging        => ObservingModeType.ScorpioImaging
     case v: BasicConfiguration.Visitor            => v.mode
     case _: BasicConfiguration.KeckExchange       => ObservingModeType.ExchangeKeck
     case _: BasicConfiguration.SubaruExchange     => ObservingModeType.ExchangeSubaru
@@ -164,6 +166,8 @@ sealed trait BasicConfiguration extends Product with Serializable derives Eq:
       filters.map(_.shortName).toList.mkString(", ").some
     case BasicConfiguration.GnirsImaging(filters = fs)     =>
       fs.map(_.shortName).toList.mkString(", ").some
+    case BasicConfiguration.ScorpioImaging                 =>
+      ScorpioFilter.visible.map(_.shortName).toList.mkString(", ").some
     case _                                                 => none
 
   def agsWavelength: AGSWavelength = this match
@@ -195,6 +199,8 @@ sealed trait BasicConfiguration extends Product with Serializable derives Eq:
       AGSWavelength(Igrins2CentralWavelength)
     case _: BasicConfiguration.ScorpioLongSlit                        =>
       AGSWavelength(ScorpioFilter.R.wavelength)
+    case BasicConfiguration.ScorpioImaging                            =>
+      AGSWavelength(ScorpioFilter.visible.maximumBy(_.wavelength).wavelength)
     case BasicConfiguration.GhostIfu(_, _, _, _, _)                   =>
       AGSWavelength(GhostCentralWavelength)
     case gnirs: BasicConfiguration.GnirsSpectroscopy                  =>
@@ -237,6 +243,8 @@ sealed trait BasicConfiguration extends Product with Serializable derives Eq:
       Igrins2CentralWavelength
     case _: BasicConfiguration.ScorpioLongSlit                        =>
       ScorpioFilter.R.wavelength
+    case BasicConfiguration.ScorpioImaging                            =>
+      ScorpioFilter.visible.minimumBy(_.wavelength).wavelength
     case BasicConfiguration.GhostIfu(_, _, _, _, _)                   =>
       GhostCentralWavelength
     case gnirs: BasicConfiguration.GnirsSpectroscopy                  =>
@@ -325,6 +333,8 @@ object BasicConfiguration:
             c.downField("ghostIfu").as[GhostIfu]
           .orElse:
             c.downField("scorpioLongSlit").as[ScorpioLongSlit]
+          .orElse:
+            c.downField("scorpioImaging").as[ScorpioImaging.type]
           .orElse:
             c.downField("visitor").as[Visitor]
           .orElse:
@@ -489,6 +499,12 @@ object BasicConfiguration:
       else Igrins2LongSlit.asRight
 
   case class ScorpioLongSlit(fpu: ScorpioFpu) extends BasicConfiguration derives Eq
+
+  // Always uses every visible channel, so there is nothing to carry.
+  case object ScorpioImaging extends BasicConfiguration derives Eq:
+    given Decoder[ScorpioImaging.type] = Decoder.instance: c =>
+      if c.value.isNull then DecodingFailure("scorpioImaging is null", c.history).asLeft
+      else ScorpioImaging.asRight
 
   object ScorpioLongSlit:
     given Decoder[ScorpioLongSlit] = Decoder.instance: c =>
@@ -704,6 +720,9 @@ object BasicConfiguration:
 
   val scorpioLongSlit: Prism[BasicConfiguration, ScorpioLongSlit] =
     GenPrism[BasicConfiguration, ScorpioLongSlit]
+
+  val scorpioImaging: Prism[BasicConfiguration, ScorpioImaging.type] =
+    GenPrism[BasicConfiguration, ScorpioImaging.type]
 
   val visitor: Prism[BasicConfiguration, Visitor] =
     GenPrism[BasicConfiguration, Visitor]

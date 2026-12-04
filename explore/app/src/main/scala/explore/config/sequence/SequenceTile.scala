@@ -697,8 +697,10 @@ object SequenceTile
   // The ODB rejects the ITC query for modes without an ITC, failing the whole sequence query.
   private def includeItc(props: SequenceTile): Boolean =
     props.basicConfiguration match
-      case Some(_: BasicConfiguration.ScorpioLongSlit) => false
-      case _                                           => props.calibrationRole.forall(_.needsITC)
+      case Some(_: BasicConfiguration.ScorpioLongSlit) | Some(BasicConfiguration.ScorpioImaging) =>
+        false
+      case _                                                                                     =>
+        props.calibrationRole.forall(_.needsITC)
 
   private def customizedTooltip(sequences: List[SequenceType]): String =
     sequences match

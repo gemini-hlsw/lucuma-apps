@@ -1958,6 +1958,7 @@ trait ArbObservingMode {
       arbitrary[ObservingMode.GnirsIfu],
       arbitrary[ObservingMode.GhostIfu],
       arbitrary[ObservingMode.ScorpioLongSlit],
+      Gen.const(ObservingMode.ScorpioImaging),
       arbitrary[ObservingMode.Visitor],
       arbitrary[ObservingMode.KeckExchange],
       arbitrary[ObservingMode.SubaruExchange],
@@ -2001,7 +2002,7 @@ trait ArbObservingMode {
                                     Either[ObservingMode.GmosNorthIfu,
                                            Either[ObservingMode.GmosSouthIfu, Either[
                                              ObservingMode.DaytimeCalibration,
-                                             ObservingMode.ScorpioLongSlit
+                                             Either[ObservingMode.ScorpioLongSlit, Unit]
                                            ]]
                                     ]
                                   ]
@@ -2056,7 +2057,9 @@ trait ArbObservingMode {
         case d: ObservingMode.DaytimeCalibration =>
           d.asLeft.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
         case s: ObservingMode.ScorpioLongSlit    =>
-          s.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
+          s.asLeft.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
+        case ObservingMode.ScorpioImaging        =>
+          ().asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
       }
 }
 

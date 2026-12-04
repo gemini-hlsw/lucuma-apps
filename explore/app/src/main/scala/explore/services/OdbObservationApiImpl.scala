@@ -513,6 +513,7 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
         includeGnirsIfu = flags.gnirsIfu,
         includeGhostIfu = flags.ghostIfu,
         includeScorpioLongSlit = flags.scorpioLongSlit,
+        includeScorpioImaging = flags.scorpioImaging,
         includeVisitor = flags.visitor,
         includeExchange = flags.exchange,
         includeDaytimeCalibration = flags.daytimeCalibration
@@ -585,6 +586,7 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
     gnirsIfu:           Boolean = false,
     ghostIfu:           Boolean = false,
     scorpioLongSlit:    Boolean = false,
+    scorpioImaging:     Boolean = false,
     visitor:            Boolean = false,
     exchange:           Boolean = false,
     daytimeCalibration: Boolean = false
@@ -666,7 +668,7 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
       case ObservingModeType.ScorpioLongSlit                                 =>
         ModeViewFlags(scorpioLongSlit = true)
       case ObservingModeType.ScorpioImaging                                  =>
-        ModeViewFlags()
+        ModeViewFlags(scorpioImaging = true)
       case ObservingModeType.ExchangeKeck | ObservingModeType.ExchangeSubaru =>
         ModeViewFlags(exchange = true)
       case ObservingModeType.AlopekeSpeckle | ObservingModeType.AlopekeWideField |
@@ -705,6 +707,7 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
             includeGnirsIfu = flags.gnirsIfu,
             includeGhostIfu = flags.ghostIfu,
             includeScorpioLongSlit = flags.scorpioLongSlit,
+            includeScorpioImaging = flags.scorpioImaging,
             includeVisitor = flags.visitor,
             includeExchange = flags.exchange,
             includeDaytimeCalibration = flags.daytimeCalibration

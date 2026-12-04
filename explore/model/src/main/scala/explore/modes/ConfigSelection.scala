@@ -225,6 +225,8 @@ final case class ConfigSelection private (configs: List[InstrumentConfigAndItcRe
             case Some(ImagingCapability.WideField) => VisitorObservingModeType.AlopekeWideField
             case _                                 => VisitorObservingModeType.AlopekeSpeckle
         )
+      case ItcInstrumentConfig.GenericImaging(i = Instrument.Scorpio)               =>
+        BasicConfiguration.ScorpioImaging.some
       case ItcInstrumentConfig.GenericImaging(Instrument.Zorro, _, _, capability)   =>
         ConfigSelection.residentVisitorConfiguration(
           capability match

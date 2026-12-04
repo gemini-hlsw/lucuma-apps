@@ -126,6 +126,9 @@ object BasicConfigurationSubquery extends GraphQLSubquery.Typed[ObservationDB, B
           scorpioLongSlit {
             fpu
           }
+          scorpioImaging {
+            channelSelection
+          }
           visitor {
             mode
             centralWavelength $WavelengthSubquery
