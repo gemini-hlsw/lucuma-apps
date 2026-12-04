@@ -50,7 +50,7 @@ object Versions {
   val otel4s                 = "1.2.0"
   val otel4sSdk              = "0.19.5"
   val pprint                 = "0.9.6"
-  val pureConfig             = "0.17.11"
+  val pureConfig             = "0.17.12"
   val sbtBuildInfo           = "0.14.0"
   val sbtLucuma              = "0.16.11"
   val sbtRevolver            = "0.10.0"
