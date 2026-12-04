@@ -13,6 +13,7 @@ import crystal.react.*
 import crystal.react.hooks.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.core.enums.Instrument
 import lucuma.core.model.Observation
 import lucuma.react.common.ReactFnComponent
 import lucuma.react.common.ReactFnProps
@@ -39,7 +40,10 @@ case class ObservationSyncer(
 object ObservationSyncer
     extends ReactFnComponent[ObservationSyncer](props =>
       def includeItc(obsId: Observation.Id, obsMap: Map[Observation.Id, ObsSummary]): Boolean =
-        obsMap.get(obsId).flatMap(_.calibrationRole).needsITC
+        // The ODB rejects ITC queries for Scorpio
+        obsMap
+          .get(obsId)
+          .forall(o => o.calibrationRole.needsITC && o.instrument =!= Instrument.Scorpio)
 
       def updateSequence(
         obsId:       Observation.Id,
