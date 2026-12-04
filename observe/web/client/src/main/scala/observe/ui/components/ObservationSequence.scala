@@ -559,5 +559,10 @@ object ObservationSequence
                     remoteReplace(editApi.replaceGnirsSequence)
                   )
                 case _                                                               => mismatchError
+          case SequenceData(InstrumentExecutionConfig.Scorpio(_), _)                =>
+            Message(
+              text = "Scorpio sequences are not supported yet.",
+              severity = Message.Severity.Warning
+            )
           case _                                                                    => mismatchError
     )

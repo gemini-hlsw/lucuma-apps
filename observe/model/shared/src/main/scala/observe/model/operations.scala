@@ -91,6 +91,16 @@ object operations:
         case Exposure => List(Operations.AbortExposure)
         case _        => Nil
 
+  private object ScorpioSupportedOperations extends SupportedOperations:
+    def apply(
+      level:           OperationLevel,
+      isObservePaused: Boolean,
+      isMultiLevel:    Boolean
+    ): List[Operations] =
+      level match
+        case Exposure => List(Operations.AbortExposure)
+        case _        => Nil
+
   private object NiriSupportedOperations extends SupportedOperations:
     def apply(
       level:           OperationLevel,
@@ -125,6 +135,7 @@ object operations:
     Instrument.GmosNorth  -> GmosSupportedOperations,
     Instrument.Gnirs      -> GnirsSupportedOperations,
     Instrument.Igrins2    -> Igrins2SupportedOperations,
+    Instrument.Scorpio    -> ScorpioSupportedOperations,
     Instrument.Niri       -> NiriSupportedOperations,
     Instrument.Gsaoi      -> GsaoiSupportedOperations
   )

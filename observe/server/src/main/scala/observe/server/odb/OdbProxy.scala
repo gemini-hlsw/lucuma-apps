@@ -95,6 +95,8 @@ object OdbProxy {
         config.gnirs.map(c => steps(false, stepsOf(c.acquisition) ++ stepsOf(c.science)))
       case Instrument.Ghost      =>
         config.ghost.map(c => steps(false, stepsOf(c.science)))
+      case Instrument.Scorpio    =>
+        config.scorpio.map(c => steps(false, stepsOf(c.science)))
       case _                     => none
 
   def apply[F[_]](
@@ -172,6 +174,12 @@ object OdbProxy {
                 .query(oid, futureLimit)
                 .raiseGraphQLErrors
                 .map(_.executionConfig.flatMap(_.ghost))
+          case Instrument.Scorpio    =>
+            readingConfig(oid):
+              ScorpioExecutionQuery[F]
+                .query(oid, futureLimit)
+                .raiseGraphQLErrors
+                .map(_.executionConfig.flatMap(_.scorpio))
           case other                 =>
             F.raiseError:
               ObserveFailure.Unexpected(s"OdbProxy: $other cannot execute sequences")
@@ -206,7 +214,8 @@ object OdbProxy {
               includeFlamingos2 = instrument === Instrument.Flamingos2,
               includeIgrins2 = instrument === Instrument.Igrins2,
               includeGnirs = instrument === Instrument.Gnirs,
-              includeGhost = instrument === Instrument.Ghost
+              includeGhost = instrument === Instrument.Ghost,
+              includeScorpio = instrument === Instrument.Scorpio
             )
             .raiseGraphQLErrors
             .flatMap: data =>

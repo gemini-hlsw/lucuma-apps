@@ -15,6 +15,7 @@ import lucuma.core.model.sequence.ghost.GhostDynamicConfig
 import lucuma.core.model.sequence.gmos
 import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
+import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
 import observe.model.Subsystem
 import observe.model.SubsystemOverrides
 import observe.model.dhs.DataId
@@ -51,6 +52,8 @@ sealed trait StepGen[F[_]]:
         case (a: StepGen.Gnirs[F], b: StepGen.Gnirs[F])           =>
           a.instConfig === b.instConfig
         case (a: StepGen.Ghost[F], b: StepGen.Ghost[F])           =>
+          a.instConfig === b.instConfig
+        case (a: StepGen.Scorpio[F], b: StepGen.Scorpio[F])       =>
           a.instConfig === b.instConfig
         case _                                                    =>
           false)
@@ -175,3 +178,19 @@ object StepGen:
     breakpoint:      Breakpoint
   ) extends StepGen[F]:
     type D = GhostDynamicConfig
+
+  case class Scorpio[F[_]](
+    atomId:          Atom.Id,
+    sequenceType:    SequenceType,
+    id:              Step.Id,
+    dataId:          DataId,
+    subsystems:      Set[Subsystem],
+    obsControl:      SubsystemOverrides => InstrumentHandler.ObserveControl[F],
+    generator:       StepActionsGen[F],
+    instConfig:      ScorpioDynamicConfig,
+    config:          StepConfig,
+    kind:            StepKind,
+    telescopeConfig: CoreTelescopeConfig,
+    breakpoint:      Breakpoint
+  ) extends StepGen[F]:
+    type D = ScorpioDynamicConfig

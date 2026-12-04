@@ -47,7 +47,7 @@ private[server] abstract class AbstractGiapiInstrumentController[F[_]: Sync, CFG
   def name: String
   def configuration(config: CFG): F[Configuration]
 
-  private def adaptGiapiError: PartialFunction[Throwable, ObserveFailure] = {
+  protected def adaptGiapiError: PartialFunction[Throwable, ObserveFailure] = {
     // The GMP sends these cryptic messages but we can do better
     case CommandResultException(_, "Message cannot be null") =>
       Execution("Unhandled Apply command")

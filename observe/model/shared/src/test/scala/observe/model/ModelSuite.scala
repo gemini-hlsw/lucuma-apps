@@ -14,6 +14,7 @@ import lucuma.core.util.arb.ArbGid.given
 import lucuma.core.util.arb.ArbNewType.given
 import observe.model.GmosParameters.*
 import observe.model.arb.ArbClientConfig.given
+import observe.model.arb.ArbInstrumentDynamicConfig.given
 import observe.model.arb.ArbStepProgress.given
 import observe.model.arb.ObserveModelArbitraries.given
 import observe.model.arb.all.given
@@ -53,6 +54,8 @@ class ModelSuite extends munit.DisciplineSuite:
   checkAll("Eq[Notification]", EqTests[Notification].eqv)
   checkAll("Eq[UserPrompt]", EqTests[UserPrompt].eqv)
   checkAll("Eq[UserPrompt.TargetCheckOverride]", EqTests[UserPrompt.TargetCheckOverride].eqv)
+  checkAll("Eq[InstrumentDynamicConfig]", EqTests[InstrumentDynamicConfig].eqv)
+  checkAll("Codec[InstrumentDynamicConfig]", CodecTests[InstrumentDynamicConfig].codec)
   checkAll("Eq[StepProgress]", EqTests[StepProgress].eqv)
   checkAll("Eq[ObservationProgress]", EqTests[ObservationProgress].eqv)
   checkAll("Codec[ObservationProgress]", CodecTests[ObservationProgress].codec)
