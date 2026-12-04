@@ -1408,6 +1408,15 @@ def npmPublishForDir(dir: String) = Def.task {
   streams.value.log.info(s"Published NPM package from ${publishDir}")
 }
 
+// sbt-typelevel still emits `status-success`, which Mergify retires on 2027-02-24.
+ThisBuild / mergifySuccessConditions ~= (_.map {
+  case org.typelevel.sbt.mergify.MergifyCondition.Custom(c) =>
+    org.typelevel.sbt.mergify.MergifyCondition.Custom(
+      c.replace("status-success=", "check-success=")
+    )
+  case other                                                => other
+})
+
 ThisBuild / mergifyLabelPaths :=
   Map(
     "schemas"  -> baseDirectory.value / "schemas",
