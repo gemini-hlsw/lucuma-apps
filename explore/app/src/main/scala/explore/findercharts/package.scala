@@ -45,11 +45,11 @@ def finderChartsSelector(
   obsAttachmentIds: SortedSet[Attachment.Id],
   selected:         View[Option[Attachment.Id]]
 ): VdomNode =
+  val finderCharts = FinderChartsAttachmentUtils.validAttachments(obsAttachments, obsAttachmentIds)
   FormDropdownOptional(
     id = "attachment-selector".refined,
-    placeholder = if (obsAttachmentIds.nonEmpty) "Select finder chart" else "No finder charts",
-    options = FinderChartsAttachmentUtils
-      .validAttachments(obsAttachments, obsAttachmentIds)
+    placeholder = if (finderCharts.nonEmpty) "Select finder chart" else "No finder charts",
+    options = finderCharts
       .map(_._2)
       .map { attachment =>
         new SelectItem[Attachment](value = attachment, label = attachment.fileName.value)
@@ -68,7 +68,7 @@ def attachmentSelector(
   added:         UseState[Option[Attachment.Id]],
   chartSelector: View[ChartSelector],
   readOnly:      Boolean
-): VdomNode =
+): TagMod =
   <.div(ExploreStyles.FinderChartsSelectorSection)(
     Button(
       severity = Button.Severity.Secondary,

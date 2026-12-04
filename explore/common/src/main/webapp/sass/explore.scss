@@ -5066,8 +5066,19 @@ a.explore-upgrade-link {
   border: 0.1px dotted var(--under-tab-border-color);
 }
 
+.finder-charts-title-section {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+
+  .finder-charts-tile-title {
+    flex: 0 0 auto;
+  }
+}
+
 .finder-charts-selector-section {
   display: flex;
+  flex: 1 1 0;
   justify-content: center;
 
   .p-dropdown {

@@ -125,17 +125,13 @@ object FinderChartsTile
               .getOrEmpty
         action        <- useStateView(Action.None)
       yield
+        val finderCount: Int =
+          validAttachments(props.attachments.get, props.attachmentIds.get).size
+
+        // The count is always shown next to the tile name, the selector only if not minimized
         val title =
-          if (tileSize.isMinimized) {
-            // If minimized only indicate if there is a chart
-            val count = props.attachmentIds.get.size
-            val msg   = props.attachments.get.toList match {
-              case Nil => "(0)"
-              case _   => s"($count)"
-            }
-            <.div(ExploreStyles.FinderChartsTileTitle, msg)
-          } else
-            // If normal size show the selector
+          <.div(ExploreStyles.FinderChartsTitleSection)(
+            <.div(ExploreStyles.FinderChartsTileTitle, s"($finderCount)"),
             attachmentSelector(
               props.programId,
               props.attachmentIds,
@@ -145,7 +141,8 @@ object FinderChartsTile
               added,
               chartSelector,
               props.readonly
-            )
+            ).unless(tileSize.isMinimized)
+          )
 
         val transforms: List[String] = transform.get.calcTransform
 

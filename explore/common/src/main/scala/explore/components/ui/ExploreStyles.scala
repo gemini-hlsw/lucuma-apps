@@ -206,6 +206,7 @@ object ExploreStyles:
   val FinderChartsLoadProgress: Css  = Css("finder-charts-table-progress")
   val FinderChartsBackground: Css    = Css("finder-charts-background")
 
+  val FinderChartsTitleSection: Css    = Css("finder-charts-title-section")
   val FinderChartsSelectorSection: Css = Css("finder-charts-selector-section")
 
   val DraggingOver: Css = Css("dragging-over")
