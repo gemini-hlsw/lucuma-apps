@@ -10,6 +10,10 @@ import navigate.model.AltairConfig
 import navigate.model.enums.AltairBeamSplitter
 
 object AltairTestConfig {
+  val guideStarMagnitude: Double       = 11.0
+  val seeing: Double                   = 0.2
+  val windSpeed: Double                = 5.0
+  val beamSplitter: AltairBeamSplitter = AltairBeamSplitter.Bs8505000
 
   /** An Altair configuration for tests, with the parameters the tests don't care about fixed. */
   def apply(
@@ -22,10 +26,10 @@ object AltairTestConfig {
       mode,
       fieldLens,
       ndFilter,
-      guideStarMagnitude = 11.0,
-      seeing = 0.2,
-      windSpeed = 5.0,
-      beamSplitter = AltairBeamSplitter.Bs8505000,
+      guideStarMagnitude = guideStarMagnitude,
+      seeing = seeing,
+      windSpeed = windSpeed,
+      beamSplitter = beamSplitter,
       deployAdc = true,
       adjustAdc = true,
       force = force

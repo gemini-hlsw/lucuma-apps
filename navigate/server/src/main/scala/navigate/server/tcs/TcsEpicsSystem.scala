@@ -115,6 +115,19 @@ object TcsEpicsSystem {
     given Eq[M1Model] = Eq.fromUniversalEquals
   }
 
+  /** Reads an angle written as degrees, minutes and seconds separated by colons, like 45:30:15.5 */
+  private[tcs] def parseDms(s: String): Option[Angle] =
+    s.trim.split(':') match {
+      case Array(d, m, sec) =>
+        (d.trim.toDoubleOption, m.trim.toDoubleOption, sec.trim.toDoubleOption).mapN {
+          (d, m, sec) =>
+            val sign =
+              if (d < 0 || d.toString.startsWith("-") || s.trim.startsWith("-")) -1.0 else 1.0
+            Angle.fromDoubleDegrees(sign * (d.abs + m / 60.0 + sec / 3600.0))
+        }
+      case _                => none
+    }
+
   trait TcsEpics[F[_]] {
     def post(
       timeout: FiniteDuration,
@@ -136,6 +149,9 @@ object TcsEpicsSystem {
     val programIdCmd: ProgramIdCommandChannels[F]
     val aoUseCmd: Command1Channels[F, BinaryYesNo]
     val aoFieldLensCmd: AoFieldLensCommandChannels[F]
+    val aoDeployAdcCmd: Command1Channels[F, String]
+    val aoMoveAdcCmd: Command4Channels[F, Double, Double, Double, String]
+    val aoPrepareCmCmd: Command5Channels[F, Double, Double, Double, Double, Double]
     val aoFollowCmd: Command1Channels[F, BinaryOnOff]
     val aoParkCmd: Command1Channels[F, Int]
     val rotatorConfigCmd: Command4Channels[F, Double, String, String, Double]
@@ -363,6 +379,13 @@ object TcsEpicsSystem {
     def enclosureAppliedState: EnclosureAppliedState[F]
     def azimuthDemand: VerifiedEpics[F, F, AzimuthAngle]
     def rotatorDemand: VerifiedEpics[F, F, RotatorAngle]
+
+    /** The elevation the mount is going to */
+    def elevationDemand: VerifiedEpics[F, F, Angle]
+
+    /** The position of the Altair guide star, as the TCS calculates it */
+    def aoDemandX: VerifiedEpics[F, F, Double]
+    def aoDemandY: VerifiedEpics[F, F, Double]
   }
 
   object TcsStatus {
@@ -630,6 +653,22 @@ object TcsEpicsSystem {
 
         override def rotatorDemand: VerifiedEpics[F, F, RotatorAngle] =
           readChannel(channels.telltale, channels.demandRotator).map(RotatorAngle.fromDoubleDegrees)
+
+        override def elevationDemand: VerifiedEpics[F, F, Angle] =
+          readChannel(channels.telltale, channels.demandElevation)
+            .mapRun(
+              _.flatMap(v =>
+                parseDms(v).liftTo[F](
+                  new IllegalStateException(s"Cannot read the elevation demand from '$v'")
+                )
+              )
+            )
+
+        override def aoDemandX: VerifiedEpics[F, F, Double] =
+          readChannel(channels.telltale, channels.aoDemandX)
+
+        override def aoDemandY: VerifiedEpics[F, F, Double] =
+          readChannel(channels.telltale, channels.aoDemandY)
 
         override def instrAA: VerifiedEpics[F, F, Angle] =
           readChannel(channels.telltale, channels.instrAA).map(Angle.fromDoubleDegrees)
@@ -927,6 +966,42 @@ object TcsEpicsSystem {
 
         override def fieldLens(v: FieldLens): TcsCommands[F] =
           addParam(tcsEpics.aoFieldLensCmd(v))
+
+        override def deployAdc(deploy: Boolean): TcsCommands[F] =
+          addParam(tcsEpics.aoDeployAdcCmd.setParam1(deploy.fold("IN", "OUT")))
+
+        override def moveAdc(
+          rotator:        Angle,
+          zenithDistance: Angle,
+          wavelength:     Option[Wavelength],
+          adjust:         Boolean
+        ): TcsCommands[F] = {
+          val cmd = tcsEpics.aoMoveAdcCmd
+          addParam(
+            List(
+              cmd.setParam1(rotator.toDoubleDegrees).some,
+              cmd.setParam2(zenithDistance.toDoubleDegrees).some,
+              wavelength.map(w =>
+                cmd.setParam3(Wavelength.decimalNanometers.reverseGet(w).doubleValue)
+              ),
+              cmd.setParam4(adjust.fold("ON", "OFF")).some
+            ).flattenOption.reduce(_ *> _)
+          )
+        }
+
+        override def prepareControlMatrix(
+          x:         Double,
+          y:         Double,
+          seeing:    Double,
+          magnitude: Double,
+          windSpeed: Double
+        ): TcsCommands[F] = {
+          val cmd = tcsEpics.aoPrepareCmCmd
+          addParam(
+            cmd.setParam1(x) *> cmd.setParam2(y) *> cmd.setParam3(seeing) *>
+              cmd.setParam4(magnitude) *> cmd.setParam5(windSpeed)
+          )
+        }
       }
 
     override val aoProbeCommands: AoProbeCommands[F, TcsCommands[F]] =
@@ -1761,6 +1836,28 @@ object TcsEpicsSystem {
                                  channels.aoFieldLensPrepare
       )
 
+    override val aoDeployAdcCmd: Command1Channels[F, String] =
+      Command1Channels(channels.telltale, channels.aoDeployAdc)
+
+    override val aoMoveAdcCmd: Command4Channels[F, Double, Double, Double, String] =
+      Command4Channels(
+        channels.telltale,
+        channels.aoAdcRotator,
+        channels.aoAdcZenithDist,
+        channels.aoAdcWavelength,
+        channels.aoAdcAdjust
+      )
+
+    override val aoPrepareCmCmd: Command5Channels[F, Double, Double, Double, Double, Double] =
+      Command5Channels(
+        channels.telltale,
+        channels.aoCmX,
+        channels.aoCmY,
+        channels.aoCmSeeing,
+        channels.aoCmMagnitude,
+        channels.aoCmWindSpeed
+      )
+
     override val programIdCmd: ProgramIdCommandChannels[F] =
       ProgramIdCommandChannels(channels.telltale, channels.programId)
 
@@ -2333,6 +2430,33 @@ object TcsEpicsSystem {
     /** Tell the TCS whether it is used with Altair. */
     def useAo(v:     Boolean): S
     def fieldLens(v: FieldLens): S
+
+    /** Deploy the atmospheric dispersion corrector, or take it out. */
+    def deployAdc(deploy: Boolean): S
+
+    /**
+     * Move the corrector for the given cassegrain rotator position and zenith distance. Without a
+     * wavelength, the one the TCS has is kept. With `adjust` it follows the changes in the zenith
+     * distance during the exposure.
+     */
+    def moveAdc(
+      rotator:        Angle,
+      zenithDistance: Angle,
+      wavelength:     Option[Wavelength],
+      adjust:         Boolean
+    ): S
+
+    /**
+     * Prepare the control matrix for the position of the guide star, the seeing, the magnitude of
+     * the guide star and the wind speed. The field lens flag is set with the field lens position.
+     */
+    def prepareControlMatrix(
+      x:         Double,
+      y:         Double,
+      seeing:    Double,
+      magnitude: Double,
+      windSpeed: Double
+    ): S
   }
 
   /** Commands for the Altair AOWFS probe, which are executed by the TCS. */

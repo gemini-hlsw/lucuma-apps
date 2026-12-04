@@ -10,6 +10,7 @@ import lucuma.core.enums.AltairNdFilter
 import monocle.Focus
 import navigate.epics.VerifiedEpics
 import navigate.epics.VerifiedEpics.VerifiedEpics
+import navigate.model.enums.AltairBeamSplitter
 import navigate.server.ApplyCommandResult
 
 import scala.concurrent.duration.FiniteDuration
@@ -30,6 +31,7 @@ object TestAltairEpicsSystem {
     busy:            Boolean,
     useLaserWfs:     Option[Boolean],
     initWfs:         Option[Boolean],
+    beamSplitter:    Option[AltairBeamSplitter],
     ngsNdFilter:     Option[AltairNdFilter],
     lgsNdFilter:     Option[AltairNdFilter],
     commands:        List[String]
@@ -45,6 +47,7 @@ object TestAltairEpicsSystem {
     busy = false,
     useLaserWfs = none,
     initWfs = none,
+    beamSplitter = none,
     ngsNdFilter = none,
     lgsNdFilter = none,
     commands = Nil
@@ -91,6 +94,11 @@ object TestAltairEpicsSystem {
             timeout: FiniteDuration
           ): VerifiedEpics[F, F, ApplyCommandResult] =
             record("initWfs")(Focus[State](_.initWfs).replace(laser.some))
+
+          override def beamSplitter(
+            position: AltairBeamSplitter
+          ): VerifiedEpics[F, F, ApplyCommandResult] =
+            record("beamSplitter")(Focus[State](_.beamSplitter).replace(position.some))
 
           override def ngsNdFilter(
             position: AltairNdFilter,

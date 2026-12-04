@@ -12,8 +12,11 @@ import eu.timepit.refined.types.string.NonEmptyString
 import lucuma.core.enums.AltairNdFilter
 import mouse.boolean.*
 import navigate.epics.EpicsService
+import navigate.epics.VerifiedEpics
 import navigate.epics.VerifiedEpics.*
+import navigate.model.enums.AltairBeamSplitter
 import navigate.server.ApplyCommandResult
+import navigate.server.acm.CadDirective
 import navigate.server.acm.CarState
 import navigate.server.acm.TaskControlCommand
 import navigate.server.acm.writeCadParam
@@ -68,6 +71,12 @@ object AltairEpicsSystem {
     /** Initialize the wavefront sensor, laser or natural */
     def initWfs(laser: Boolean, timeout: FiniteDuration): VerifiedEpics[F, F, ApplyCommandResult]
 
+    /**
+     * Select the beam splitter. It is a CAD record without a completion status, so, as in TCC, it
+     * only starts the movement and does not wait for it.
+     */
+    def beamSplitter(position: AltairBeamSplitter): VerifiedEpics[F, F, ApplyCommandResult]
+
     /** Move the neutral density filter of the natural guide star wavefront sensor */
     def ngsNdFilter(
       position: AltairNdFilter,
@@ -89,7 +98,13 @@ object AltairEpicsSystem {
     case AltairNdFilter.Out => "OUT"
   }
 
-  private[tcs] def buildSystem[F[_]: MonadThrow](
+  private def encodeBeamSplitter(b: AltairBeamSplitter): String = b match {
+    case AltairBeamSplitter.Bs589     => "BS_589"
+    case AltairBeamSplitter.Bs8502500 => "BS_850_2500"
+    case AltairBeamSplitter.Bs8505000 => "BS_850_5000"
+  }
+
+  private[tcs] def buildSystem[F[_]: {MonadThrow, Temporal}](
     ch:        AltairChannels[F],
     useLwfs:   TaskControlCommand[F],
     wfsInit:   TaskControlCommand[F],
@@ -143,6 +158,15 @@ object AltairEpicsSystem {
           timeout,
           writeCadParam(ch.telltale, ch.wfsInitParam)(laser.fold(1, 0))
         )
+
+      override def beamSplitter(
+        position: AltairBeamSplitter
+      ): VerifiedEpics[F, F, ApplyCommandResult] =
+        writeCadParam(ch.telltale, ch.beamSplitterParam)(encodeBeamSplitter(position)) *>
+          writeChannel(ch.telltale, ch.beamSplitterDir)(CadDirective.START.pure[F]) *>
+          VerifiedEpics.liftF(
+            Temporal[F].sleep(OiwfsEpicsSystem.commandWaitTime).as(ApplyCommandResult.Completed)
+          )
 
       private def moveNdFilter(
         cmd:      TaskControlCommand[F],

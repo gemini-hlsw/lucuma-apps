@@ -9,10 +9,12 @@ import cats.effect.Ref
 import cats.effect.syntax.all.*
 import cats.syntax.all.*
 import lucuma.core.enums.AltairMode
+import lucuma.core.math.Angle
 import mouse.boolean.*
 import navigate.epics.VerifiedEpics.*
 import navigate.epics.given
 import navigate.model.AltairConfig
+import navigate.model.RotatorAngle.toDoubleDegrees
 import navigate.server.ApplyCommandResult
 import navigate.server.ConnectionTimeout
 import navigate.server.acm.GeminiApplyCommand
@@ -32,9 +34,14 @@ import scala.concurrent.duration.*
 trait AltairController[F[_]] {
 
   /**
-   * Set Altair up for the given configuration: natural or laser guide star sensor, and neutral
-   * density filter. With `force` the sensor is set up again even if it seems to be as needed. If
-   * there is no Altair configuration, it is remembered that Altair is not in use.
+   * Set Altair up for the given configuration, in the order TCC does: natural or laser guide star
+   * sensor, neutral density filter, beam splitter, and then the atmospheric dispersion corrector
+   * and the control matrix, which go in a TCS apply. With `force` the sensor is set up again even
+   * if it seems to be as needed. If there is no Altair configuration, it is remembered that Altair
+   * is not in use.
+   *
+   * The TCS apply uses the positions the TCS calculated for the target, so it has to be called
+   * after the targets have been applied.
    */
   def configure(altair: Option[AltairConfig]): F[Unit]
 
@@ -113,9 +120,54 @@ object AltairController {
             .verifiedRun(ConnectionTimeout)
             .void
 
+        private def selectBeamSplitter(altair: AltairConfig): F[Unit] =
+          sys.commands
+            .beamSplitter(altair.beamSplitter)
+            .verifiedRun(ConnectionTimeout)
+            .void
+
+        /**
+         * The corrector and the control matrix use what the TCS calculated for the target: the
+         * rotator position, the zenith distance, the wavelength and the position of the guide star.
+         * In LGS the position of the guide star is always zero, as in TCC. The control matrix is
+         * prepared in all modes, as TCC does.
+         */
+        private def applyTcsParameters(altair: AltairConfig): F[Unit] =
+          for {
+            rotator    <- tcs.status.rotatorDemand.verifiedRun(ConnectionTimeout)
+            elevation  <- tcs.status.elevationDemand.verifiedRun(ConnectionTimeout)
+            wavelength <- tcs.status.sourceAWavelength.verifiedRun(ConnectionTimeout)
+            x          <- if (altair.mode.usesLaser) 0.0.pure[F]
+                          else tcs.status.aoDemandX.verifiedRun(ConnectionTimeout)
+            y          <- if (altair.mode.usesLaser) 0.0.pure[F]
+                          else tcs.status.aoDemandY.verifiedRun(ConnectionTimeout)
+            _          <- tcs
+                            .startCommand(tcsTimeout)
+                            .aoConfigCommand
+                            .deployAdc(altair.deployAdc)
+                            .aoConfigCommand
+                            .moveAdc(
+                              Angle.fromDoubleDegrees(rotator.toDoubleDegrees),
+                              Angle.Angle90 - elevation,
+                              wavelength,
+                              altair.adjustAdc
+                            )
+                            .aoConfigCommand
+                            .prepareControlMatrix(
+                              x,
+                              y,
+                              altair.seeing,
+                              altair.guideStarMagnitude,
+                              altair.windSpeed
+                            )
+                            .post
+                            .verifiedRun(ConnectionTimeout)
+          } yield ()
+
         override def configure(altair: Option[AltairConfig]): F[Unit] =
           altair.fold(modeRef.set(none)) { a =>
-            selectWfs(a.mode.usesLaser, a.force) *> selectNdFilter(a) *> modeRef.set(a.mode.some)
+            selectWfs(a.mode.usesLaser, a.force) *> selectNdFilter(a) *> selectBeamSplitter(a) *>
+              applyTcsParameters(a) *> modeRef.set(a.mode.some)
           }
 
         private def fail[A](msg: String): F[A] = new AltairException(msg).raiseError[F, A]

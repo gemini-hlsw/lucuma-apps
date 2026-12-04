@@ -534,7 +534,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       assertEquals(ao.ngsNdFilter, AltairNdFilter.In.some)
       assertEquals(ao.lgsNdFilter, none)
       // It is already in NGS
-      assertEquals(ao.commands, List("ngsNdFilter"))
+      assertEquals(ao.commands, List("ngsNdFilter", "beamSplitter"))
     }
   }
 
@@ -579,7 +579,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       assertEquals(ao.initWfs, true.some)
       assertEquals(ao.lgsNdFilter, AltairNdFilter.Out.some)
       assertEquals(ao.ngsNdFilter, none)
-      assertEquals(ao.commands, List("useLaserWfs", "initWfs", "lgsNdFilter"))
+      assertEquals(ao.commands, List("useLaserWfs", "initWfs", "lgsNdFilter", "beamSplitter"))
     }
   }
 

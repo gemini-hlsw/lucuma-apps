@@ -11,6 +11,7 @@ import cats.syntax.all.*
 import lucuma.core.enums.AltairMode
 import lucuma.core.enums.AltairNdFilter
 import lucuma.core.enums.FieldLens
+import monocle.syntax.all.focus
 import munit.CatsEffectSuite
 import navigate.model.AltairConfig
 import org.typelevel.log4cats.Logger
@@ -99,6 +100,96 @@ class AltairControllerSuite extends CatsEffectSuite {
       assertEquals(s.useLaserWfs, false.some)
       assertEquals(s.initWfs, false.some)
     }
+  }
+
+  altairTest("Configuring selects the beam splitter after the neutral density filter") {
+    (ctrl, _, ao) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        s <- ao.get
+      } yield {
+        assertEquals(s.beamSplitter, AltairTestConfig.beamSplitter.some)
+        assertEquals(s.commands, List("ngsNdFilter", "beamSplitter"))
+      }
+  }
+
+  altairTest("NGS prepares the control matrix with the guide star position and the parameters") {
+    (ctrl, tcs, _) =>
+      for {
+        _ <- tcs.update(_.focus(_.aoDemandX.value).replace(1.5.some))
+        _ <- tcs.update(_.focus(_.aoDemandY.value).replace(-2.5.some))
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        s <- tcs.get
+      } yield {
+        assertEquals(s.aoCmX.value, "1.5".some)
+        assertEquals(s.aoCmY.value, "-2.5".some)
+        assertEquals(s.aoCmSeeing.value, AltairTestConfig.seeing.toString.some)
+        assertEquals(s.aoCmMagnitude.value, AltairTestConfig.guideStarMagnitude.toString.some)
+        assertEquals(s.aoCmWindSpeed.value, AltairTestConfig.windSpeed.toString.some)
+      }
+  }
+
+  altairTest("LGS prepares the control matrix with the guide star at the center") { (ctrl, tcs, _) =>
+    for {
+      _ <- tcs.update(_.focus(_.aoDemandX.value).replace(1.5.some))
+      _ <- tcs.update(_.focus(_.aoDemandY.value).replace(-2.5.some))
+      _ <- ctrl.configure(config(AltairMode.Lgs).some)
+      s <- tcs.get
+    } yield {
+      assertEquals(s.aoCmX.value, "0.0".some)
+      assertEquals(s.aoCmY.value, "0.0".some)
+    }
+  }
+
+  altairTest("Configuring moves the ADC for the demanded rotator position and zenith distance") {
+    (ctrl, tcs, _) =>
+      for {
+        _ <- tcs.update(_.focus(_.demandRotator.value).replace((-90.0).some))
+        _ <- tcs.update(_.focus(_.demandElevation.value).replace("60:30:00.0".some))
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        s <- tcs.get
+      } yield {
+        assertEquals(s.aoDeployAdc.value, "IN".some)
+        // The rotator position is never negative, and the wavelength goes in nanometers
+        assertEquals(s.aoAdcRotator.value, "270.0".some)
+        assertEquals(s.aoAdcZenithDist.value, "29.5".some)
+        assertEquals(s.aoAdcWavelength.value, "500.0".some)
+        assertEquals(s.aoAdcAdjust.value, "ON".some)
+      }
+  }
+
+  altairTest("The ADC is taken out and not adjusted if the configuration says so") {
+    (ctrl, tcs, _) =>
+      for {
+        _ <- ctrl.configure(
+               config(AltairMode.Ngs).copy(deployAdc = false, adjustAdc = false).some
+             )
+        s <- tcs.get
+      } yield {
+        assertEquals(s.aoDeployAdc.value, "OUT".some)
+        assertEquals(s.aoAdcAdjust.value, "OFF".some)
+      }
+  }
+
+  altairTest("Nothing is applied to the TCS when there is no Altair configuration") {
+    (ctrl, tcs, ao) =>
+      for {
+        _  <- ctrl.configure(none)
+        s  <- tcs.get
+        as <- ao.get
+      } yield {
+        assertEquals(s.aoCmX.value, none)
+        assertEquals(s.aoDeployAdc.value, none)
+        assertEquals(as.commands, Nil)
+      }
+  }
+
+  test("Elevations are read as degrees, minutes and seconds") {
+    assertEquals(TcsEpicsSystem.parseDms("45:30:15.0").map(_.toDoubleDegrees),
+                 (45.0 + 0.5 + 15.0 / 3600).some
+    )
+    assertEquals(TcsEpicsSystem.parseDms("45.5"), none)
+    assertEquals(TcsEpicsSystem.parseDms("a:b:c"), none)
   }
 
   // REL-4159: the probe must never be commanded in LGS with P1, in either direction
