@@ -27,6 +27,7 @@ import lucuma.core.geom.offsets.OffsetPosition
 import lucuma.core.model.CatalogInfo
 import lucuma.core.model.Target
 import lucuma.core.model.sequence.flamingos2.Flamingos2FpuMask
+import lucuma.core.model.sequence.gmos.GmosIfuFpu
 import lucuma.schemas.model.CoordinatesAt
 
 // Boopicklers for catalog related types
@@ -46,7 +47,15 @@ trait CatalogPicklers extends ItcPicklers:
 
   given picklerGmosImaging: Pickler[AgsParams.GmosImaging] = generatePickler
   given Pickler[AgsParams.GmosLongSlit]                    = generatePickler
-  given picklerGmosIfu: Pickler[AgsParams.GmosIfu]         = generatePickler
+  given Pickler[GmosIfuFpu.North]                          = generatePickler
+  given Pickler[GmosIfuFpu.South]                          = generatePickler
+
+  given Pickler[GmosIfuFpu] =
+    compositePickler[GmosIfuFpu]
+      .addConcreteType[GmosIfuFpu.North]
+      .addConcreteType[GmosIfuFpu.South]
+
+  given picklerGmosIfu: Pickler[AgsParams.GmosIfu] = generatePickler
 
   given Pickler[Flamingos2FpuMask.Imaging.type] = generatePickler
   given Pickler[Flamingos2FpuMask.Builtin]      = generatePickler

@@ -8,7 +8,6 @@ import cats.syntax.all.*
 import lucuma.ags.AgsAnalysis
 import lucuma.core.enums.GuideProbe
 import lucuma.core.enums.PortDisposition
-import lucuma.core.enums.Site
 import lucuma.core.geom.ShapeExpression
 import lucuma.core.geom.gmos
 import lucuma.core.geom.gmos.oiwfs
@@ -16,6 +15,7 @@ import lucuma.core.geom.syntax.shapeexpression.*
 import lucuma.core.math.Angle
 import lucuma.core.math.Coordinates
 import lucuma.core.math.Offset
+import lucuma.core.model.sequence.gmos.GmosIfuFpu
 import lucuma.react.common.style.Css
 import lucuma.schemas.model.BasicConfiguration
 import lucuma.ui.visualization.VisualizationStyles.*
@@ -58,24 +58,23 @@ object GmosGeometry extends WithPwfsGeometry:
           + ((GmosCcdVisible |+| GmosScienceCcd) ->
             gmos.scienceArea.mosModeSouth.shapeAt(posAngle, offset))
       case Some(BasicConfiguration.GmosNorthIfu(fpu = fpu))      =>
-        ifuShapes(base, posAngle, offset, fpu.fieldWidth, Site.GN)
+        ifuShapes(base, posAngle, offset, GmosIfuFpu.North(fpu))
       case Some(BasicConfiguration.GmosSouthIfu(fpu = fpu))      =>
-        ifuShapes(base, posAngle, offset, fpu.fieldWidth, Site.GS)
+        ifuShapes(base, posAngle, offset, GmosIfuFpu.South(fpu))
       case _                                                     =>
         SortedMap.empty
     }
 
   /** The target bundle and, separately so it can be labelled, the sky bundle 60" away. */
   private def ifuShapes(
-    base:             SortedMap[Css, ShapeExpression],
-    posAngle:         Angle,
-    offset:           Offset,
-    fieldWidth:       Angle,
-    site:             Site
+    base:           SortedMap[Css, ShapeExpression],
+    posAngle:       Angle,
+    offset:         Offset,
+    fpu:            GmosIfuFpu
   ): SortedMap[Css, ShapeExpression] =
     base
-      + (GmosFpu       -> gmos.scienceArea.ifuMode.shapeAt(posAngle, offset, fieldWidth))
-      + (GmosIfuSkyFov -> gmos.scienceArea.ifuMode.skyShapeAt(posAngle, offset, fieldWidth, site))
+      + (GmosFpu       -> gmos.scienceArea.ifuMode.shapeAt(posAngle, offset, fpu.fieldWidth))
+      + (GmosIfuSkyFov -> gmos.scienceArea.ifuMode.skyShapeAt(posAngle, offset, fpu))
 
   // Shape for the patrol field at a single position and mode
   private def patrolField(

@@ -48,8 +48,8 @@ final case class GmosObsKeywordsReader[F[_]: MonadThrow, T <: GmosSite](
       .get(staticConfig)
       .map { x =>
         stage match {
-          case NodAndShuffleStage.StageA => x.posA
-          case NodAndShuffleStage.StageB => x.posB
+          case NodAndShuffleStage.StageA => x.posA.offset
+          case NodAndShuffleStage.StageB => x.posB.offset
         }
       }
       .map(x => Angle.signedDecimalArcseconds.get(l.get(x)).toDouble.pure[F])

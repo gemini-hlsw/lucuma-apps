@@ -264,8 +264,8 @@ object Gmos {
         NsConfig.NodAndShuffle(
           NsCycles(n.shuffleCycles.value),
           NsRows(n.shuffleOffset.value),
-          Vector(NSPosition(NodAndShuffleStage.StageA, n.posA, Guiding.Guide),
-                 NSPosition(NodAndShuffleStage.StageB, n.posB, Guiding.Guide)
+          Vector(NSPosition(NodAndShuffleStage.StageA, n.posA.offset, Guiding.Guide),
+                 NSPosition(NodAndShuffleStage.StageB, n.posB.offset, Guiding.Guide)
           ),
           getters.exposure.get(dynamicCfg)
         )

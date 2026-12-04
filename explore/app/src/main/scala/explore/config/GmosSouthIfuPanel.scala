@@ -74,8 +74,9 @@ case class GmosSouthIfuPanel(
        .getOrElse(Mode.defaultAmpGain.get(observingMode.get))
     )
 
-  // Every aperture is offered; the mode has no unavailable ones.
-  def excludedFpus: Set[GmosSouthIfuFpu] = Set.empty
+  // The ODB does not accept the nod & shuffle apertures yet.
+  def excludedFpus: Set[GmosSouthIfuFpu] =
+    Enumerated[GmosSouthIfuFpu].all.filter(_.isNodAndShuffle).toSet
   def fpuLabel: String                   = "IFU"
   def fpuHelpId: Option[Help.Id]         = Some("configuration/gmos/ifu.md".refined)
 

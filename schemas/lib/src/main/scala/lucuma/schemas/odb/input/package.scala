@@ -1439,8 +1439,8 @@ extension (mask: Flamingos2FpuMask)
 
 extension (ns: GmosNodAndShuffle)
   def toInput: GmosNodAndShuffleInput = GmosNodAndShuffleInput(
-    ns.posA.toInput,
-    ns.posB.toInput,
+    ns.posA.offset.toInput,
+    ns.posB.offset.toInput,
     ns.eOffset,
     ns.shuffleOffset,
     ns.shuffleCycles
