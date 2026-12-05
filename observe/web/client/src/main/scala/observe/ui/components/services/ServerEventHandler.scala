@@ -21,6 +21,8 @@ import lucuma.core.model.sequence.InstrumentExecutionConfig
 import lucuma.core.model.sequence.Step
 import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.gnirs.GnirsStaticConfig
+import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
+import lucuma.core.model.sequence.scorpio.ScorpioStaticConfig
 import lucuma.core.util.Display
 import lucuma.react.primereact.Message
 import lucuma.react.primereact.MessageItem
@@ -116,6 +118,13 @@ trait ServerEventHandler:
     InstrumentExecutionConfig.gnirs
       .andThen(InstrumentExecutionConfig.Gnirs.executionConfig)
 
+  private val scorpioExecutionOptional: Optional[
+    InstrumentExecutionConfig,
+    ExecutionConfig[ScorpioStaticConfig, ScorpioDynamicConfig]
+  ] =
+    InstrumentExecutionConfig.scorpio
+      .andThen(InstrumentExecutionConfig.Scorpio.executionConfig)
+
   private def sequenceTypeOptic[S, D](
     sequenceType: SequenceType
   ): Lens[ExecutionConfig[S, D], Option[ExecutionSequence[D]]] =
@@ -158,6 +167,12 @@ trait ServerEventHandler:
           case Instrument.Gnirs      =>
             removeFutureAtomFromLoadedObservation(
               gnirsExecutionOptional,
+              sequenceTypeOptic(sequenceType),
+              atomId
+            )(loadedObservation)
+          case Instrument.Scorpio    =>
+            removeFutureAtomFromLoadedObservation(
+              scorpioExecutionOptional,
               sequenceTypeOptic(sequenceType),
               atomId
             )(loadedObservation)

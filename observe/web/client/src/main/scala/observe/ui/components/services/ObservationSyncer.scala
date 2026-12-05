@@ -39,11 +39,12 @@ case class ObservationSyncer(
 
 object ObservationSyncer
     extends ReactFnComponent[ObservationSyncer](props =>
+      def isScorpio(obsId: Observation.Id, obsMap: Map[Observation.Id, ObsSummary]): Boolean =
+        obsMap.get(obsId).exists(_.instrument === Instrument.Scorpio)
+
       def includeItc(obsId: Observation.Id, obsMap: Map[Observation.Id, ObsSummary]): Boolean =
         // The ODB rejects ITC queries for Scorpio
-        obsMap
-          .get(obsId)
-          .forall(o => o.calibrationRole.needsITC && o.instrument =!= Instrument.Scorpio)
+        obsMap.get(obsId).forall(_.calibrationRole.needsITC) && !isScorpio(obsId, obsMap)
 
       def updateSequence(
         obsId:       Observation.Id,
@@ -58,12 +59,15 @@ object ObservationSyncer
             .flatMap: seqData =>
               obs.async.mod(_.withSequenceData(seqData))
 
+        // Scorpio visits cannot be decoded yet
         val refreshVisits: IO[Unit] =
-          odbQueryApi
-            .queryVisits(obsId, obs.get.lastVisitId)
-            .attempt
-            .flatMap: visits =>
-              obs.async.mod(_.addVisits(visits))
+          if isScorpio(obsId, obsMap) then obs.async.mod(_.withVisits(none.asRight))
+          else
+            odbQueryApi
+              .queryVisits(obsId, obs.get.lastVisitId)
+              .attempt
+              .flatMap: visits =>
+                obs.async.mod(_.addVisits(visits))
 
         (refreshSequence, refreshVisits).parTupled.void
       }
