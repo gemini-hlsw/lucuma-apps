@@ -195,17 +195,17 @@ importers:
         specifier: 3.10.1
         version: 3.10.1
       stylelint:
-        specifier: 18.1.0
-        version: 18.1.0
+        specifier: 18.2.0
+        version: 18.2.0
       stylelint-color-format:
         specifier: 1.1.0
-        version: 1.1.0(stylelint@18.1.0)
+        version: 1.1.0(stylelint@18.2.0)
       stylelint-config-standard-scss:
         specifier: 18.0.0
-        version: 18.0.0(postcss@8.5.34)(stylelint@18.1.0)
+        version: 18.0.0(postcss@8.5.34)(stylelint@18.2.0)
       stylelint-value-no-unknown-custom-properties:
         specifier: 7.0.0
-        version: 7.0.0(stylelint@18.1.0)
+        version: 7.0.0(stylelint@18.2.0)
 
   explore:
     dependencies:
@@ -350,7 +350,7 @@ importers:
         version: 1.108.2
       unplugin-fonts:
         specifier: 2.1.0
-        version: 2.1.0(postcss@8.5.33)(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0))
+        version: 2.1.0(postcss@8.5.34)(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0))
       vite:
         specifier: 8.4.1
         version: 8.4.1(sass@1.108.2)(terser@5.46.0)
@@ -456,7 +456,7 @@ importers:
         version: 1.108.2
       unplugin-fonts:
         specifier: 2.1.0
-        version: 2.1.0(postcss@8.5.33)(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0))
+        version: 2.1.0(postcss@8.5.34)(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0))
       vite:
         specifier: 8.4.1
         version: 8.4.1(sass@1.108.2)(terser@5.46.0)
@@ -1124,6 +1124,13 @@ packages:
       '@csstools/css-parser-algorithms': ^4.0.2
       '@csstools/css-tokenizer': ^4.0.2
 
+  '@csstools/css-calc@3.4.4':
+    resolution: {integrity: sha512-Jwo1Z8DUsZ8xVOLBdLMfhjJFvWD6pqaUTlBNQZ+qIB2i9g7yG8kd/UBJj2c9J9Twr+u87cjy9BjkmfvMbyOk3Q==}
+    engines: {node: '>=20.19.0'}
+    peerDependencies:
+      '@csstools/css-parser-algorithms': ^4.0.3
+      '@csstools/css-tokenizer': ^4.0.3
+
   '@csstools/css-parser-algorithms@4.0.0':
     resolution: {integrity: sha512-+B87qS7fIG3L5h3qwJ/IFbjoVoOe/bpOdh9hAjXbvx0o8ImEmUsGXN0inFOnk2ChCFgqkkGFQ+TpM5rbhkKe4w==}
     engines: {node: '>=20.19.0'}
@@ -1144,6 +1151,14 @@ packages:
       css-tree:
         optional: true
 
+  '@csstools/css-syntax-patches-for-csstree@1.1.17':
+    resolution: {integrity: sha512-IPx9W33+t0Yt5TVb+Y7oICrThOIry0TY6GuXfSHOatxA0uiHqbzi98Gai905lpBAX1m/LH7iI96e9jcI7Dkvxw==}
+    peerDependencies:
+      css-tree: ^3.2.1
+    peerDependenciesMeta:
+      css-tree:
+        optional: true
+
   '@csstools/css-tokenizer@4.0.0':
     resolution: {integrity: sha512-QxULHAm7cNu72w97JUNCBFODFaXpbDg+dP8b/oWFAZ2MTRppA3U00Y2L1HqaS4J6yBqxwa/Y3nMBaxVKbB/NsA==}
     engines: {node: '>=20.19.0'}
@@ -1152,12 +1167,12 @@ packages:
     resolution: {integrity: sha512-OoKoR0f76dCY666JlcbhmVTs2drYj1GUXZTYTcbUgJjh9Nv41aFfZ21bPQTERm5+L5cBDo466NltB2lplS5GBw==}
     engines: {node: '>=20.19.0'}
 
-  '@csstools/media-query-list-parser@5.0.2':
-    resolution: {integrity: sha512-qx19O8AbbLLbDSAcI6YOby/Vq8rV51psgIvlF5OZT/L8fQJDCyQifL6k+kYU4a8ySpzJ4RBzZkIs530bAn8y4Q==}
+  '@csstools/media-query-list-parser@5.0.3':
+    resolution: {integrity: sha512-d4ioZO/Qdqwl2nWSP1qChTIKWFGOdPKifpq5D5MbjG8etr6jG24oxoD8MvuuIXRrhLDp8bFnLYAv3TJLfepu5A==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
-      '@csstools/css-parser-algorithms': ^4.0.2
-      '@csstools/css-tokenizer': ^4.0.2
+      '@csstools/css-parser-algorithms': ^4.0.3
+      '@csstools/css-tokenizer': ^4.0.3
 
   '@csstools/selector-resolve-nested@4.0.2':
     resolution: {integrity: sha512-JpjNBJFA+4OnAHKRK4AMp8xrYyLhI9XapOeBlP2PhRU/IylSw+1ep3BFNTksBJnrTS3KT6kqKNVfpzLLwZUW5Q==}
@@ -2940,10 +2955,6 @@ packages:
   postcss-value-parser@4.2.0:
     resolution: {integrity: sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ==}
 
-  postcss@8.5.33:
-    resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
-    engines: {node: ^10 || ^12 || >=14}
-
   postcss@8.5.34:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
@@ -3342,8 +3353,8 @@ packages:
     peerDependencies:
       stylelint: '> 18'
 
-  stylelint@18.1.0:
-    resolution: {integrity: sha512-QbF/IY7KY6lZRhYU/vmPU1KYxc71wgkXdgeptqzTh3lbnZps6WHaskfPjpL6Fh4JaCzwkKKitVcMrpfQTSwwPA==}
+  stylelint@18.2.0:
+    resolution: {integrity: sha512-QTXlfi4m+jnei3ZgWOk4NqtLdCXEGNaM8MYAu9mCx+f+WrXJXL6qZiM9mA/GU8ZFZLZry/8vxFwPJTBVcy5MfQ==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     hasBin: true
 
@@ -4502,7 +4513,7 @@ snapshots:
       '@csstools/css-parser-algorithms': 4.0.0(@csstools/css-tokenizer@4.0.0)
       '@csstools/css-tokenizer': 4.0.0
 
-  '@csstools/css-calc@3.4.3(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)':
+  '@csstools/css-calc@3.4.4(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)':
     dependencies:
       '@csstools/css-parser-algorithms': 4.0.2(@csstools/css-tokenizer@4.0.2)
       '@csstools/css-tokenizer': 4.0.2
@@ -4519,11 +4530,15 @@ snapshots:
     optionalDependencies:
       css-tree: 3.2.1
 
+  '@csstools/css-syntax-patches-for-csstree@1.1.17(css-tree@3.2.1)':
+    optionalDependencies:
+      css-tree: 3.2.1
+
   '@csstools/css-tokenizer@4.0.0': {}
 
   '@csstools/css-tokenizer@4.0.2': {}
 
-  '@csstools/media-query-list-parser@5.0.2(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)':
+  '@csstools/media-query-list-parser@5.0.3(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)':
     dependencies:
       '@csstools/css-parser-algorithms': 4.0.2(@csstools/css-tokenizer@4.0.2)
       '@csstools/css-tokenizer': 4.0.2
@@ -5185,7 +5200,7 @@ snapshots:
   css-tree@3.2.1:
     dependencies:
       mdn-data: 2.27.1
-      source-map-js: 1.2.2
+      source-map-js: 1.3.0
 
   cssesc@3.0.0: {}
 
@@ -5393,14 +5408,14 @@ snapshots:
     dependencies:
       minimatch: 5.1.6
 
-  fontaine@1.0.3(postcss@8.5.33)(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0)):
+  fontaine@1.0.3(postcss@8.5.34)(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0)):
     dependencies:
       '@capsizecss/unpack': 4.0.0
       css-tree: 3.2.1
       magic-string: 1.4.5
       unplugin: 3.7.0(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0))
     optionalDependencies:
-      postcss: 8.5.33
+      postcss: 8.5.34
     transitivePeerDependencies:
       - '@farmfe/core'
       - '@rsbuild/core'
@@ -6380,9 +6395,9 @@ snapshots:
 
   postcss-resolve-nested-selector@0.1.7: {}
 
-  postcss-safe-parser@7.1.0(postcss@8.5.33):
+  postcss-safe-parser@7.1.0(postcss@8.5.34):
     dependencies:
-      postcss: 8.5.33
+      postcss: 8.5.34
 
   postcss-scss@4.0.9(postcss@8.5.34):
     dependencies:
@@ -6398,12 +6413,6 @@ snapshots:
       util-deprecate: 1.0.2
 
   postcss-value-parser@4.2.0: {}
-
-  postcss@8.5.33:
-    dependencies:
-      nanoid: 3.3.20
-      picocolors: 1.1.1
-      source-map-js: 1.2.2
 
   postcss@8.5.34:
     dependencies:
@@ -6903,39 +6912,39 @@ snapshots:
     dependencies:
       inline-style-parser: 0.2.7
 
-  stylelint-color-format@1.1.0(stylelint@18.1.0):
+  stylelint-color-format@1.1.0(stylelint@18.2.0):
     dependencies:
       color: 3.2.1
       style-search: 0.1.0
-      stylelint: 18.1.0
+      stylelint: 18.2.0
 
-  stylelint-config-recommended-scss@18.0.0(postcss@8.5.34)(stylelint@18.1.0):
+  stylelint-config-recommended-scss@18.0.0(postcss@8.5.34)(stylelint@18.2.0):
     dependencies:
       postcss-scss: 4.0.9(postcss@8.5.34)
-      stylelint: 18.1.0
-      stylelint-config-recommended: 19.0.0(stylelint@18.1.0)
-      stylelint-scss: 7.5.0(stylelint@18.1.0)
+      stylelint: 18.2.0
+      stylelint-config-recommended: 19.0.0(stylelint@18.2.0)
+      stylelint-scss: 7.5.0(stylelint@18.2.0)
     optionalDependencies:
       postcss: 8.5.34
 
-  stylelint-config-recommended@19.0.0(stylelint@18.1.0):
+  stylelint-config-recommended@19.0.0(stylelint@18.2.0):
     dependencies:
-      stylelint: 18.1.0
+      stylelint: 18.2.0
 
-  stylelint-config-standard-scss@18.0.0(postcss@8.5.34)(stylelint@18.1.0):
+  stylelint-config-standard-scss@18.0.0(postcss@8.5.34)(stylelint@18.2.0):
     dependencies:
-      stylelint: 18.1.0
-      stylelint-config-recommended-scss: 18.0.0(postcss@8.5.34)(stylelint@18.1.0)
-      stylelint-config-standard: 41.0.0(stylelint@18.1.0)
+      stylelint: 18.2.0
+      stylelint-config-recommended-scss: 18.0.0(postcss@8.5.34)(stylelint@18.2.0)
+      stylelint-config-standard: 41.0.0(stylelint@18.2.0)
     optionalDependencies:
       postcss: 8.5.34
 
-  stylelint-config-standard@41.0.0(stylelint@18.1.0):
+  stylelint-config-standard@41.0.0(stylelint@18.2.0):
     dependencies:
-      stylelint: 18.1.0
-      stylelint-config-recommended: 19.0.0(stylelint@18.1.0)
+      stylelint: 18.2.0
+      stylelint-config-recommended: 19.0.0(stylelint@18.2.0)
 
-  stylelint-scss@7.5.0(stylelint@18.1.0):
+  stylelint-scss@7.5.0(stylelint@18.2.0):
     dependencies:
       '@csstools/css-calc': 3.4.3(@csstools/css-parser-algorithms@4.0.0(@csstools/css-tokenizer@4.0.0))(@csstools/css-tokenizer@4.0.0)
       '@csstools/css-parser-algorithms': 4.0.0(@csstools/css-tokenizer@4.0.0)
@@ -6948,21 +6957,21 @@ snapshots:
       postcss-resolve-nested-selector: 0.1.7
       postcss-selector-parser: 7.1.6
       postcss-value-parser: 4.2.0
-      stylelint: 18.1.0
+      stylelint: 18.2.0
 
-  stylelint-value-no-unknown-custom-properties@7.0.0(stylelint@18.1.0):
+  stylelint-value-no-unknown-custom-properties@7.0.0(stylelint@18.2.0):
     dependencies:
       postcss-value-parser: 4.2.0
       resolve: 1.22.14
-      stylelint: 18.1.0
+      stylelint: 18.2.0
 
-  stylelint@18.1.0:
+  stylelint@18.2.0:
     dependencies:
-      '@csstools/css-calc': 3.4.3(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)
+      '@csstools/css-calc': 3.4.4(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)
       '@csstools/css-parser-algorithms': 4.0.2(@csstools/css-tokenizer@4.0.2)
-      '@csstools/css-syntax-patches-for-csstree': 1.1.16(css-tree@3.2.1)
+      '@csstools/css-syntax-patches-for-csstree': 1.1.17(css-tree@3.2.1)
       '@csstools/css-tokenizer': 4.0.2
-      '@csstools/media-query-list-parser': 5.0.2(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)
+      '@csstools/media-query-list-parser': 5.0.3(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)
       '@csstools/selector-resolve-nested': 4.0.2(postcss-selector-parser@7.2.1)
       '@csstools/selector-specificity': 6.0.1(postcss-selector-parser@7.2.1)
       colord: 2.14.0
@@ -6971,8 +6980,8 @@ snapshots:
       ignore: 7.0.14
       import-meta-resolve: 4.2.0
       picomatch: 4.0.7
-      postcss: 8.5.33
-      postcss-safe-parser: 7.1.0(postcss@8.5.33)
+      postcss: 8.5.34
+      postcss-safe-parser: 7.1.0(postcss@8.5.34)
       postcss-selector-parser: 7.2.1
       postcss-value-parser: 4.2.0
       tinyglobby: 0.2.17
@@ -7145,10 +7154,10 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unplugin-fonts@2.1.0(postcss@8.5.33)(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0)):
+  unplugin-fonts@2.1.0(postcss@8.5.34)(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0)):
     dependencies:
       css-tree: 3.2.1
-      fontaine: 1.0.3(postcss@8.5.33)(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0))
+      fontaine: 1.0.3(postcss@8.5.34)(rolldown@1.3.4)(rollup@4.60.3)(vite@8.4.1(sass@1.108.2)(terser@5.46.0))
       magic-string: 1.4.5
       pathe: 2.0.3
       tinyglobby: 0.2.17
