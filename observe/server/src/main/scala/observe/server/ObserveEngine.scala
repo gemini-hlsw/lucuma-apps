@@ -350,7 +350,8 @@ object ObserveEngine {
       st.selected.flamingos2,
       st.selected.igrins2,
       st.selected.gnirs,
-      st.selected.ghost
+      st.selected.ghost,
+      st.selected.scorpio
     ).flattenOption
 
   private[server] def subsystemsBeingConfigured[F[_]](st: EngineState[F]): Set[Subsystem] =

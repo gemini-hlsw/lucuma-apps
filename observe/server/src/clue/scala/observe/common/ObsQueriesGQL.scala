@@ -143,6 +143,16 @@ object ObsQueriesGql:
       }
     """
 
+  @GraphQL
+  trait ScorpioExecutionQuery extends GraphQLOperation[ObservationDB]:
+    val document = gql"""
+      query($$obsId: ObservationId!, $$futureLimit: NonNegInt!) {
+        executionConfig(observationId: $$obsId, futureLimit: $$futureLimit) {
+          scorpio $ScorpioExecutionConfigSubquery
+        }
+      }
+    """
+
   // Only what classifying the steps left to execute needs, for the subsystems a sequence holds.
   // The caller includes only its instrument, so the server resolves a single branch.
   @GraphQL
@@ -156,7 +166,8 @@ object ObsQueriesGql:
         $$includeFlamingos2: Boolean!,
         $$includeIgrins2: Boolean!,
         $$includeGnirs: Boolean!,
-        $$includeGhost: Boolean!
+        $$includeGhost: Boolean!,
+        $$includeScorpio: Boolean!
       ) {
         observation(observationId: $$obsId) {
           calibrationRole
@@ -185,6 +196,9 @@ object ObsQueriesGql:
             science $RemainingSequenceSubquery
           }
           ghost @include(if: $$includeGhost) {
+            science $RemainingSequenceSubquery
+          }
+          scorpio @include(if: $$includeScorpio) {
             science $RemainingSequenceSubquery
           }
         }

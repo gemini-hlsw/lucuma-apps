@@ -33,7 +33,8 @@ case class EngineState[F[_]](
       selected.flamingos2,
       selected.igrins2,
       selected.gnirs,
-      selected.ghost
+      selected.ghost,
+      selected.scorpio
     ).flattenOption
       .map(x => x.obsId -> x)
       .toMap
@@ -45,7 +46,8 @@ case class EngineState[F[_]](
       selected.flamingos2,
       selected.igrins2,
       selected.gnirs,
-      selected.ghost
+      selected.ghost,
+      selected.scorpio
     ).flattenOption
       .map(x => x.instrument -> x)
       .toMap
@@ -70,6 +72,9 @@ object EngineState {
   private def selectedGnirs[F[_]]: Lens[EngineState[F], Option[SequenceData[F]]] =
     Focus[EngineState[F]](_.selected.gnirs)
 
+  private def selectedScorpio[F[_]]: Lens[EngineState[F], Option[SequenceData[F]]] =
+    Focus[EngineState[F]](_.selected.scorpio)
+
   def default[F[_]]: EngineState[F] =
     EngineState[F](
       Selected.none,
@@ -89,6 +94,7 @@ object EngineState {
     case Instrument.Flamingos2 => EngineState.selectedFlamingos2
     case Instrument.Igrins2    => EngineState.selectedIgrins2
     case Instrument.Gnirs      => EngineState.selectedGnirs
+    case Instrument.Scorpio    => EngineState.selectedScorpio
     case i                     => sys.error(s"Unexpected instrument $i")
   }
 
@@ -103,6 +109,7 @@ object EngineState {
             .orElse(s.igrins2.find(_.obsId === sid))
             .orElse(s.gnirs.find(_.obsId === sid))
             .orElse(s.ghost.find(_.obsId === sid))
+            .orElse(s.scorpio.find(_.obsId === sid))
         } { d => s =>
           if (s.gmosNorth.exists(_.obsId === sid))
             s.focus(_.gmosNorth).replace(d.some)
@@ -116,6 +123,8 @@ object EngineState {
             s.focus(_.gnirs).replace(d.some)
           else if (s.ghost.exists(_.obsId === sid))
             s.focus(_.ghost).replace(d.some)
+          else if (s.scorpio.exists(_.obsId === sid))
+            s.focus(_.scorpio).replace(d.some)
           else s
         }
       )
@@ -162,6 +171,13 @@ object EngineState {
       s.focus(_.selected.ghost).replace(d.some)
     }
 
+  def scorpioSequence[F[_]]: Optional[EngineState[F], SequenceData[F]] =
+    Optional[EngineState[F], SequenceData[F]] {
+      _.selected.scorpio
+    } { d => s =>
+      s.focus(_.selected.scorpio).replace(d.some)
+    }
+
   def sequenceDataAt[F[_]](obsId: Observation.Id): Optional[EngineState[F], SequenceData[F]] =
     Optional[EngineState[F], SequenceData[F]](s =>
       s.selected.gmosSouth
@@ -171,6 +187,7 @@ object EngineState {
         .orElse(s.selected.igrins2.filter(_.obsId === obsId))
         .orElse(s.selected.gnirs.filter(_.obsId === obsId))
         .orElse(s.selected.ghost.filter(_.obsId === obsId))
+        .orElse(s.selected.scorpio.filter(_.obsId === obsId))
     )(sd =>
       es =>
         if (es.selected.gmosSouth.exists(_.obsId === obsId))
@@ -185,6 +202,8 @@ object EngineState {
           es.copy(selected = es.selected.copy(gnirs = sd.some))
         else if (es.selected.ghost.exists(_.obsId === obsId))
           es.copy(selected = es.selected.copy(ghost = sd.some))
+        else if (es.selected.scorpio.exists(_.obsId === obsId))
+          es.copy(selected = es.selected.copy(scorpio = sd.some))
         else es
     )
 

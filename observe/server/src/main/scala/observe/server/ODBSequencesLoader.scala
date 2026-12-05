@@ -38,10 +38,9 @@ object ODBSequencesLoader {
         case InstrumentExecutionConfig.Gnirs(ec)      => initialSequenceType(ec)
         case InstrumentExecutionConfig.Visitor(_)     =>
           throw new NotImplementedError("Visitor instrument not supported")
+        case InstrumentExecutionConfig.Scorpio(ec)    => initialSequenceType(ec)
         case InstrumentExecutionConfig.Exchange       =>
           throw new NotImplementedError("Exchange instrument not supported")
-        case InstrumentExecutionConfig.Scorpio(_)     =>
-          throw new NotImplementedError("SCORPIO not supported")
 
     val initialBreakpoints: Breakpoints =
       Breakpoints.fromInstrumentExecutionConfig(odbData.executionConfig)
@@ -125,8 +124,18 @@ object ODBSequencesLoader {
       case InstrumentExecutionConfig.Visitor(_)     => ???
       case InstrumentExecutionConfig.Exchange       =>
         throw new NotImplementedError("Exchange instrument not supported")
-      case InstrumentExecutionConfig.Scorpio(_)     =>
-        throw new NotImplementedError("SCORPIO not supported")
+      case InstrumentExecutionConfig.Scorpio(ec)    =>
+        SequenceData.Scorpio(
+          observer = observer,
+          overrides = SubsystemOverrides.AllEnabled,
+          observation = odbData.observation,
+          constraintSet = odbData.observation.constraintSet,
+          staticCfg = ec.static,
+          seq = seqState,
+          pendingObsCmd = none,
+          visitStartDone = false,
+          sequenceSubsystems = Set.empty
+        )
 
     instrumentSequenceLens.replace(seqData.some)(st)
 

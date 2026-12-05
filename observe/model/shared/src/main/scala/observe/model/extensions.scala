@@ -27,6 +27,7 @@ object extensions:
       case Instrument.Ghost      => Site.GS.some
       case Instrument.Gpi        => Site.GS.some
       case Instrument.Gsaoi      => Site.GS.some
+      case Instrument.Scorpio    => Site.GS.some
       // GN
       case Instrument.GmosNorth  => Site.GN.some
       case Instrument.Igrins2    => Site.GN.some

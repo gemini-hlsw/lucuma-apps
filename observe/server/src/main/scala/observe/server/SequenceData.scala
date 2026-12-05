@@ -18,6 +18,8 @@ import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.gnirs.GnirsStaticConfig
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
 import lucuma.core.model.sequence.igrins2.Igrins2StaticConfig
+import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
+import lucuma.core.model.sequence.scorpio.ScorpioStaticConfig
 import monocle.Lens
 import monocle.Prism
 import monocle.macros.GenPrism
@@ -87,6 +89,8 @@ object SequenceData:
     GenPrism[SequenceData[F], SequenceData.Gnirs[F]]
   def ghost[F[_]]: Prism[SequenceData[F], SequenceData.Ghost[F]]           =
     GenPrism[SequenceData[F], SequenceData.Ghost[F]]
+  def scorpio[F[_]]: Prism[SequenceData[F], SequenceData.Scorpio[F]]       =
+    GenPrism[SequenceData[F], SequenceData.Scorpio[F]]
 
   def seq[F[_]]: Lens[SequenceData[F], SequenceState[F]] =
     Lens[SequenceData[F], SequenceState[F]](_.seq)(seq => {
@@ -96,6 +100,7 @@ object SequenceData:
       case igrins2(s)    => s.copy(seq = seq)
       case gnirs(s)      => s.copy(seq = seq)
       case ghost(s)      => s.copy(seq = seq)
+      case scorpio(s)    => s.copy(seq = seq)
       case other         => other // should not happen, but needed to satisfy exhaustivity check
     })
 
@@ -107,6 +112,7 @@ object SequenceData:
       case igrins2(s)    => s.copy(overrides = overrides)
       case gnirs(s)      => s.copy(overrides = overrides)
       case ghost(s)      => s.copy(overrides = overrides)
+      case scorpio(s)    => s.copy(overrides = overrides)
 
       case other => other // should not happen, but needed to satisfy exhaustivity check
     })
@@ -119,6 +125,7 @@ object SequenceData:
       case igrins2(s)    => s.copy(observation = observation)
       case gnirs(s)      => s.copy(observation = observation)
       case ghost(s)      => s.copy(observation = observation)
+      case scorpio(s)    => s.copy(observation = observation)
 
       case other => other // should not happen, but needed to satisfy exhaustivity check
     })
@@ -131,6 +138,7 @@ object SequenceData:
       case igrins2(s)    => s.copy(pendingObsCmd = pendingObsCmd)
       case gnirs(s)      => s.copy(pendingObsCmd = pendingObsCmd)
       case ghost(s)      => s.copy(pendingObsCmd = pendingObsCmd)
+      case scorpio(s)    => s.copy(pendingObsCmd = pendingObsCmd)
       case other         => other // should not happen, but needed to satisfy exhaustivity check
     })
 
@@ -142,6 +150,7 @@ object SequenceData:
       case igrins2(s)    => s.copy(observer = observer)
       case gnirs(s)      => s.copy(observer = observer)
       case ghost(s)      => s.copy(observer = observer)
+      case scorpio(s)    => s.copy(observer = observer)
       case other         => other // should not happen, but needed to satisfy exhaustivity check
     })
 
@@ -153,6 +162,7 @@ object SequenceData:
       case igrins2(s)    => s.copy(visitStartDone = visitStartDone)
       case gnirs(s)      => s.copy(visitStartDone = visitStartDone)
       case ghost(s)      => s.copy(visitStartDone = visitStartDone)
+      case scorpio(s)    => s.copy(visitStartDone = visitStartDone)
       case other         => other // should not happen, but needed to satisfy exhaustivity check
     })
 
@@ -164,6 +174,7 @@ object SequenceData:
       case igrins2(s)    => s.copy(sequenceSubsystems = subsystems)
       case gnirs(s)      => s.copy(sequenceSubsystems = subsystems)
       case ghost(s)      => s.copy(sequenceSubsystems = subsystems)
+      case scorpio(s)    => s.copy(sequenceSubsystems = subsystems)
       case other         => other // should not happen, but needed to satisfy exhaustivity check
     })
 
@@ -250,3 +261,17 @@ object SequenceData:
   ) extends SequenceData[F]:
     type D = GhostDynamicConfig
     val instrument: Instrument = Instrument.Ghost
+
+  case class Scorpio[F[_]](
+    observer:           Option[Observer],
+    overrides:          SubsystemOverrides,
+    observation:        OdbObservation,
+    constraintSet:      ConstraintSet,
+    staticCfg:          ScorpioStaticConfig,
+    seq:                SequenceState[F],
+    pendingObsCmd:      Option[PendingObserveCmd],
+    visitStartDone:     Boolean,
+    sequenceSubsystems: Set[Subsystem]
+  ) extends SequenceData[F]:
+    type D = ScorpioDynamicConfig
+    val instrument: Instrument = Instrument.Scorpio

@@ -19,7 +19,8 @@ import lucuma.schemas.odb.*
   "Flamingos2Step",
   "Igrins2Step",
   "GnirsStep",
-  "GhostStep"
+  "GhostStep",
+  "ScorpioStep"
 )
 abstract class RemainingStepSubquery extends GraphQLSubquery[ObservationDB]:
   override val subquery = gql"""

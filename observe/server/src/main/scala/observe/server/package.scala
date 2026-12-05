@@ -36,11 +36,12 @@ case class Selected[F[_]](
   ghost:      Option[SequenceData[F]],
   flamingos2: Option[SequenceData[F]],
   igrins2:    Option[SequenceData[F]],
-  gnirs:      Option[SequenceData[F]]
+  gnirs:      Option[SequenceData[F]],
+  scorpio:    Option[SequenceData[F]]
 )
 
 object Selected:
-  def none[F[_]]: Selected[F] = Selected(None, None, None, None, None, None)
+  def none[F[_]]: Selected[F] = Selected(None, None, None, None, None, None, None)
 
 case class HeaderExtraData(
   conditions: CurrentConditions,
