@@ -86,6 +86,7 @@ object ObservationSequence
             case InstrumentExecutionConfig.Igrins2(config)    => config.acquisition.isDefined
             case InstrumentExecutionConfig.Ghost(config)      => config.acquisition.isDefined
             case InstrumentExecutionConfig.Gnirs(config)      => config.acquisition.isDefined
+            case InstrumentExecutionConfig.Scorpio(config)    => config.acquisition.isDefined
             case _                                            => false
 
         val hasPendingScience: Boolean =
@@ -96,6 +97,7 @@ object ObservationSequence
             case InstrumentExecutionConfig.Igrins2(config)    => config.science.isDefined
             case InstrumentExecutionConfig.Ghost(config)      => config.science.isDefined
             case InstrumentExecutionConfig.Gnirs(config)      => config.science.isDefined
+            case InstrumentExecutionConfig.Scorpio(config)    => config.science.isDefined
             case _                                            => false
 
         val sequenceControls: VdomNode =
@@ -560,9 +562,28 @@ object ObservationSequence
                   )
                 case _                                                               => mismatchError
           case SequenceData(InstrumentExecutionConfig.Scorpio(_), _)                =>
-            Message(
-              text = "Scorpio sequences are not supported yet.",
-              severity = Message.Severity.Warning
-            )
+            configView(
+              InstrumentExecutionConfig.scorpio.andThen(
+                InstrumentExecutionConfig.Scorpio.executionConfig
+              )
+            ).fold[VdomNode](mismatchError): config =>
+              ScorpioSequenceTable(
+                props.clientMode,
+                props.obsId,
+                config,
+                props.visits,
+                props.executionState.get,
+                props.currentRecordedVisit,
+                props.progress,
+                props.selectedRowId,
+                props.setSelectedRowId,
+                props.requests,
+                isPreview = false,
+                columnProfile = props.columnProfile,
+                onBreakpointFlip,
+                sequenceControls,
+                isEditingAcquisition,
+                isEditingScience
+              )
           case _                                                                    => mismatchError
     )
