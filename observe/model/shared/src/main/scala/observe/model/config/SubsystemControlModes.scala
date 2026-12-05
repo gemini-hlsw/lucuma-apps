@@ -29,6 +29,7 @@ case class SubsystemControlModes(
   gnirs:      SubsystemControlMode,
   ghost:      SubsystemControlMode,
   igrins2:    SubsystemControlMode,
+  scorpio:    SubsystemControlMode,
   gsaoi:      SubsystemControlMode,
   gws:        SubsystemControlMode,
   nifs:       SubsystemControlMode,
@@ -63,6 +64,7 @@ case class SubsystemControlModes(
       Instrument.Gnirs            -> gnirs,
       Instrument.Ghost            -> ghost,
       Instrument.Igrins2          -> igrins2,
+      Instrument.Scorpio          -> scorpio,
       Instrument.Gsaoi            -> gsaoi,
       Instrument.Niri             -> niri,
       ObservatorySubsystem.Tcs    -> tcs,
@@ -89,6 +91,8 @@ object SubsystemControlModes:
     Focus[SubsystemControlModes](_.ghost)
   val Igrins2: Lens[SubsystemControlModes, SubsystemControlMode]    =
     Focus[SubsystemControlModes](_.igrins2)
+  val Scorpio: Lens[SubsystemControlModes, SubsystemControlMode]    =
+    Focus[SubsystemControlModes](_.scorpio)
   val Gsaoi: Lens[SubsystemControlModes, SubsystemControlMode]      =
     Focus[SubsystemControlModes](_.gsaoi)
   val Gws: Lens[SubsystemControlModes, SubsystemControlMode]        =
@@ -132,7 +136,8 @@ object SubsystemControlModes:
       Field("GeMS", "gems", Gems),
       Field("GSAOI", "gsaoi", Gsaoi),
       Field("Flamingos-2", "flamingos-2", Flamingos2),
-      Field("GHOST", "ghost", Ghost)
+      Field("GHOST", "ghost", Ghost),
+      Field("Scorpio", "scorpio", Scorpio)
     )
 
   /** Fields editable at a site: the common ones first, then the site specific ones. */
