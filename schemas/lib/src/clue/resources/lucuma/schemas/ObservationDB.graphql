@@ -11479,23 +11479,23 @@ input GmosIfuAnalysisInput @oneOf {
 
 """GMOS North FPU"""
 enum GmosNorthBuiltinFpu {
-  """GmosNorthBuiltinFpu Ns0"""
-  NS0
+  """GmosNorthBuiltinFpu NsLongSlit_0_25"""
+  NS_LONG_SLIT_0_25
 
-  """GmosNorthBuiltinFpu Ns1"""
-  NS1
+  """GmosNorthBuiltinFpu NsLongSlit_0_50"""
+  NS_LONG_SLIT_0_50
 
-  """GmosNorthBuiltinFpu Ns2"""
-  NS2
+  """GmosNorthBuiltinFpu NsLongSlit_0_75"""
+  NS_LONG_SLIT_0_75
 
-  """GmosNorthBuiltinFpu Ns3"""
-  NS3
+  """GmosNorthBuiltinFpu NsLongSlit_1_00"""
+  NS_LONG_SLIT_1_00
 
-  """GmosNorthBuiltinFpu Ns4"""
-  NS4
+  """GmosNorthBuiltinFpu NsLongSlit_1_50"""
+  NS_LONG_SLIT_1_50
 
-  """GmosNorthBuiltinFpu Ns5"""
-  NS5
+  """GmosNorthBuiltinFpu NsLongSlit_2_00"""
+  NS_LONG_SLIT_2_00
 
   """GmosNorthBuiltinFpu LongSlit_0_25"""
   LONG_SLIT_0_25
@@ -12180,20 +12180,20 @@ enum GmosRoi {
 
 """GMOS South FPU"""
 enum GmosSouthBuiltinFpu {
-  """GmosSouthBuiltinFpu Ns1"""
-  NS1
+  """GmosSouthBuiltinFpu NsLongSlit_0_50"""
+  NS_LONG_SLIT_0_50
 
-  """GmosSouthBuiltinFpu Ns2"""
-  NS2
+  """GmosSouthBuiltinFpu NsLongSlit_0_75"""
+  NS_LONG_SLIT_0_75
 
-  """GmosSouthBuiltinFpu Ns3"""
-  NS3
+  """GmosSouthBuiltinFpu NsLongSlit_1_00"""
+  NS_LONG_SLIT_1_00
 
-  """GmosSouthBuiltinFpu Ns4"""
-  NS4
+  """GmosSouthBuiltinFpu NsLongSlit_1_50"""
+  NS_LONG_SLIT_1_50
 
-  """GmosSouthBuiltinFpu Ns5"""
-  NS5
+  """GmosSouthBuiltinFpu NsLongSlit_2_00"""
+  NS_LONG_SLIT_2_00
 
   """GmosSouthBuiltinFpu LongSlit_0_25"""
   LONG_SLIT_0_25
@@ -12225,14 +12225,14 @@ enum GmosSouthBuiltinFpu {
   """GmosSouthBuiltinFpu IfuRed"""
   IFU_RED
 
-  """GmosSouthBuiltinFpu IfuNS2Slits"""
-  IFU_NS2_SLITS
+  """GmosSouthBuiltinFpu NsIfu2Slits"""
+  NS_IFU2_SLITS
 
-  """GmosSouthBuiltinFpu IfuNSBlue"""
-  IFU_NS_BLUE
+  """GmosSouthBuiltinFpu NsIfuBlue"""
+  NS_IFU_BLUE
 
-  """GmosSouthBuiltinFpu IfuNSRed"""
-  IFU_NS_RED
+  """GmosSouthBuiltinFpu NsIfuRed"""
+  NS_IFU_RED
 
   """GmosSouthBuiltinFpu Pinhole"""
   PINHOLE
