@@ -20,24 +20,24 @@ trait NavigateDB {
 
   object Scalars {
     // Ids
-    type ObservationId  = Observation.Id
+    type ObservationId         = Observation.Id
     type ProgramReferenceLabel = lucuma.core.model.ProgramReference
-    type TargetId       = Target.Id
+    type TargetId              = Target.Id
     // Basic types
-    type BigDecimal     = scala.BigDecimal
-    type Long           = scala.Long
+    type BigDecimal            = scala.BigDecimal
+    type Long                  = scala.Long
     // Formatted strings
-    type DmsString      = String
-    type EpochString    = String
-    type HmsString      = String
+    type DmsString             = String
+    type EpochString           = String
+    type HmsString             = String
     // Refined
-    type NonEmptyString = eu.timepit.refined.types.string.NonEmptyString
-    type PosBigDecimal  = eu.timepit.refined.types.numeric.PosBigDecimal
-    type PosInt         = eu.timepit.refined.types.numeric.PosInt
+    type NonEmptyString        = eu.timepit.refined.types.string.NonEmptyString
+    type PosBigDecimal         = eu.timepit.refined.types.numeric.PosBigDecimal
+    type PosInt                = eu.timepit.refined.types.numeric.PosInt
     // Core Types
-    type IntPercent     = lucuma.core.model.IntPercent
-    type Timestamp      = lucuma.core.util.Timestamp
-    type Date           = java.time.LocalDate
+    type IntPercent            = lucuma.core.model.IntPercent
+    type Timestamp             = lucuma.core.util.Timestamp
+    type Date                  = java.time.LocalDate
   }
 
   object Enums {

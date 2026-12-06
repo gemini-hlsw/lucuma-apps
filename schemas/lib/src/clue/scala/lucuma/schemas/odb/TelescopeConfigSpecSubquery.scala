@@ -12,7 +12,8 @@ import lucuma.schemas.ObservationDB
 
 @GraphQL
 @GraphQLType("TelescopeConfigSpec")
-object TelescopeConfigSpecSubquery extends GraphQLSubquery.Typed[ObservationDB, TelescopeConfigSpec]:
+object TelescopeConfigSpecSubquery
+    extends GraphQLSubquery.Typed[ObservationDB, TelescopeConfigSpec]:
   override val subquery = gql"""
         {
           offset $OffsetSubquery

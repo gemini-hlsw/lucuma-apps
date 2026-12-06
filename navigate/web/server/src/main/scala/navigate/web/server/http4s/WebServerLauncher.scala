@@ -16,7 +16,8 @@ import fs2.io.file.Files
 import fs2.io.net.Network
 import fs2.io.net.tls.TLSContext
 import lucuma.common.middleware.HstsMiddleware
-import lucuma.graphql.routes.GraphQLService
+import lucuma.graphql.routes.Authenticator
+import lucuma.graphql.routes.GraphQLRoutes
 import navigate.model.config.*
 import navigate.server.CaServiceInit
 import navigate.server.NavigateEngine
@@ -130,39 +131,39 @@ object WebServerLauncher extends IOApp with LogInitialization {
       if conf.webServer.tls.isDefined then HSTS(_, HstsMiddleware.Header) else identity
 
     def router(
-      wsBuilder:                      WebSocketBuilder2[F],
-      proxyService:                   HttpRoutes[F],
-      graphQLService:                 GraphQLService[F]
+      wsBuilder:                     WebSocketBuilder2[F],
+      proxyService:                  HttpRoutes[F],
+      graphQLRoutes:                 GraphQLRoutes[F]
     ) = Router[F](
       "/"                 -> new StaticRoutes().service,
-      "/navigate"         -> new GraphQlRoutes(graphQLService).service(wsBuilder),
+      "/navigate"         -> new GraphQlRoutes(graphQLRoutes).service(wsBuilder),
       ProxyRoute.toString -> proxyService
     )
 
     def loggedRoutes(
-      wsBuilder:      WebSocketBuilder2[F],
-      proxyService:   HttpRoutes[F],
-      graphQLService: GraphQLService[F]
+      wsBuilder:     WebSocketBuilder2[F],
+      proxyService:  HttpRoutes[F],
+      graphQLRoutes: GraphQLRoutes[F]
     ) =
       Http4sLogger.httpRoutes(logHeaders = false, logBody = false)(
-        router(wsBuilder, proxyService, graphQLService)
+        router(wsBuilder, proxyService, graphQLRoutes)
       )
 
-    def builder(proxyService: HttpRoutes[F], graphQLService: GraphQLService[F]) =
+    def builder(proxyService: HttpRoutes[F], graphQLRoutes: GraphQLRoutes[F]) =
       EmberServerBuilder
         .default[F]
         .withHost(conf.webServer.host)
         .withPort(conf.webServer.port)
         .withHttpWebSocketApp: wsb =>
           hsts:
-            loggedRoutes(wsb, proxyService, graphQLService).orNotFound
+            loggedRoutes(wsb, proxyService, graphQLRoutes).orNotFound
 
     for
-      proxyService   <- ProxyBuilder.buildService[F](conf.webServer.proxyBaseUri, ProxyRoute)
-      mapping        <- NavigateMappings[F](conf, se, topics).toResource
-      graphQLService <- GraphQLService[F](mapping).toResource
-      build           = builder(proxyService, graphQLService)
-      server         <- ssl.toResource.flatMap(_.fold(build)(build.withTLS(_)).build)
+      proxyService  <- ProxyBuilder.buildService[F](conf.webServer.proxyBaseUri, ProxyRoute)
+      mapping       <- NavigateMappings[F](conf, se, topics).toResource
+      graphQLRoutes <- GraphQLRoutes[F](mapping, Authenticator.open).toResource
+      build          = builder(proxyService, graphQLRoutes)
+      server        <- ssl.toResource.flatMap(_.fold(build)(build.withTLS(_)).build)
     yield server
   }
 

@@ -71,8 +71,8 @@ trait ArbProposalType:
   given Arbitrary[DemoScience] =
     Arbitrary {
       for {
-        scienceSubtype       <- arbitrary[ScienceSubtype]
-        minPercentType       <- arbitrary[IntPercent]
+        scienceSubtype <- arbitrary[ScienceSubtype]
+        minPercentType <- arbitrary[IntPercent]
       } yield DemoScience(scienceSubtype, minPercentType)
     }
 
@@ -87,8 +87,8 @@ trait ArbProposalType:
   given Arbitrary[DirectorsTime] =
     Arbitrary {
       for {
-        scienceSubtype       <- arbitrary[ScienceSubtype]
-        minPercentType       <- arbitrary[IntPercent]
+        scienceSubtype <- arbitrary[ScienceSubtype]
+        minPercentType <- arbitrary[IntPercent]
       } yield DirectorsTime(scienceSubtype, minPercentType)
     }
 
@@ -103,10 +103,10 @@ trait ArbProposalType:
   given Arbitrary[FastTurnaround] =
     Arbitrary {
       for {
-        scienceSubtype       <- arbitrary[ScienceSubtype]
-        minPercentType       <- arbitrary[IntPercent]
-        reviewer             <- arbitrary[Option[ProgramUser.Id]]
-        mentor               <- arbitrary[Option[ProgramUser.Id]]
+        scienceSubtype <- arbitrary[ScienceSubtype]
+        minPercentType <- arbitrary[IntPercent]
+        reviewer       <- arbitrary[Option[ProgramUser.Id]]
+        mentor         <- arbitrary[Option[ProgramUser.Id]]
       } yield FastTurnaround(scienceSubtype, minPercentType, reviewer, mentor)
     }
 
@@ -118,19 +118,17 @@ trait ArbProposalType:
         Option[ProgramUser.Id],
         Option[ProgramUser.Id]
       )
-    ].contramap(p =>
-      (p.scienceSubtype, p.minPercentTime, p.reviewerId, p.mentorId)
-    )
+    ].contramap(p => (p.scienceSubtype, p.minPercentTime, p.reviewerId, p.mentorId))
 
   given Arbitrary[LargeProgram] =
     Arbitrary {
       for {
-        scienceSubtype       <- arbitrary[ScienceSubtype]
-        minPercentType       <- arbitrary[IntPercent]
-        minPercentTotalTime  <- arbitrary[IntPercent]
-        totalTime            <- arbitrary[TimeSpan]
-        aeonMultiFacility    <- arbitrary[Option[AeonMultiFacility]]
-        jwstSynergy          <- arbitrary[Boolean]
+        scienceSubtype      <- arbitrary[ScienceSubtype]
+        minPercentType      <- arbitrary[IntPercent]
+        minPercentTotalTime <- arbitrary[IntPercent]
+        totalTime           <- arbitrary[TimeSpan]
+        aeonMultiFacility   <- arbitrary[Option[AeonMultiFacility]]
+        jwstSynergy         <- arbitrary[Boolean]
       } yield LargeProgram(scienceSubtype,
                            minPercentType,
                            minPercentTotalTime,
@@ -173,14 +171,14 @@ trait ArbProposalType:
   given Arbitrary[Queue] =
     Arbitrary {
       for {
-        scienceSubtype       <- arbitrary[ScienceSubtype]
-        minPercentType       <- arbitrary[IntPercent]
-        partnerSplits        <- arbitrary[List[PartnerSplit]]
-        exchangePartner      <- arbitrary[Option[ExchangePartner]]
-        aeonMultiFacility    <- arbitrary[Option[AeonMultiFacility]]
-        jwstSynergy          <- arbitrary[Boolean]
-        usLongTerm           <- arbitrary[Boolean]
-        considerForBand3     <- arbitrary[ConsiderForBand3]
+        scienceSubtype    <- arbitrary[ScienceSubtype]
+        minPercentType    <- arbitrary[IntPercent]
+        partnerSplits     <- arbitrary[List[PartnerSplit]]
+        exchangePartner   <- arbitrary[Option[ExchangePartner]]
+        aeonMultiFacility <- arbitrary[Option[AeonMultiFacility]]
+        jwstSynergy       <- arbitrary[Boolean]
+        usLongTerm        <- arbitrary[Boolean]
+        considerForBand3  <- arbitrary[ConsiderForBand3]
       } yield Queue(scienceSubtype,
                     minPercentType,
                     partnerSplits,
@@ -219,8 +217,8 @@ trait ArbProposalType:
   given Arbitrary[SystemVerification] =
     Arbitrary {
       for {
-        scienceSubtype       <- arbitrary[ScienceSubtype]
-        minPercentTime       <- arbitrary[IntPercent]
+        scienceSubtype <- arbitrary[ScienceSubtype]
+        minPercentTime <- arbitrary[IntPercent]
       } yield SystemVerification(scienceSubtype, minPercentTime)
     }
 
