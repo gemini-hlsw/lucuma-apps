@@ -65,7 +65,8 @@ case class ScorpioSequenceTable(
     : SequenceType => Option[NonEmptyString] => ScorpioDynamicConfig => Option[SignalToNoiseValue] =
     _ => _ => _ => None
 
-  val peakPixel: SequenceType => Option[NonEmptyString] => ScorpioDynamicConfig => Option[PeakPixel] =
+  val peakPixel
+    : SequenceType => Option[NonEmptyString] => ScorpioDynamicConfig => Option[PeakPixel] =
     _ => _ => _ => None
 
   // ExecutionVisits has no Scorpio case yet.
