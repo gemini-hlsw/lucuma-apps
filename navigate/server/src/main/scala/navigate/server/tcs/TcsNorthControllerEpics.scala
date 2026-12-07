@@ -114,6 +114,8 @@ class TcsNorthControllerEpics[F[_]: {Async, Parallel, Logger}](
     altairController.configure(config.altair)
 
   override protected def restoreTargetFilter: F[Unit] = altairController.restoreTargetFilter
+
+  override protected def awaitAltairMatrix: F[Unit] = altairController.awaitControlMatrix
 }
 
 object TcsNorthControllerEpics {

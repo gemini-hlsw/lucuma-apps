@@ -15,6 +15,7 @@ import monocle.syntax.all.focus
 import munit.CatsEffectSuite
 import navigate.model.AltairConfig
 import navigate.server.acm.CadDirective
+import navigate.server.acm.CarState
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
@@ -124,6 +125,58 @@ class AltairControllerSuite extends CatsEffectSuite {
         assertEquals(s.beamSplitter, AltairTestConfig.beamSplitter.some)
         assertEquals(s.commands, List("calibrationSourceOff", "ngsNdFilter", "beamSplitter"))
       }
+  }
+
+  altairTest("Waiting for the control matrix fails if Altair rejected it") { (ctrl, tcs, ao) =>
+    for {
+      _ <- ao.update(_.copy(matrixPrepState = CarState.ERROR, matrixPrepMess = "x out of range"))
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      e <- ctrl.awaitControlMatrix.attempt
+      s <- tcs.get
+      a <- ao.get
+    } yield {
+      assert(
+        e.left.exists(x =>
+          x.isInstanceOf[AltairController.AltairException] &&
+            x.getMessage.contains("x out of range")
+        ),
+        e
+      )
+      // Configuring does not fail, everything was applied
+      assertEquals(a.commands, List("calibrationSourceOff", "ngsNdFilter", "beamSplitter"))
+      assertEquals(s.targetFilter.shortcircuit.value, "Open".some)
+    }
+  }
+
+  altairTest("Waiting for the control matrix waits while Altair prepares it") { (ctrl, _, ao) =>
+    for {
+      _  <- ctrl.configure(config(AltairMode.Ngs).some)
+      _  <- ao.update(_.copy(matrixPrepState = CarState.BUSY))
+      f  <- ctrl.awaitControlMatrix.start
+      _  <- IO.sleep(30.seconds)
+      r1 <- f.join.timeoutTo(1.second, IO.pure(none[Any]))
+      _  <- ao.update(_.copy(matrixPrepState = CarState.IDLE))
+      r2 <- f.joinWithNever
+    } yield {
+      assertEquals(r1, none)
+      assertEquals(r2, ())
+    }
+  }
+
+  altairTest("Waiting for the control matrix fails if Altair never finishes") { (ctrl, _, ao) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      _ <- ao.update(_.copy(matrixPrepState = CarState.BUSY))
+      _ <- assertRejected(ctrl.awaitControlMatrix)
+    } yield ()
+  }
+
+  altairTest("Waiting for the control matrix does nothing if Altair is not used") { (ctrl, _, ao) =>
+    for {
+      _ <- ao.update(_.copy(matrixPrepState = CarState.ERROR))
+      _ <- ctrl.configure(none)
+      _ <- ctrl.awaitControlMatrix
+    } yield ()
   }
 
   altairScsTest("The M2 deadband is set, also when Altair is not used") { (ctrl, _, ao, scs) =>

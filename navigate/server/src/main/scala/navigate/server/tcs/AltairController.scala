@@ -11,6 +11,7 @@ import cats.syntax.all.*
 import lucuma.core.enums.AltairMode
 import lucuma.core.math.Angle
 import mouse.boolean.*
+import navigate.epics.VerifiedEpics
 import navigate.epics.VerifiedEpics.*
 import navigate.epics.given
 import navigate.model.AltairConfig
@@ -18,6 +19,7 @@ import navigate.model.RotatorAngle.toDoubleDegrees
 import navigate.model.ShortcircuitTargetFilter
 import navigate.server.ApplyCommandResult
 import navigate.server.ConnectionTimeout
+import navigate.server.acm.CarState
 import navigate.server.acm.GeminiApplyCommand
 import org.typelevel.log4cats.Logger
 
@@ -43,8 +45,20 @@ trait AltairController[F[_]] {
    *
    * The TCS apply uses the positions the TCS calculated for the target, so it has to be called
    * after the targets have been applied.
+   *
+   * It does not wait for Altair to prepare the control matrix, see `awaitControlMatrix`.
    */
   def configure(altair: Option[AltairConfig]): F[Unit]
+
+  /**
+   * Wait until Altair has prepared the control matrix that `configure` asked for, and fail if it
+   * could not, for example because the guide star is out of range. The TCS only forwards that
+   * command, so its apply does not tell. It is separate from `configure` so that it can be called
+   * at the very end of the operation, while Altair computes the matrix during the rest of it.
+   * Nothing is done if Altair is not in use, or if it has not been configured since Navigate
+   * started.
+   */
+  def awaitControlMatrix: F[Unit]
 
   /**
    * Make the AOWFS probe follow the guide star, or stop doing it.
@@ -91,6 +105,12 @@ object AltairController {
    */
   private val M2Deadband = 50.0
 
+  /**
+   * Maximum time to wait for the control matrix. Seqexec uses 10 s, but it waits later, and the Tcl
+   * code of TCC does not have a limit, so this one is only meant to catch a record that is stuck.
+   */
+  private val MatrixPrepTimeout = FiniteDuration(60, SECONDS)
+
   // How long, and how often, to check that the probe and Altair are idle when parking, as in TCC
   private val IdleTimeout       = FiniteDuration(10, SECONDS)
   private val IdleCheckInterval = FiniteDuration(200, MILLISECONDS)
@@ -116,23 +136,28 @@ object AltairController {
          * state is wrong, or if any of the LGS mechanisms are not as they should be in LGS (the U
          * stage and the zoom) or are not at rest in NGS.
          */
-        private def selectWfs(laser: Boolean, force: Boolean): F[Unit] = for {
-          usingLaser <- sys.status.usingLaserWfs.verifiedRun(ConnectionTimeout)
-          uStageIn   <- sys.status.uStageIn.verifiedRun(ConnectionTimeout)
-          zoomTrack  <- sys.status.zoomTracking.verifiedRun(ConnectionTimeout)
-          zoomBusy   <- sys.status.zoomBusy.verifiedRun(ConnectionTimeout)
-          zoomInPos  <- sys.status.zoomInPosition.verifiedRun(ConnectionTimeout)
-          mustChange  = force || (if (laser) {
-                                    !usingLaser || !uStageIn || !zoomTrack || !zoomBusy || !zoomInPos
-                                  } else usingLaser || uStageIn || zoomBusy)
-          _          <- (Logger[F].debug(s"Switching Altair to ${laser.fold("LGS", "NGS")}") *>
-                          sys.commands
-                            .useLaserWfs(laser, UseLaserWfsTimeout)
-                            .verifiedRun(ConnectionTimeout) *>
-                          sys.commands
-                            .initWfs(laser, InitWfsTimeout)
-                            .verifiedRun(ConnectionTimeout)).whenA(mustChange)
-        } yield ()
+        private def selectWfs(laser: Boolean, force: Boolean): F[Unit] =
+          (
+            sys.status.usingLaserWfs,
+            sys.status.uStageIn,
+            sys.status.zoomTracking,
+            sys.status.zoomBusy,
+            sys.status.zoomInPosition
+          ).tupled
+            .verifiedRun(ConnectionTimeout)
+            .flatMap { case (usingLaser, uStageIn, zoomTrack, zoomBusy, zoomInPos) =>
+              val mustChange = force || (if (laser) {
+                                           !usingLaser || !uStageIn || !zoomTrack || !zoomBusy ||
+                                           !zoomInPos
+                                         } else usingLaser || uStageIn || zoomBusy)
+              (Logger[F].debug(s"Switching Altair to ${laser.fold("LGS", "NGS")}") *>
+                sys.commands
+                  .useLaserWfs(laser, UseLaserWfsTimeout)
+                  .verifiedRun(ConnectionTimeout) *>
+                sys.commands
+                  .initWfs(laser, InitWfsTimeout)
+                  .verifiedRun(ConnectionTimeout)).whenA(mustChange)
+            }
 
         private def calibrationSourceOff: F[Unit] =
           sys.commands.calibrationSourceOff.verifiedRun(ConnectionTimeout).void
@@ -186,6 +211,11 @@ object AltairController {
             .verifiedRun(ConnectionTimeout)
             .void
 
+        /** In LGS the position of the guide star is always zero, as in TCC. */
+        private def guideStarPosition(altair: AltairConfig): VerifiedEpics[F, F, (Double, Double)] =
+          if (altair.mode.usesLaser) VerifiedEpics.pureF[F, F, (Double, Double)]((0.0, 0.0))
+          else (tcs.status.aoDemandX, tcs.status.aoDemandY).tupled
+
         /**
          * The corrector and the control matrix use what the TCS calculated for the target: the
          * rotator position, the zenith distance, the wavelength and the position of the guide star.
@@ -193,36 +223,73 @@ object AltairController {
          * prepared in all modes, as TCC does.
          */
         private def applyTcsParameters(altair: AltairConfig): F[Unit] =
-          for {
-            rotator    <- tcs.status.rotatorDemand.verifiedRun(ConnectionTimeout)
-            elevation  <- tcs.status.elevationDemand.verifiedRun(ConnectionTimeout)
-            wavelength <- tcs.status.sourceAWavelength.verifiedRun(ConnectionTimeout)
-            x          <- if (altair.mode.usesLaser) 0.0.pure[F]
-                          else tcs.status.aoDemandX.verifiedRun(ConnectionTimeout)
-            y          <- if (altair.mode.usesLaser) 0.0.pure[F]
-                          else tcs.status.aoDemandY.verifiedRun(ConnectionTimeout)
-            _          <- tcs
-                            .startCommand(tcsTimeout)
-                            .aoConfigCommand
-                            .deployAdc(altair.deployAdc)
-                            .aoConfigCommand
-                            .moveAdc(
-                              Angle.fromDoubleDegrees(rotator.toDoubleDegrees),
-                              Angle.Angle90 - elevation,
-                              wavelength,
-                              altair.adjustAdc
-                            )
-                            .aoConfigCommand
-                            .prepareControlMatrix(
-                              x,
-                              y,
-                              altair.seeing,
-                              altair.guideStarMagnitude,
-                              altair.windSpeed
-                            )
-                            .post
-                            .verifiedRun(ConnectionTimeout)
-          } yield ()
+          (
+            tcs.status.rotatorDemand,
+            tcs.status.elevationDemand,
+            tcs.status.sourceAWavelength,
+            guideStarPosition(altair)
+          ).tupled
+            .verifiedRun(ConnectionTimeout)
+            .flatMap { case (rotator, elevation, wavelength, (x, y)) =>
+              Logger[F].info(
+                s"Altair control matrix inputs: guide star position ($x, $y) " +
+                  s"(from drives:driveAOS VALC, VALB), seeing ${altair.seeing}, " +
+                  s"magnitude ${altair.guideStarMagnitude}, wind speed ${altair.windSpeed}, " +
+                  s"rotator ${rotator.toDoubleDegrees}, elevation ${elevation.toDoubleDegrees}"
+              ) *>
+                tcs
+                  .startCommand(tcsTimeout)
+                  .aoConfigCommand
+                  .deployAdc(altair.deployAdc)
+                  .aoConfigCommand
+                  .moveAdc(
+                    Angle.fromDoubleDegrees(rotator.toDoubleDegrees),
+                    Angle.Angle90 - elevation,
+                    wavelength,
+                    altair.adjustAdc
+                  )
+                  .aoConfigCommand
+                  .prepareControlMatrix(
+                    x,
+                    y,
+                    altair.seeing,
+                    altair.guideStarMagnitude,
+                    altair.windSpeed
+                  )
+                  .post
+                  .verifiedRun(ConnectionTimeout)
+                  .void
+            }
+
+        /**
+         * The TCS applies the command to prepare the control matrix as soon as it forwards it, but
+         * Altair can still reject it afterwards, and then only the state of its `prepareCm`
+         * taskControl record tells. So it is checked when the caller asks for it, which is at the
+         * end of its operation. A failed preparation is an error, and stays so until a later one
+         * works.
+         */
+        private val checkControlMatrix: F[Unit] =
+          Async[F]
+            .tailRecM(())(_ =>
+              sys.status.matrixPreparationState
+                .verifiedRun(ConnectionTimeout)
+                .flatMap {
+                  case CarState.ERROR =>
+                    sys.status.matrixPreparationMessage
+                      .verifiedRun(ConnectionTimeout)
+                      .flatMap(m =>
+                        fail[Either[Unit, Unit]](
+                          s"Altair failed to prepare the control matrix: $m"
+                        )
+                      )
+                  case CarState.BUSY  => Async[F].sleep(IdleCheckInterval).as(().asLeft[Unit])
+                  case _              => ().asRight[Unit].pure[F]
+                }
+            )
+            .timeoutTo(
+              MatrixPrepTimeout,
+              fail[Unit]("Timed out waiting for Altair to prepare the control matrix")
+            )
 
         /**
          * Same order as TCC. The deadband of M2 is set even when Altair is not used. The mirror is
@@ -237,6 +304,9 @@ object AltairController {
                 ) *> flattenMirror *> setTargetFilter(a.mode) *>
                 modeRef.set(a.mode.some)
             }
+
+        override def awaitControlMatrix: F[Unit] =
+          modeRef.get.flatMap(_.traverse_(_ => checkControlMatrix))
 
         private def fail[A](msg: String): F[A] = new AltairException(msg).raiseError[F, A]
 

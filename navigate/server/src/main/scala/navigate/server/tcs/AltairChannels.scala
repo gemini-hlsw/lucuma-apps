@@ -15,7 +15,8 @@ import navigate.server.acm.CarState
 /**
  * Channels of the Altair control system. `useLwfs` and `wfsInit` are taskControl records, the ND
  * filters are assemblyControl records, and the beam splitter selection is a CAD record, all with
- * their parameters. The others are statuses.
+ * their parameters. The others are statuses, including the state and message of `prepareCm`, a
+ * taskControl record that the TCS triggers.
  */
 case class AltairChannels[F[_]](
   telltale:          TelltaleChannel[F],
@@ -34,7 +35,9 @@ case class AltairChannels[F[_]](
   zoomBusy:          Channel[F, String],
   zoomInPosition:    Channel[F, Int],
   wfsPositionBusy:   Channel[F, CarState],
-  gaosBusy:          Channel[F, CarState]
+  gaosBusy:          Channel[F, CarState],
+  matrixPrepState:   Channel[F, CarState],
+  matrixPrepMessage: Channel[F, String]
 )
 
 object AltairChannels {
@@ -91,6 +94,8 @@ object AltairChannels {
     zp  <- service.getChannel[Int](top, "cc:lgszoomPosition.VALA")
     wpb <- service.getChannel[CarState](top, "cc:wfsposAssembly.BUSY")
     gb  <- service.getChannel[CarState](top, "WfcsCcC.VAL")
+    mps <- service.getChannel[CarState](top, "prepareCm.BUSY")
+    mpm <- service.getChannel[String](top, "prepareCm.MESS")
   } yield AltairChannels(t,
                          ulp,
                          wip,
@@ -107,6 +112,8 @@ object AltairChannels {
                          zb,
                          zp,
                          wpb,
-                         gb
+                         gb,
+                         mps,
+                         mpm
   )
 }

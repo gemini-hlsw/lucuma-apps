@@ -53,6 +53,17 @@ object AltairEpicsSystem {
 
     /** Is Altair, at its top level, busy? */
     def busy: VerifiedEpics[F, F, Boolean]
+
+    /**
+     * State of the preparation of the control matrix, the BUSY field of Altair's `prepareCm`
+     * taskControl record. The TCS only forwards that command, so the TCS apply that carries it does
+     * not show whether Altair accepted it. It goes to ERROR, for example, if the guide star
+     * position is out of range.
+     */
+    def matrixPreparationState: VerifiedEpics[F, F, CarState]
+
+    /** Message of the `prepareCm` taskControl record, which tells why it failed */
+    def matrixPreparationMessage: VerifiedEpics[F, F, String]
   }
 
   /**
@@ -145,6 +156,12 @@ object AltairEpicsSystem {
 
       override def busy: VerifiedEpics[F, F, Boolean] =
         read(ch.gaosBusy).map(_ === CarState.BUSY)
+
+      override def matrixPreparationState: VerifiedEpics[F, F, CarState] =
+        read(ch.matrixPrepState)
+
+      override def matrixPreparationMessage: VerifiedEpics[F, F, String] =
+        read(ch.matrixPrepMessage)
     }
 
     override val commands: AltairCommands[F] = new AltairCommands[F] {
