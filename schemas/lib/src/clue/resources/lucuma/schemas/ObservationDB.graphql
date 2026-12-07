@@ -4025,8 +4025,8 @@ input OffsetInput {
 
 """
 An offset generator produces a series of offsets according to generator-specific
-parameters.  Only (at most) one of `enumerated`, `random`, `spiral`, `uniform`
-or `fixedGrid` will be defined.  All others will be `null`.  The `generatorType` corresponds to
+parameters.  Only (at most) one of `enumerated`, `random`, `spiral` or `uniform`
+will be defined.  All others will be `null`.  The `generatorType` corresponds to
 the entry (if any) that is defined.  If the generator type of `NONE`, then none
 of the entries will be defined.
 """
@@ -7304,48 +7304,6 @@ type Angle {
   dms: String!
 }
 
-type AsterismGroup {
-  program: Program!
-
-  """Observations associated with the common value"""
-  observations(
-    """Set to true to include deleted values"""
-    includeDeleted: Boolean! = false
-
-    """
-    Starts the result set at (or after if not existent) the given observation id. The id is unique.
-    """
-    OFFSET: ObservationId @deprecated(reason: "Use `OFFSET_AT` instead.")
-
-    """
-    Starts the result set at the given observation id, or at the next one if it does not exist.
-    """
-    OFFSET_AT: ObservationId
-
-    """Starts the result set after the given observation id."""
-    OFFSET_AFTER: ObservationId
-
-    """
-    Limits the result to at most this number of matches (but never more than 1000).
-    """
-    LIMIT: NonNegInt
-  ): ObservationSelectResult!
-
-  """Commonly held value across the observations"""
-  asterism: [Target!]!
-}
-
-"""
-The matching asterismGroup results, limited to a maximum of 1000 entries.
-"""
-type AsterismGroupSelectResult {
-  """Matching asterismGroups up to the return size limit of 1000"""
-  matches: [AsterismGroup!]!
-
-  """`true` when there were additional matches that were not returned."""
-  hasMore: Boolean!
-}
-
 """AttachmentId id formatted as `a-[1-9a-f][0-9a-f]*`"""
 scalar AttachmentId
 
@@ -7992,49 +7950,6 @@ type ConstraintSet {
 
   """Either air mass range or elevation range"""
   elevationRange: ElevationRange!
-}
-
-type ConstraintSetGroup {
-  """Observations associated with the common value"""
-  observations(
-    """Set to true to include deleted values"""
-    includeDeleted: Boolean! = false
-
-    """
-    Starts the result set at (or after if not existent) the given observation id. The id is unique.
-    """
-    OFFSET: ObservationId @deprecated(reason: "Use `OFFSET_AT` instead.")
-
-    """
-    Starts the result set at the given observation id, or at the next one if it does not exist.
-    """
-    OFFSET_AT: ObservationId
-
-    """Starts the result set after the given observation id."""
-    OFFSET_AFTER: ObservationId
-
-    """
-    Limits the result to at most this number of matches (but never more than 1000).
-    """
-    LIMIT: NonNegInt
-  ): ObservationSelectResult!
-
-  """Commonly held value across the observations"""
-  constraintSet: ConstraintSet!
-
-  """Link back to program."""
-  program: Program!
-}
-
-"""
-The matching constraintSetGroup results, limited to a maximum of 1000 entries.
-"""
-type ConstraintSetGroupSelectResult {
-  """Matching constraintSetGroups up to the return size limit of 1000"""
-  matches: [ConstraintSetGroup!]!
-
-  """`true` when there were additional matches that were not returned."""
-  hasMore: Boolean!
 }
 
 """Cool star temperature options"""
@@ -11479,23 +11394,23 @@ input GmosIfuAnalysisInput @oneOf {
 
 """GMOS North FPU"""
 enum GmosNorthBuiltinFpu {
-  """GmosNorthBuiltinFpu Ns0"""
-  NS0
+  """GmosNorthBuiltinFpu NsLongSlit_0_25"""
+  NS_LONG_SLIT_0_25
 
-  """GmosNorthBuiltinFpu Ns1"""
-  NS1
+  """GmosNorthBuiltinFpu NsLongSlit_0_50"""
+  NS_LONG_SLIT_0_50
 
-  """GmosNorthBuiltinFpu Ns2"""
-  NS2
+  """GmosNorthBuiltinFpu NsLongSlit_0_75"""
+  NS_LONG_SLIT_0_75
 
-  """GmosNorthBuiltinFpu Ns3"""
-  NS3
+  """GmosNorthBuiltinFpu NsLongSlit_1_00"""
+  NS_LONG_SLIT_1_00
 
-  """GmosNorthBuiltinFpu Ns4"""
-  NS4
+  """GmosNorthBuiltinFpu NsLongSlit_1_50"""
+  NS_LONG_SLIT_1_50
 
-  """GmosNorthBuiltinFpu Ns5"""
-  NS5
+  """GmosNorthBuiltinFpu NsLongSlit_2_00"""
+  NS_LONG_SLIT_2_00
 
   """GmosNorthBuiltinFpu LongSlit_0_25"""
   LONG_SLIT_0_25
@@ -12180,20 +12095,20 @@ enum GmosRoi {
 
 """GMOS South FPU"""
 enum GmosSouthBuiltinFpu {
-  """GmosSouthBuiltinFpu Ns1"""
-  NS1
+  """GmosSouthBuiltinFpu NsLongSlit_0_50"""
+  NS_LONG_SLIT_0_50
 
-  """GmosSouthBuiltinFpu Ns2"""
-  NS2
+  """GmosSouthBuiltinFpu NsLongSlit_0_75"""
+  NS_LONG_SLIT_0_75
 
-  """GmosSouthBuiltinFpu Ns3"""
-  NS3
+  """GmosSouthBuiltinFpu NsLongSlit_1_00"""
+  NS_LONG_SLIT_1_00
 
-  """GmosSouthBuiltinFpu Ns4"""
-  NS4
+  """GmosSouthBuiltinFpu NsLongSlit_1_50"""
+  NS_LONG_SLIT_1_50
 
-  """GmosSouthBuiltinFpu Ns5"""
-  NS5
+  """GmosSouthBuiltinFpu NsLongSlit_2_00"""
+  NS_LONG_SLIT_2_00
 
   """GmosSouthBuiltinFpu LongSlit_0_25"""
   LONG_SLIT_0_25
@@ -12225,14 +12140,14 @@ enum GmosSouthBuiltinFpu {
   """GmosSouthBuiltinFpu IfuRed"""
   IFU_RED
 
-  """GmosSouthBuiltinFpu IfuNS2Slits"""
-  IFU_NS2_SLITS
+  """GmosSouthBuiltinFpu NsIfu2Slits"""
+  NS_IFU2_SLITS
 
-  """GmosSouthBuiltinFpu IfuNSBlue"""
-  IFU_NS_BLUE
+  """GmosSouthBuiltinFpu NsIfuBlue"""
+  NS_IFU_BLUE
 
-  """GmosSouthBuiltinFpu IfuNSRed"""
-  IFU_NS_RED
+  """GmosSouthBuiltinFpu NsIfuRed"""
+  NS_IFU_RED
 
   """GmosSouthBuiltinFpu Pinhole"""
   PINHOLE
@@ -17323,34 +17238,6 @@ enum QuasarSpectrum {
 }
 
 type Query {
-  """
-  Observations grouped by commonly held science asterisms. Identify the program
-  by specifying only one of programId, programReference, or proposalReference.
-  If more than one is provided, all must match.  If none are set, nothing will
-  match.
-  """
-  asterismGroup(
-    """Program ID"""
-    programId: ProgramId
-
-    """Proposal Reference"""
-    proposalReference: ProposalReferenceLabel
-
-    """Program reference"""
-    programReference: ProgramReferenceLabel
-
-    """Filters the selection of observations."""
-    WHERE: WhereObservation
-
-    """
-    Limits the result to at most this number of matches (but never more than 1000).
-    """
-    LIMIT: NonNegInt
-
-    """Set to true to include deleted values"""
-    includeDeleted: Boolean! = false
-  ): AsterismGroupSelectResult!
-
   """Select a single Call for Proposals by id."""
   callForProposals(callForProposalsId: CallForProposalsId!): CallForProposals
 
@@ -17378,34 +17265,6 @@ type Query {
     """Set to true to include deleted values"""
     includeDeleted: Boolean! = false
   ): CallsForProposalsSelectResult!
-
-  """
-  Observations grouped by commonly held constraints. Identify the program by
-  specifying only one of programId, programReference, or proposalReference.  If
-  more than one is provided, all must match.  If none are set, nothing will
-  match.
-  """
-  constraintSetGroup(
-    """Program ID"""
-    programId: ProgramId
-
-    """Proposal Reference"""
-    proposalReference: ProposalReferenceLabel
-
-    """Program reference"""
-    programReference: ProgramReferenceLabel
-
-    """Filters the selection of observations."""
-    WHERE: WhereObservation
-
-    """
-    Limits the result to at most this number of matches (but never more than 1000).
-    """
-    LIMIT: NonNegInt
-
-    """Set to true to include deleted values"""
-    includeDeleted: Boolean! = false
-  ): ConstraintSetGroupSelectResult!
 
   """
   Returns the dataset with the given id or reference, if any.  Identify the
@@ -17627,34 +17486,6 @@ type Query {
   ): ConfigurationRequestSelectResult!
 
   """
-  Observations grouped by commonly held observing modes. Identify the program by
-  specifying only one of programId, programReference, or proposalReference.  If
-  more than one is provided, all must match.  If none are set, nothing will
-  match.
-  """
-  observingModeGroup(
-    """Program ID"""
-    programId: ProgramId
-
-    """Proposal Reference"""
-    proposalReference: ProposalReferenceLabel
-
-    """Program reference"""
-    programReference: ProgramReferenceLabel
-
-    """Filters the selection of observations."""
-    WHERE: WhereObservation
-
-    """
-    Limits the result to at most this number of matches (but never more than 1000).
-    """
-    LIMIT: NonNegInt
-
-    """Set to true to include deleted values"""
-    includeDeleted: Boolean! = false
-  ): ObservingModeGroupSelectResult!
-
-  """
   Returns the program with the given id or reference, if any. Identify the
   program by specifying only one of programId, programReference, or
   proposalReference. If more than one is provided, all must match.  If none are
@@ -17817,6 +17648,51 @@ type Query {
   ): TooTriggerChronicleEntrySelectResult!
 
   """
+  Night time at a site that isn't charged to any program: between visits, before
+  the first visit of a night, after the last one, and time in visits that was
+  discounted or spent on steps that aren't charged.  Only staff may ask.
+  
+  Only time between nautical dusk and dawn counts, and only visits that can be
+  charged.  A daytime calibration taken at night, for example, is part of the gap
+  between the visits around it.
+  
+  While a night is in progress, time is left out until it is known what it was.
+  For example, the time since the last visit is missing until either another
+  visit starts, which makes it a gap, or dawn arrives, which makes it the end of
+  the night.  Likewise, a visit without datasets isn't reported as `NO_DATA`
+  until a later visit starts or dawn arrives, since it may still produce some.
+  
+  If the last visit is still going on at dawn, the end of the night and the
+  visit's unattributed time are reported as they stand then.  They may change, or
+  go away, until the visit is over.
+  
+  Unattributed time comes from time accounting, which is updated in the
+  background, so it can lag a change in QA state by a few seconds.
+  
+  Reporting starts at each site with the night of its first visit.
+  """
+  unchargedTimes(
+    site: Site!
+
+    """
+    The first night, named by the local date on which it ends (see `ObservingNight`).
+    """
+    firstNight: Date!
+
+    """The last night, which is included.  May not be before `firstNight`."""
+    lastNight: Date!
+
+    """Filters the matches, and so the totals."""
+    WHERE: WhereUnchargedTime
+
+    """
+    Limits the result to at most this number of matches (but never more than
+    1000).  Doesn't affect the totals.
+    """
+    LIMIT: NonNegInt
+  ): UnchargedTimeSelectResult!
+
+  """
   Selects the first `LIMIT` matching program users based on the provided `WHERE`
   parameter, if any.
   """
@@ -17858,34 +17734,6 @@ type Query {
     """Target ID"""
     targetId: TargetId!
   ): Target
-
-  """
-  Observations grouped by commonly held targets. Identify the program by
-  specifying only one of programId, programReference, or proposalReference. If
-  more than one is provided, all must match.  If none are set, nothing will
-  match.
-  """
-  targetGroup(
-    """Program ID"""
-    programId: ProgramId
-
-    """Proposal Reference"""
-    proposalReference: ProposalReferenceLabel
-
-    """Program Reference"""
-    programReference: ProgramReferenceLabel
-
-    """Filters the selection of observations."""
-    WHERE: WhereObservation
-
-    """
-    Limits the result to at most this number of matches (but never more than 1000).
-    """
-    LIMIT: NonNegInt
-
-    """Set to true to include deleted values"""
-    includeDeleted: Boolean! = false
-  ): TargetGroupSelectResult!
 
   """
   Selects the first `LIMIT` matching targets based on the provided `WHERE` parameter, if any.
@@ -18015,49 +17863,6 @@ type ObservingMode {
   """SCORPIO Long Slit mode"""
   scorpioLongSlit: ScorpioLongSlit
   visitor: Visitor
-}
-
-type ObservingModeGroup {
-  """Observations associated with the common value"""
-  observations(
-    """Set to true to include deleted values"""
-    includeDeleted: Boolean! = false
-
-    """
-    Starts the result set at (or after if not existent) the given observation id. The id is unique.
-    """
-    OFFSET: ObservationId @deprecated(reason: "Use `OFFSET_AT` instead.")
-
-    """
-    Starts the result set at the given observation id, or at the next one if it does not exist.
-    """
-    OFFSET_AT: ObservationId
-
-    """Starts the result set after the given observation id."""
-    OFFSET_AFTER: ObservationId
-
-    """
-    Limits the result to at most this number of matches (but never more than 1000).
-    """
-    LIMIT: NonNegInt
-  ): ObservationSelectResult!
-
-  """Commonly held value across the observations"""
-  observingMode: ObservingMode!
-
-  """Link back to program."""
-  program: Program!
-}
-
-"""
-The matching ObservingModeGroup results, limited to a maximum of 1000 entries.
-"""
-type ObservingModeGroupSelectResult {
-  """Matching ObservingModeGroups up to the return size limit of 1000"""
-  matches: [ObservingModeGroup!]!
-
-  """`true` when there were additional matches that were not returned."""
-  hasMore: Boolean!
 }
 
 """Mode Spectroscopy/Imaging"""
@@ -19818,49 +19623,6 @@ type TargetEnvironment {
   altair: Altair
 }
 
-type TargetGroup {
-  """Observations associated with the common value"""
-  observations(
-    """Set to true to include deleted values"""
-    includeDeleted: Boolean! = false
-
-    """
-    Starts the result set at (or after if not existent) the given observation id. The id is unique.
-    """
-    OFFSET: ObservationId @deprecated(reason: "Use `OFFSET_AT` instead.")
-
-    """
-    Starts the result set at the given observation id, or at the next one if it does not exist.
-    """
-    OFFSET_AT: ObservationId
-
-    """Starts the result set after the given observation id."""
-    OFFSET_AFTER: ObservationId
-
-    """
-    Limits the result to at most this number of matches (but never more than 1000).
-    """
-    LIMIT: NonNegInt
-  ): ObservationSelectResult!
-
-  """Commonly held value across the observations"""
-  target: Target!
-
-  """Link back to program."""
-  program: Program!
-}
-
-"""
-The matching targetGroup results, limited to a maximum of 1000 entries.
-"""
-type TargetGroupSelectResult {
-  """Matching targetGroups up to the return size limit of 1000"""
-  matches: [TargetGroup!]!
-
-  """`true` when there were additional matches that were not returned."""
-  hasMore: Boolean!
-}
-
 """TargetId id formatted as `t-[1-9a-f][0-9a-f]*`"""
 scalar TargetId
 
@@ -20146,6 +19908,145 @@ enum TooActivation {
 
   """Observed as soon as possible, displacing ongoing work where permitted."""
   INTERRUPTING
+}
+
+"""Night time at a site that isn't charged to any program."""
+interface UnchargedTime {
+  category: UnchargedTimeCategory!
+
+  """The night it belongs to."""
+  night: ObservingNight!
+
+  """When it was.  Never overlaps any other uncharged time at the site."""
+  interval: TimestampInterval!
+}
+
+"""
+Time between the end of one visit's charge and the start of the next visit.  A
+visit made with a visitor instrument is charged until the next one starts, so it
+is never followed by a gap.
+"""
+type UnchargedGap implements UnchargedTime {
+  category: UnchargedTimeCategory!
+
+  """The night it belongs to."""
+  night: ObservingNight!
+
+  """When it was.  Never overlaps any other uncharged time at the site."""
+  interval: TimestampInterval!
+
+  """The last event of the visit before the gap."""
+  precedingEvent: ExecutionEvent!
+
+  """The first event of the visit after the gap."""
+  followingEvent: ExecutionEvent!
+}
+
+"""Time between nautical dusk and the start of the first visit."""
+type UnchargedStartOfNight implements UnchargedTime {
+  category: UnchargedTimeCategory!
+
+  """The night it belongs to."""
+  night: ObservingNight!
+
+  """When it was.  Never overlaps any other uncharged time at the site."""
+  interval: TimestampInterval!
+
+  """The first event of the first visit."""
+  followingEvent: ExecutionEvent!
+}
+
+"""Time between the end of the last visit's charge and nautical dawn."""
+type UnchargedEndOfNight implements UnchargedTime {
+  category: UnchargedTimeCategory!
+
+  """The night it belongs to."""
+  night: ObservingNight!
+
+  """When it was.  Never overlaps any other uncharged time at the site."""
+  interval: TimestampInterval!
+
+  """The last event of the last visit."""
+  precedingEvent: ExecutionEvent!
+}
+
+"""
+Time in a visit that was discounted or spent on steps that aren't charged, or a
+whole night without visits.
+"""
+type UnattributedTime implements UnchargedTime {
+  category: UnchargedTimeCategory!
+
+  """The night it belongs to."""
+  night: ObservingNight!
+
+  """When it was.  Never overlaps any other uncharged time at the site."""
+  interval: TimestampInterval!
+  reason: UnattributedTimeReason!
+
+  """The visit, unless the reason is `NO_VISITS`."""
+  visit: Visit
+}
+
+"""Why time is unattributed."""
+enum UnattributedTimeReason {
+  """The visit produced no datasets."""
+  NO_DATA
+
+  """Datasets in the visit failed QA."""
+  FAILED_QA
+
+  """
+  Steps in the visit aren't charged, because their observe class is `DAY_CAL`.
+  """
+  NON_CHARGED
+
+  """There were no visits that night."""
+  NO_VISITS
+}
+
+"""The kinds of night time that aren't charged to any program."""
+enum UnchargedTimeCategory {
+  """Between visits."""
+  GAP
+
+  """Before the first visit."""
+  START_OF_NIGHT
+
+  """After the last visit."""
+  END_OF_NIGHT
+
+  """
+  In a visit but discounted or spent on steps that aren't charged, or in a night without visits.
+  """
+  UNATTRIBUTED
+}
+
+"""
+The matching uncharged time entries, up to `LIMIT` or the maximum of 1000, and
+the totals of every match.
+"""
+type UnchargedTimeSelectResult {
+  """
+  Totals of everything that matches `WHERE`, including any matches beyond `LIMIT`.
+  """
+  totals: UnchargedTimeTotals!
+
+  """
+  Matching uncharged time entries, in time order, up to `LIMIT` or the maximum of 1000.
+  """
+  matches: [UnchargedTime!]!
+
+  """`true` when there were additional matches that were not returned."""
+  hasMore: Boolean!
+}
+
+"""The total of each category of uncharged time."""
+type UnchargedTimeTotals {
+  gap: TimeSpan!
+  startOfNight: TimeSpan!
+  endOfNight: TimeSpan!
+  unattributed: TimeSpan!
 }
 
 input UnlinkUserInput {
@@ -21032,6 +20933,24 @@ input WhereEqTooActivation {
 
   """Matches if the property value is none of the supplied values."""
   NIN: [TooActivation!]
+}
+
+"""
+Filters on equality (or not) of the category and the supplied criteria.  All
+supplied criteria must match, but usually only one is selected.
+"""
+input WhereEqUnchargedTimeCategory {
+  """Matches if the category is exactly the supplied value."""
+  EQ: UnchargedTimeCategory
+
+  """Matches if the category is not the supplied value."""
+  NEQ: UnchargedTimeCategory
+
+  """Matches if the category is any of the supplied options."""
+  IN: [UnchargedTimeCategory!]
+
+  """Matches if the category is none of the supplied values."""
+  NIN: [UnchargedTimeCategory!]
 }
 
 """
@@ -22245,6 +22164,40 @@ input WhereOptionOrderPosShort {
 }
 
 """
+Filters on equality or order comparisons of a time span property.  All supplied
+criteria must match, but usually only one is selected.
+"""
+input WhereOrderTimeSpan {
+  """Matches if the time span is exactly the supplied value."""
+  EQ: TimeSpanInput
+
+  """Matches if the time span is not the supplied value."""
+  NEQ: TimeSpanInput
+
+  """Matches if the time span is any of the supplied options."""
+  IN: [TimeSpanInput!]
+
+  """Matches if the time span is none of the supplied values."""
+  NIN: [TimeSpanInput!]
+
+  """Matches if the time span is longer than (>) the supplied value."""
+  GT: TimeSpanInput
+
+  """Matches if the time span is shorter than (<) the supplied value."""
+  LT: TimeSpanInput
+
+  """
+  Matches if the time span is longer than or equal to (>=) the supplied value.
+  """
+  GTE: TimeSpanInput
+
+  """
+  Matches if the time span is shorter than or equal to (<=) the supplied value.
+  """
+  LTE: TimeSpanInput
+}
+
+"""
 Filters on equality or order comparisons of an optional time span property.  All
 supplied criteria must match, but usually only one is selected.
 """
@@ -23353,6 +23306,15 @@ input WhereTarget {
 
   """Matches the calibration role."""
   calibrationRole: WhereOptionEqCalibrationRole
+}
+
+"""Uncharged time filter options.  All specified items must match."""
+input WhereUnchargedTime {
+  """Matches the category."""
+  category: WhereEqUnchargedTimeCategory
+
+  """Matches the length of the interval."""
+  duration: WhereOrderTimeSpan
 }
 
 """User filter options.  All specified items must match."""
