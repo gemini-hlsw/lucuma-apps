@@ -46,12 +46,17 @@ object TelescopeConfigGeneratorEditor
               TelescopeConfigGenerator.FromOffsetGenerator.offsetGenerator
           .toOptionView
 
-      val randomOpt: Option[View[OffsetGenerator.Random]]   =
+      val randomOpt: Option[View[OffsetGenerator.Random]]       =
         offsetGeneratorOpt.flatMap(_.zoom(OffsetGenerator.random).toOptionView)
-      val spiralOpt: Option[View[OffsetGenerator.Spiral]]   =
+      val spiralOpt: Option[View[OffsetGenerator.Spiral]]       =
         offsetGeneratorOpt.flatMap(_.zoom(OffsetGenerator.spiral).toOptionView)
-      val uniformOpt: Option[View[OffsetGenerator.Uniform]] =
+      val uniformOpt: Option[View[OffsetGenerator.Uniform]]     =
         offsetGeneratorOpt.flatMap(_.zoom(OffsetGenerator.uniform).toOptionView)
+      val fixedGridOpt: Option[View[OffsetGenerator.FixedGrid]] =
+        offsetGeneratorOpt.flatMap(_.zoom(OffsetGenerator.fixedGrid).toOptionView)
+
+      def fieldId(suffix: String): NonEmptyString =
+        NonEmptyString.unsafeFrom(s"${props.id.value}-$suffix")
 
       React.Fragment(
         FormEnumDropdown[TelescopeConfigGeneratorType](
@@ -133,6 +138,45 @@ object TelescopeConfigGeneratorEditor
                 readonly = props.readonly,
                 inputClass = LucumaPrimeStyles.FormField
               )
+            )
+          },
+          fixedGridOpt.map { grid =>
+            React.Fragment(
+              FormEnumDropdownView(
+                id = fieldId("fixed-grid-shape"),
+                label = "Shape:",
+                value = grid.zoom(FixedGridLayout.fromFixedGrid),
+                disabled = props.readonly
+              ),
+              FormInputTextView(
+                id = fieldId("fixed-grid-step-p"),
+                label = "Step p:",
+                units = "\"",
+                value = grid.zoom(OffsetGenerator.FixedGrid.stepP),
+                codec = inputCodecs.DecimalArcseconds,
+                disabled = props.readonly,
+                placeholder = "0.0"
+              ),
+              FormInputTextView(
+                id = fieldId("fixed-grid-step-q"),
+                label = "Step q:",
+                units = "\"",
+                value = grid.zoom(OffsetGenerator.FixedGrid.stepQ),
+                codec = inputCodecs.DecimalArcseconds,
+                disabled = props.readonly,
+                placeholder = "0.0"
+              ),
+              if props.showCenter then
+                React.Fragment(
+                  <.label(^.htmlFor := s"${fieldId("fixed-grid-center").value}-p", "Center:"),
+                  OffsetInput(
+                    id = fieldId("fixed-grid-center"),
+                    offset = grid.zoom(OffsetGenerator.FixedGrid.center),
+                    readonly = props.readonly,
+                    inputClass = LucumaPrimeStyles.FormField
+                  )
+                )
+              else EmptyVdom
             )
           }
         )
