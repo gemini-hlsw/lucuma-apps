@@ -15,11 +15,17 @@ enum ViewMode(val value: Int):
   case ToolColorPicker   extends ViewMode(3)
 
 @js.native
+trait AladinWasm extends js.Object:
+  def resize(width: Double, height: Double): Unit = js.native
+
+@js.native
 trait AladinView extends js.Object:
+  val wasm: AladinWasm                           = js.native
   val zoom: Zoom                                 = js.native
   val realDragging: js.UndefOr[Boolean]          = js.native
   val catalogCanvas: HTMLCanvasElement           = js.native
   val aladin: JsAladin                           = js.native
   val resizeObserver: js.UndefOr[ResizeObserver] = js.native
+  var debounceResize: js.Function0[Unit]         = js.native
   def setMode(mode: Int): Unit                   = js.native
   def requestRedraw(): Unit                      = js.native

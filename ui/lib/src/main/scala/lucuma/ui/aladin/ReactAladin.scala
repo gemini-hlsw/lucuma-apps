@@ -40,8 +40,14 @@ extension (a: Aladin)
   def isZooming: Boolean =
     a.view.zoom.isZooming.toOption.getOrElse(false)
 
+  // aladin-lite 3.9 can report a 180 degree vertical fov after a resize, so derive it instead
   def fov: Fov =
-    Fov(Angle.fromDoubleDegrees(a.getFov()(0)), Angle.fromDoubleDegrees(a.getFov()(1)))
+    val x = a.getFov()(0)
+    val w = a.getSize()(0)
+    Fov(
+      Angle.fromDoubleDegrees(x),
+      Angle.fromDoubleDegrees(if w > 0 then (x * a.getSize()(1) / w).min(180) else x)
+    )
 
   def onPositionChangedCB(cb: PositionChanged => Callback): Callback =
     Callback(
@@ -178,7 +184,17 @@ object ReactAladin
         mirror:    Option[HipsMirror]
       ): Callback =
         CallbackTo(A.aladin(e, AladinOptions.withSurvey(props.options, mirror))).flatMap { a =>
-          aladinRef.setState(Some(a)) *>
+          // aladin-lite 3.9 starts its camera at the window size and keeps the pixel scale on
+          // every resize, which changes the fov.
+          def resizeKeepingFov(fov: Double): Unit =
+            a.view.wasm.resize(a.getSize()(0), a.getSize()(1))
+            a.setFov(fov): Unit
+
+          Callback {
+            resizeKeepingFov(props.options.fov.getOrElse(a.getFov()(0)))
+            a.view.debounceResize = () => resizeKeepingFov(a.getFov()(0))
+          } *>
+            aladinRef.setState(Some(a)) *>
             instance.set(Some(a)) *>
             props.customize.fold(Callback.empty)(f => f(a)) *>
             disablePanning(a, abortRef).unless_(props.panningEnabled)

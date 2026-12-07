@@ -878,10 +878,7 @@ object AladinContainer extends AladinCommon {
                 onMirror = m => mirror.setState((survey.value, m).some),
                 options = AladinOptions(
                   target = baseCoordinatesForAladin,
-                  fov = Angle.fromMicroarcseconds(
-                    props.options.fovDec.toMicroarcseconds
-                      .max(props.options.fovRA.toMicroarcseconds)
-                  ),
+                  fov = props.options.fovRA,
                   showReticle = false,
                   showLayersControl = false,
                   showGotoControl = false,
