@@ -8,6 +8,7 @@ import cats.effect.IO
 import cats.effect.Ref
 import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
+import giapi.client.commands.Configuration
 import lucuma.core.enums.Breakpoint
 import lucuma.core.enums.ExecutionEnvironment
 import lucuma.core.enums.Instrument
@@ -111,5 +112,20 @@ class ScorpioSuite extends TestCommon {
 
   test("The Scorpio step time is the longest total exposure of its channels") {
     assertEquals(ScorpioConfig(scorpioDynamicCfg).exposureTime.toMicroseconds, 20_000_000L)
+  }
+
+  test("A long slit step enables the slit array and selects the slit by width") {
+    assertEquals(
+      ScorpioConfig(scorpioDynamicCfg).configuration,
+      Configuration.single("SCO:CC:FP.arrayEnabled", "true") |+|
+        Configuration.single("SCO:CC:FP.slitArray", "0.54")
+    )
+  }
+
+  test("An imaging step disables the slit array and selects no slit") {
+    assertEquals(
+      ScorpioConfig(scorpioDynamicCfg.copy(fpu = ScorpioFpuMask.Imaging)).configuration,
+      Configuration.single("SCO:CC:FP.arrayEnabled", "false")
+    )
   }
 }

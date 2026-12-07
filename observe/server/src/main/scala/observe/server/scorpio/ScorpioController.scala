@@ -6,25 +6,41 @@ package observe.server.scorpio
 import cats.effect.Sync
 import cats.syntax.all.*
 import giapi.client.GiapiClient
+import giapi.client.GiapiConfig
 import giapi.client.commands.Configuration
 import giapi.client.scorpio.ScorpioClient
+import lucuma.core.math.Angle
 import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
+import lucuma.core.model.sequence.scorpio.ScorpioFpuMask
 import lucuma.core.util.TimeSpan
 import observe.server.AbstractGiapiInstrumentController
 import observe.server.GiapiInstrumentController
 import observe.server.keywords.GdsClient
-import observe.server.toDuration
 import org.typelevel.log4cats.Logger
 
-import scala.annotation.unused
+import scala.math.BigDecimal.RoundingMode
 
 trait ScorpioConfig:
   def configuration: Configuration
   def exposureTime: TimeSpan
 
 object ScorpioConfig:
-  // The GIAPI keys of Scorpio are not defined yet
-  def giapiConfiguration(@unused d: ScorpioDynamicConfig): Configuration = Configuration.Zero
+  private given GiapiConfig[Boolean] = _.toString
+
+  private def item[A: GiapiConfig](i: ScorpioApplyItem, value: A): Configuration =
+    Configuration.single(i.applyItem, value)
+
+  private def slitName(width: Angle): String =
+    Angle.signedDecimalArcseconds.get(width).setScale(2, RoundingMode.HALF_UP).toString
+
+  def giapiConfiguration(d: ScorpioDynamicConfig): Configuration =
+    d.fpu match
+      case ScorpioFpuMask.LongSlit(fpu) =>
+        item(ScorpioApplyItem.ArrayEnabled, true) |+|
+          item(ScorpioApplyItem.SlitArray, slitName(fpu.slitWidth))
+      case ScorpioFpuMask.Imaging       => item(ScorpioApplyItem.ArrayEnabled, false)
+      // shortcut: the cold block item is not wired, the focal plane stays open. Send it once known
+      case ScorpioFpuMask.ColdBlock     => item(ScorpioApplyItem.ArrayEnabled, false)
 
   def apply(d: ScorpioDynamicConfig): ScorpioConfig =
     new ScorpioConfig:
@@ -58,10 +74,3 @@ object ScorpioController:
 
       override def configuration(config: ScorpioConfig): F[Configuration] =
         config.configuration.pure[F]
-
-      // Unlike the base controller, an empty configuration is still sent to the instrument
-      override def applyConfig(config: ScorpioConfig): F[Unit] =
-        client
-          .genericApply(config.configuration, configureTimeout.toDuration)
-          .void
-          .adaptError(adaptGiapiError)
