@@ -258,7 +258,12 @@ object SchedulingWindowsTile
 
         val body =
           React.Fragment(
-            msg.map(msg => <.div(msg, ExploreStyles.SharedEditWarning)),
+            msg.map(msg =>
+              <.div(msg,
+                    ExploreStyles.SharedEditWarning,
+                    testId := "explore-scheduling-shared-edit-warning"
+              )
+            ),
             <.div(LucumaPrimeStyles.FormColumnCompact)(
               FormEnumDropdownView(
                 id = "observation-scheduling-mode".refined,
@@ -272,8 +277,10 @@ object SchedulingWindowsTile
             ),
             Divider(),
             <.div(ExploreStyles.TimingWindowsHeading)(
-              <.h3(s"Windows (${props.timingWindows.get.length})",
-                   HelpIcon("scheduling/windows.md".refined)
+              <.h3(
+                testId := "explore-scheduling-windows-heading",
+                s"Windows (${props.timingWindows.get.length})",
+                HelpIcon("scheduling/windows.md".refined)
               ),
               addButton,
               importButton,
@@ -475,7 +482,7 @@ object SchedulingWindowsTile
                             <.label("Repeat with a period of", ^.htmlFor := "repeat-with-period")
                           ),
                           FormInputTextView(
-                            id = "repat-period".refined,
+                            id = "repeat-period".refined,
                             value = selectedRepeatPeriod,
                             codec = inputCodecs.DurationHms,
                             disabled = selectedRepeat.get.isEmpty
