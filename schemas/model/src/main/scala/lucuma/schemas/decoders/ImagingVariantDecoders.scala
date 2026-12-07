@@ -7,8 +7,10 @@ import cats.data.NonEmptyList
 import cats.syntax.option.*
 import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
+import io.circe.ACursor
 import io.circe.Decoder
 import io.circe.refined.given
+import lucuma.core.enums.FixedGridShape
 import lucuma.core.enums.ImagingVariantType
 import lucuma.core.enums.TelescopeConfigGeneratorType
 import lucuma.core.enums.WavelengthOrder
@@ -60,6 +62,19 @@ trait ImagingVariantDecoders:
               cornerB <- uniform.downField("cornerB").as[Offset]
             yield TelescopeConfigGenerator
               .FromOffsetGenerator(OffsetGenerator.Uniform(cornerA, cornerB))
+              .some
+          case TelescopeConfigGeneratorType.FixedGrid   =>
+            val fixedGrid: ACursor = c.downField("fixedGrid")
+            for
+              shape         <- fixedGrid.downField("shape").as[FixedGridShape]
+              stepP         <- fixedGrid.downField("stepP").as[Angle]
+              stepQ         <- fixedGrid.downField("stepQ").as[Angle]
+              center        <- fixedGrid.downField("center").as[Offset]
+              includeCenter <- fixedGrid.downField("includeCenter").as[Boolean]
+            yield TelescopeConfigGenerator
+              .FromOffsetGenerator(
+                OffsetGenerator.FixedGrid(shape, stepP, stepQ, center, includeCenter)
+              )
               .some
 
   given Decoder[ImagingVariant] = Decoder.instance: c =>

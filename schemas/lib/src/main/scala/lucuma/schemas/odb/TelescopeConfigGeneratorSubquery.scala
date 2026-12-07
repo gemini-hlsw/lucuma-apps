@@ -29,11 +29,18 @@ object TelescopeConfigGeneratorSubquery
       }
       spiral {
         size $AngleSubquery
-        center $OffsetSubquery      
+        center $OffsetSubquery
       }
       uniform {
         cornerA $OffsetSubquery
         cornerB $OffsetSubquery
+      }
+      fixedGrid {
+        shape
+        stepP $AngleSubquery
+        stepQ $AngleSubquery
+        center $OffsetSubquery
+        includeCenter
       }
     }
   """

@@ -5,8 +5,10 @@ package explore.config.offsets
 
 import cats.data.NonEmptyList
 import cats.syntax.option.*
+import lucuma.core.enums.FixedGridShape
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.*
+import lucuma.core.math.syntax.int.*
 import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.util.Display
 import lucuma.core.util.Enumerated
@@ -51,6 +53,15 @@ enum TelescopeConfigGeneratorType(
             OffsetGenerator.Random(Angle.Angle0, Offset.Zero)
           .some
       )
+  case FixedGrid
+      extends TelescopeConfigGeneratorType(
+        "fixed_grid",
+        "Fixed Grid",
+        TelescopeConfigGenerator
+          .FromOffsetGenerator:
+            OffsetGenerator.FixedGrid(FixedGridShape.ThreeByThree, 10.arcsec, 10.arcsec)
+          .some
+      )
 
 object TelescopeConfigGeneratorType:
   def fromTelescopeConfigGenerator(
@@ -67,5 +78,9 @@ object TelescopeConfigGeneratorType:
         TelescopeConfigGeneratorType.Spiral
       case Some(TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.Random(_, _)))  =>
         TelescopeConfigGeneratorType.Random
+      case Some(
+            TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.FixedGrid(_, _, _, _, _))
+          ) =>
+        TelescopeConfigGeneratorType.FixedGrid
 
   given Display[TelescopeConfigGeneratorType] = Display.byShortName(_.shortName)

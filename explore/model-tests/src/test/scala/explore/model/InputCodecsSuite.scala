@@ -219,6 +219,10 @@ final class InputCodecsSuite extends DisciplineSuite:
 
   checkAll("OffsetArcseconds", InputCodecTests(inputCodecs.OffsetArcseconds)(using offsetAngles))
   checkAll(
+    "PositiveArcseconds",
+    InputCodecTests(inputCodecs.PositiveArcseconds)(using positiveOffsetAngles)
+  )
+  checkAll(
     "ifuArcseconds(positive)",
     InputCodecTests(
       inputCodecs.ifuArcseconds(ExploreModelValidators.positiveDecimalArcsecondsValidWedge)
