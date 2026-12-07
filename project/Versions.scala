@@ -52,7 +52,7 @@ object Versions {
   val pprint                 = "0.9.6"
   val pureConfig             = "0.17.12"
   val sbtBuildInfo           = "0.14.0"
-  val sbtLucuma              = "0.16.11"
+  val sbtLucuma              = "0.16.12"
   val sbtRevolver            = "0.10.0"
   val scalaCollectionContrib = "0.4.0"
   val scalaJsDom             = "2.8.1"
