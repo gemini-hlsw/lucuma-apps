@@ -26,5 +26,6 @@ trait AladinView extends js.Object:
   val catalogCanvas: HTMLCanvasElement           = js.native
   val aladin: JsAladin                           = js.native
   val resizeObserver: js.UndefOr[ResizeObserver] = js.native
+  var debounceResize: js.Function0[Unit]         = js.native
   def setMode(mode: Int): Unit                   = js.native
   def requestRedraw(): Unit                      = js.native

@@ -51,7 +51,6 @@ import queries.schemas.UserPreferencesDB
 import java.time.Instant
 import scala.collection.immutable.SortedMap
 import scala.collection.immutable.SortedSet
-import scala.concurrent.duration.*
 
 case class AladinCell(
   uid:                 User.Id,
@@ -126,61 +125,74 @@ object AladinCell extends ModelOptics with AladinCommon:
   val fullScreenIso: Iso[AladinFullScreen, UIFullScreen] =
     Iso[AladinFullScreen, UIFullScreen](x => UIFullScreen(x.value))(x => AladinFullScreen(x.value))
 
-  private def offsetViews(
-    uid:       User.Id,
-    targetIds: NonEmptyList[Target.Id],
-    options:   View[Pot[AsterismVisualOptions]],
-    storeId:   Option[Int] => Callback = _ => Callback.empty
-  )(ctx: AppContext[IO]): (Offset => Callback, ViewOpt[Offset]) = {
+  private def fovChanged(a: AsterismVisualOptions, b: AsterismVisualOptions): Boolean =
+    !a.fov.isCloseTo(b.fov)
+
+  // Changes under 1 arcsec are not worth saving
+  private def offsetChanged(a: AsterismVisualOptions, b: AsterismVisualOptions): Boolean =
+    val diffP = b.viewOffset.p.toAngle.difference(a.viewOffset.p.toAngle)
+    val diffQ = b.viewOffset.q.toAngle.difference(a.viewOffset.q.toAngle)
+    diffP.toMicroarcseconds >= 1e6 || diffQ.toMicroarcseconds >= 1e6
+
+  /**
+   * Sets and saves the visual options. Aladin holds on to the handlers it is given, so the current
+   * options are read through `modCB` rather than from a stale closure. The options are saved whole,
+   * or a row inserted before its id is known would be left partial. The preferences cache holds
+   * what was last saved.
+   */
+  private class OptionsSaver(
+    uid:             User.Id,
+    targetIds:       NonEmptyList[Target.Id],
+    options:         View[Pot[AsterismVisualOptions]],
+    userPreferences: View[UserPreferences]
+  )(ctx: AppContext[IO]):
     import ctx.given
 
-    val offsetView: ViewOpt[Offset] =
-      options.zoom:
-        Pot.readyPrism.andThen(AsterismVisualOptions.viewOffset)
+    private val ready: ViewOpt[AsterismVisualOptions] =
+      options.zoom(Pot.readyPrism[AsterismVisualOptions])
 
-    val offsetChangeInAladin = (newOffset: Offset) => {
-      val ignore = options.get.fold(
-        true,
-        _ => true,
-        o =>
-          val diffP = newOffset.p.toAngle.difference(o.viewOffset.p.toAngle)
-          val diffQ = newOffset.q.toAngle.difference(o.viewOffset.q.toAngle)
-          // Don't save if the change is less than 1 arcse
-          diffP.toMicroarcseconds < 1e6 && diffQ.toMicroarcseconds < 1e6
+    private val cached: View[Option[AsterismVisualOptions]] =
+      userPreferences.zoom:
+        UserPreferences.asterismVisualOptions(UserPreferences.AsterismKey.fromTargetIds(targetIds))
+
+    private def storeId(id: Int): Callback =
+      ready.mod(AsterismVisualOptions.id.replace(id.some)) *>
+        cached.mod(_.map(AsterismVisualOptions.id.replace(id.some)))
+
+    private def persist(o: AsterismVisualOptions): Callback =
+      AsterismPreferences
+        .updateAladinPreferences[IO](
+          o.id,
+          uid,
+          targetIds,
+          o.fovRA.some,
+          o.fovDec.some,
+          o.saturation.value.some,
+          o.brightness.value.some,
+          o.viewOffset.some
+        )
+        .flatMap(_.traverse_(id => storeId(id).to[IO]))
+        .runAsync
+
+    def mod(
+      f:       AsterismVisualOptions => AsterismVisualOptions,
+      changed: (AsterismVisualOptions, AsterismVisualOptions) => Boolean
+    ): Callback =
+      ready.modCB(
+        f,
+        (_, cur) =>
+          cur.foldMap: o =>
+            cached.modCB(
+              c => if changed(c.getOrElse(AsterismVisualOptions.Default), o) then o.some else c,
+              (prev, now) => persist(o).unless_(prev === now)
+            )
       )
 
-      offsetView.set(newOffset) *>
-        AsterismPreferences
-          .updateAladinPreferences[IO](
-            options.get.toOption.flatMap(_.id),
-            uid,
-            targetIds,
-            offset = newOffset.some
-          )
-          .flatMap(id => storeId(id).to[IO])
-          .unlessA(ignore)
-          .runAsync
-          .rateLimit(1.seconds, 1)
-          .void
-    }
-
     // Always store the offset when centering
-    val offsetOnCenter = offsetView.withOnMod:
-      case o @ Some(_) =>
-        AsterismPreferences
-          .updateAladinPreferences[IO](
-            options.get.toOption.flatMap(_.id),
-            uid,
-            targetIds,
-            offset = o
-          )
-          .flatMap(id => storeId(id).to[IO])
-          .void
-          .runAsync
-      case _           => Callback.empty
-
-    (offsetChangeInAladin, offsetOnCenter)
-  }
+    val offsetOnCenter: ViewOpt[Offset] =
+      ready
+        .withOnMod(_.foldMap(o => cached.set(o.some) *> persist(o)))
+        .zoom(AsterismVisualOptions.viewOffset)
 
   private val component = ScalaFnComponent[Props]: props =>
     for {
@@ -247,15 +259,15 @@ object AladinCell extends ModelOptics with AladinCommon:
                         ): (coords, _) =>
                           setMouseCoords.value(coords)
       // Reset the offset if the asterism changes. The guide star is reset by AGS itself.
+      // Not on mount, that would drop the saved offset.
+      lastTargets    <- useRef(props.obsTargets)
       _              <- useEffectWithDeps(props.obsTargets): targets =>
-                          val (_, offsetOnCenter) = offsetViews(props.uid, targets.ids, options)(ctx)
-                          offsetOnCenter.set(Offset.Zero)
+                          OptionsSaver(props.uid, targets.ids, options, props.userPreferences)(ctx)
+                            .mod(AsterismVisualOptions.viewOffset.replace(Offset.Zero), offsetChanged)
+                            .unless_(lastTargets.value === targets) *> lastTargets.set(targets)
       menuRef        <- usePopupMenuRef
     } yield
       import ctx.given
-
-      val fovView =
-        options.zoom(Pot.readyPrism.andThen(fovLens))
 
       val globalPreferences = props.userPreferences.zoom(UserPreferences.globalPreferences)
 
@@ -268,41 +280,16 @@ object AladinCell extends ModelOptics with AladinCommon:
       val coordinatesSetter =
         setMouseCoords.map(set => (c: Coordinates) => set(c.some))
 
-      val asterismKey = UserPreferences.AsterismKey.fromTargetIds(props.obsTargets.ids)
+      val saver =
+        OptionsSaver(props.uid, props.obsTargets.ids, options, props.userPreferences)(ctx)
 
-      // Update only the `id` field, on the current state
-      def storePrefsId(newId: Option[Int]): Callback =
-        options.mod(_.map(_.copy(id = newId))) *>
-          props.userPreferences
-            .zoom(UserPreferences.asterismVisualOptions(asterismKey))
-            .mod(_.map(_.copy(id = newId)))
+      // Don't save if the change is less than 10 arcsec on both axes
+      val fovSetter = (newFov: Fov) => saver.mod(fovLens.replace(newFov), fovChanged)
 
-      val fovSetter = (newFov: Fov) => {
-        val ignore = options.get.fold(
-          true,
-          _ => true,
-          o =>
-            // Don't save if the change is less than 10 arcsec on both axes
-            o.fov.isCloseTo(newFov)
-        )
-        fovView.set(newFov) *>
-          AsterismPreferences
-            .updateAladinPreferences[IO](
-              options.get.toOption.flatMap(_.id),
-              props.uid,
-              props.obsTargets.ids,
-              newFov.x.some,
-              newFov.y.some
-            )
-            .flatMap(id => storePrefsId(id).to[IO])
-            .unlessA(ignore)
-            .runAsync
-            .rateLimit(1.seconds, 1)
-            .void
-      }
+      val offsetChangeInAladin = (newOffset: Offset) =>
+        saver.mod(AsterismVisualOptions.viewOffset.replace(newOffset), offsetChanged)
 
-      val (offsetChangeInAladin, offsetOnCenter) =
-        offsetViews(props.uid, props.obsTargets.ids, options, storePrefsId)(ctx)
+      val offsetOnCenter = saver.offsetOnCenter
 
       val guideStar = props.guideStarSelection.get.analysis
 

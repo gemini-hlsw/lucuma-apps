@@ -356,7 +356,9 @@ object UserPreferencesQueries:
         .query(uid.show, tids.toList.map(_.show).assign)
         .raiseGraphQLErrors
         .map(
+          // Old rows can be duplicated for an asterism, the newest one wins
           _.exploreAsterismPreferences
+            .sortBy(_.id)
             .flatMap: r =>
               toEntry(r.id,
                       r.fovRA,
@@ -367,8 +369,9 @@ object UserPreferencesQueries:
                       r.brightness,
                       r.lucumaAsterisms.map(_.targetId)
               )
-            .collectFirst:
+            .collect:
               case (key, opts) if key === requestedKey => opts
+            .lastOption
         )
         .handleError(_ => none)
 
@@ -376,17 +379,19 @@ object UserPreferencesQueries:
       data: List[AsterismPreferencesUpdates.Data.ExploreAsterismPreferences]
     ): UserPreferences => UserPreferences =
       prefs =>
-        data.foldLeft(prefs): (acc, r) =>
-          toEntry(r.id,
-                  r.fovRA,
-                  r.fovDec,
-                  r.viewOffsetP,
-                  r.viewOffsetQ,
-                  r.saturation,
-                  r.brightness,
-                  r.lucumaAsterisms.map(_.targetId)
-          ).fold(acc): (key, opts) =>
-            UserPreferences.asterismPreferences.modify(_ + (key -> opts))(acc)
+        data
+          .sortBy(_.id)
+          .foldLeft(prefs): (acc, r) =>
+            toEntry(r.id,
+                    r.fovRA,
+                    r.fovDec,
+                    r.viewOffsetP,
+                    r.viewOffsetQ,
+                    r.saturation,
+                    r.brightness,
+                    r.lucumaAsterisms.map(_.targetId)
+            ).fold(acc): (key, opts) =>
+              UserPreferences.asterismPreferences.modify(_ + (key -> opts))(acc)
 
     def updateAladinPreferences[F[_]: MonadThrow](
       prefsId:    Option[Int],
