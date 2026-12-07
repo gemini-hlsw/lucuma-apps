@@ -28,6 +28,7 @@ import explore.model.syntax.all.*
 import explore.render.*
 import explore.render.given
 import explore.services.OdbObservationApi
+import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.CloneSequenceMode
@@ -353,7 +354,10 @@ object SchedulingGroupObsList:
               .orElse:
                 Option.when(!dndScope.isDragging)(ExploreStyles.UnselectedObsTreeGroup)
               .orEmpty
-          )(^.cursor.pointer, ^.onClick --> setObsSet(obsIds.some))(
+          )(^.cursor.pointer,
+            ^.onClick --> setObsSet(obsIds.some),
+            testId := "explore-scheduling-group"
+          )(
             csHeader,
             TagMod.when(props.expandedIds.get.contains(obsIds))(
               cgObs.toTagMod(using badgeItem)

@@ -107,7 +107,8 @@ object TimingWindowsImportDialog:
             TimingWindowOccurrences.of(tw, limit).fold(("1", ""))(occurrencesText)
           <.tr(
             ExploreStyles.TimingWindowImportDuplicate
-              .when(row.duplicateOfLine.isDefined || row.alreadyExists)
+              .when(row.duplicateOfLine.isDefined || row.alreadyExists),
+            testId := "explore-scheduling-import-preview-row"
           )(
             <.td(row.imported.line),
             <.td(tw.inclusion.tag),
@@ -130,7 +131,11 @@ object TimingWindowsImportDialog:
         text = s"${errors.length} ${if errors.length === 1 then "error" else "errors"} found; " +
           "nothing will be imported until they are fixed."
       ),
-      <.ul(errors.toList.map(e => <.li(e.display)).toTagMod)
+      <.ul(
+        errors.toList
+          .map(e => <.li(testId := "explore-scheduling-import-error", e.display))
+          .toTagMod
+      )
     )
 
   private def warningWhen(cond: Boolean, text: String): VdomNode =
