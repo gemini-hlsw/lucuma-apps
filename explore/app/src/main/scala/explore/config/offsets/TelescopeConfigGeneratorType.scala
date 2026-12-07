@@ -78,7 +78,9 @@ object TelescopeConfigGeneratorType:
         TelescopeConfigGeneratorType.Spiral
       case Some(TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.Random(_, _)))  =>
         TelescopeConfigGeneratorType.Random
-      case Some(TelescopeConfigGenerator.FromOffsetGenerator(_: OffsetGenerator.FixedGrid))  =>
+      case Some(
+            TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.FixedGrid(_, _, _, _, _))
+          ) =>
         TelescopeConfigGeneratorType.FixedGrid
 
   given Display[TelescopeConfigGeneratorType] = Display.byShortName(_.shortName)

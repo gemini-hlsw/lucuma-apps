@@ -19,7 +19,7 @@ class TelescopeConfigGeneratorDecoderSuite extends FunSuite:
   private def µas(n: Long): Json = Json.obj("microarcseconds" -> n.asJson)
 
   test("decode a fixed grid generator"):
-    val json = Json.obj(
+    val json: Json = Json.obj(
       "generatorType" -> "FIXED_GRID".asJson,
       "fixedGrid"     -> Json.obj(
         "shape"         -> "THREE_BY_THREE".asJson,

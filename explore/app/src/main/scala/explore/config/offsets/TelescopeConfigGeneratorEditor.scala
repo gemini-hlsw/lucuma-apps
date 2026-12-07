@@ -7,7 +7,6 @@ import cats.data.NonEmptyList
 import crystal.react.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.components.ui.ExploreStyles
-import explore.model.ExploreModelValidators
 import explore.model.inputCodecs
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
@@ -16,9 +15,7 @@ import lucuma.core.math.*
 import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.react.common.*
-import lucuma.refined.*
 import lucuma.schemas.model.TelescopeConfigGenerator
-import lucuma.ui.input.InputCodec
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
 import monocle.Lens
@@ -62,7 +59,7 @@ object TelescopeConfigGeneratorEditor
 
       React.Fragment(
         FormEnumDropdown[TelescopeConfigGeneratorType](
-          id = "grid-type".refined,
+          id = fieldId("grid-type"),
           label = props.label,
           value = TelescopeConfigGeneratorType.fromTelescopeConfigGenerator(props.value.get),
           onChange = gt => props.value.set(gt.init),
@@ -79,7 +76,7 @@ object TelescopeConfigGeneratorEditor
           randomOpt.map { random =>
             React.Fragment(
               FormInputTextView(
-                id = "random-size".refined,
+                id = fieldId("random-size"),
                 label = "Size:",
                 units = "\"",
                 value = random.zoom(OffsetGenerator.Random.size),
@@ -89,9 +86,9 @@ object TelescopeConfigGeneratorEditor
               ),
               if props.showCenter then
                 React.Fragment(
-                  <.label(^.htmlFor := "random-center-p", "Center:"),
+                  <.label(^.htmlFor := s"${fieldId("random-center").value}-p", "Center:"),
                   OffsetInput(
-                    id = "random-center".refined,
+                    id = fieldId("random-center"),
                     offset = random.zoom(OffsetGenerator.Random.center),
                     readonly = props.readonly,
                     inputClass = LucumaPrimeStyles.FormField
@@ -103,7 +100,7 @@ object TelescopeConfigGeneratorEditor
           spiralOpt.map { spiral =>
             React.Fragment(
               FormInputTextView(
-                id = "spiral-size".refined,
+                id = fieldId("spiral-size"),
                 label = "Size:",
                 units = "\"",
                 value = spiral.zoom(OffsetGenerator.Spiral.size),
@@ -113,9 +110,9 @@ object TelescopeConfigGeneratorEditor
               ),
               if props.showCenter then
                 React.Fragment(
-                  <.label(^.htmlFor := "spiral-center-p", "Center:"),
+                  <.label(^.htmlFor := s"${fieldId("spiral-center").value}-p", "Center:"),
                   OffsetInput(
-                    id = "spiral-center".refined,
+                    id = fieldId("spiral-center"),
                     offset = spiral.zoom(OffsetGenerator.Spiral.center),
                     readonly = props.readonly,
                     inputClass = LucumaPrimeStyles.FormField
@@ -126,16 +123,16 @@ object TelescopeConfigGeneratorEditor
           },
           uniformOpt.map { uniform =>
             React.Fragment(
-              <.label(^.htmlFor := "uniform-corner-a-p", "Corner A:"),
+              <.label(^.htmlFor := s"${fieldId("uniform-corner-a").value}-p", "Corner A:"),
               OffsetInput(
-                id = "uniform-corner-a".refined,
+                id = fieldId("uniform-corner-a"),
                 offset = uniform.zoom(OffsetGenerator.Uniform.cornerA),
                 readonly = props.readonly,
                 inputClass = LucumaPrimeStyles.FormField
               ),
-              <.label(^.htmlFor := "uniform-corner-b-p", "Corner B:"),
+              <.label(^.htmlFor := s"${fieldId("uniform-corner-b").value}-p", "Corner B:"),
               OffsetInput(
-                id = "uniform-corner-b".refined,
+                id = fieldId("uniform-corner-b"),
                 offset = uniform.zoom(OffsetGenerator.Uniform.cornerB),
                 readonly = props.readonly,
                 inputClass = LucumaPrimeStyles.FormField
@@ -155,18 +152,16 @@ object TelescopeConfigGeneratorEditor
                 label = "Step p:",
                 units = "\"",
                 value = grid.zoom(OffsetGenerator.FixedGrid.stepP),
-                codec = TelescopeConfigGeneratorEditor.stepCodec,
-                disabled = props.readonly,
-                placeholder = "0.0"
+                codec = inputCodecs.PositiveArcseconds,
+                disabled = props.readonly
               ),
               FormInputTextView(
                 id = fieldId("fixed-grid-step-q"),
                 label = "Step q:",
                 units = "\"",
                 value = grid.zoom(OffsetGenerator.FixedGrid.stepQ),
-                codec = TelescopeConfigGeneratorEditor.stepCodec,
-                disabled = props.readonly,
-                placeholder = "0.0"
+                codec = inputCodecs.PositiveArcseconds,
+                disabled = props.readonly
               ),
               if props.showCenter then
                 React.Fragment(
@@ -190,9 +185,6 @@ object TelescopeConfigGeneratorEditor
    * from its list (object or sky offsets), so the editor leaves it alone and it's kept on the way
    * back.
    */
-  private val stepCodec: InputCodec[Angle] =
-    inputCodecs.ifuArcseconds(ExploreModelValidators.positiveDecimalArcsecondsValidWedge)
-
   private val positions: Lens[NonEmptyList[TelescopeConfig], NonEmptyList[TelescopeConfigSpec]] =
     Lens[NonEmptyList[TelescopeConfig], NonEmptyList[TelescopeConfigSpec]](
       _.map(tc => TelescopeConfigSpec(tc.offset, tc.guiding, None))

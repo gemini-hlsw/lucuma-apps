@@ -100,6 +100,10 @@ trait inputCodecs:
   val SignedArcsecondsOptional: InputCodec[Option[Angle]]      =
     ExploreModelValidators.decimalArcsecondsValidWedge.optional.toCodec.withDecimalMask(2)
 
+  val PositiveArcseconds: InputCodec[Angle] =
+    ExploreModelValidators.positiveDecimalArcsecondsValidWedge.toCodec
+      .withDecimalMask(2, allowMinus = false)
+
   /** Finder chart zoom factor. */
   val FinderChartZoom: InputCodec[BigDecimal] =
     InputValidWedge.roundedBigDecimal(2.refined).toCodec.withDecimalMask(2)

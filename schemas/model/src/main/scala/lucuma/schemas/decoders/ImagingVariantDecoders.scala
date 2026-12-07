@@ -7,6 +7,7 @@ import cats.data.NonEmptyList
 import cats.syntax.option.*
 import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
+import io.circe.ACursor
 import io.circe.Decoder
 import io.circe.refined.given
 import lucuma.core.enums.FixedGridShape
@@ -63,7 +64,7 @@ trait ImagingVariantDecoders:
               .FromOffsetGenerator(OffsetGenerator.Uniform(cornerA, cornerB))
               .some
           case TelescopeConfigGeneratorType.FixedGrid   =>
-            val fixedGrid = c.downField("fixedGrid")
+            val fixedGrid: ACursor = c.downField("fixedGrid")
             for
               shape         <- fixedGrid.downField("shape").as[FixedGridShape]
               stepP         <- fixedGrid.downField("stepP").as[Angle]
