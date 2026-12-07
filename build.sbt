@@ -1286,6 +1286,12 @@ lazy val recordObserveDeploymentMetadata = WorkflowStep.Run(
 
 ThisBuild / githubWorkflowBuildPreamble ++= setupNodePnpmInstall
 
+// scalafix drops -Werror, so a compile after it recompiles everything. Run it last.
+ThisBuild / githubWorkflowBuild ~= { steps =>
+  val (scalafix, rest) = steps.partition(_.name.contains("Check scalafix lints"))
+  rest ++ scalafix
+}
+
 // Explore is only built and deployed when the diff can actually reach it. `explore_app` sits at
 // the bottom of the graph, so this also fires for ui_lib, schemas_lib and everything upstream.
 ThisBuild / githubWorkflowAddedJobs += lucumaAffectedJob(
