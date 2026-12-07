@@ -7,6 +7,7 @@ import cats.data.NonEmptyList
 import crystal.react.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.components.ui.ExploreStyles
+import explore.model.ExploreModelValidators
 import explore.model.inputCodecs
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
@@ -17,6 +18,7 @@ import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.react.common.*
 import lucuma.refined.*
 import lucuma.schemas.model.TelescopeConfigGenerator
+import lucuma.ui.input.InputCodec
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
 import monocle.Lens
@@ -153,7 +155,7 @@ object TelescopeConfigGeneratorEditor
                 label = "Step p:",
                 units = "\"",
                 value = grid.zoom(OffsetGenerator.FixedGrid.stepP),
-                codec = inputCodecs.DecimalArcseconds,
+                codec = TelescopeConfigGeneratorEditor.stepCodec,
                 disabled = props.readonly,
                 placeholder = "0.0"
               ),
@@ -162,7 +164,7 @@ object TelescopeConfigGeneratorEditor
                 label = "Step q:",
                 units = "\"",
                 value = grid.zoom(OffsetGenerator.FixedGrid.stepQ),
-                codec = inputCodecs.DecimalArcseconds,
+                codec = TelescopeConfigGeneratorEditor.stepCodec,
                 disabled = props.readonly,
                 placeholder = "0.0"
               ),
@@ -188,6 +190,9 @@ object TelescopeConfigGeneratorEditor
    * from its list (object or sky offsets), so the editor leaves it alone and it's kept on the way
    * back.
    */
+  private val stepCodec: InputCodec[Angle] =
+    inputCodecs.ifuArcseconds(ExploreModelValidators.positiveDecimalArcsecondsValidWedge)
+
   private val positions: Lens[NonEmptyList[TelescopeConfig], NonEmptyList[TelescopeConfigSpec]] =
     Lens[NonEmptyList[TelescopeConfig], NonEmptyList[TelescopeConfigSpec]](
       _.map(tc => TelescopeConfigSpec(tc.offset, tc.guiding, None))

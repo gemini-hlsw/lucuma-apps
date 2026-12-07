@@ -9,18 +9,16 @@ import lucuma.core.util.Display
 import lucuma.core.util.Enumerated
 import monocle.Lens
 
-/**
- * Shape choices offered in the editor. The center is only offered on a 3×3, so a 2×2 always drops
- * it.
- */
+/** Shape choices offered in the editor, each a grid shape with or without its center. */
 enum FixedGridLayout(
   val tag:           String,
   val shortName:     String,
   val shape:         FixedGridShape,
   val includeCenter: Boolean
 ) derives Enumerated:
-  case TwoByTwo
-      extends FixedGridLayout("two_by_two", "2×2", FixedGridShape.TwoByTwo, false)
+  case TwoByTwo extends FixedGridLayout("two_by_two", "2×2", FixedGridShape.TwoByTwo, false)
+  case TwoByTwoCenter
+      extends FixedGridLayout("two_by_two_center", "2×2 + center", FixedGridShape.TwoByTwo, true)
   case ThreeByThree
       extends FixedGridLayout("three_by_three", "3×3", FixedGridShape.ThreeByThree, false)
   case ThreeByThreeCenter
@@ -35,9 +33,10 @@ object FixedGridLayout:
   val fromFixedGrid: Lens[OffsetGenerator.FixedGrid, FixedGridLayout] =
     Lens[OffsetGenerator.FixedGrid, FixedGridLayout](g =>
       g.shape match
-        case FixedGridShape.TwoByTwo                       => TwoByTwo
+        case FixedGridShape.TwoByTwo if g.includeCenter     => TwoByTwoCenter
+        case FixedGridShape.TwoByTwo                        => TwoByTwo
         case FixedGridShape.ThreeByThree if g.includeCenter => ThreeByThreeCenter
-        case FixedGridShape.ThreeByThree                   => ThreeByThree
+        case FixedGridShape.ThreeByThree                    => ThreeByThree
     )(l => _.copy(shape = l.shape, includeCenter = l.includeCenter))
 
   given Display[FixedGridLayout] = Display.byShortName(_.shortName)
