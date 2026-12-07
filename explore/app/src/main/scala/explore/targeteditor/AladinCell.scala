@@ -124,8 +124,9 @@ object AladinCell extends ModelOptics with AladinCommon:
   val fullScreenIso: Iso[AladinFullScreen, UIFullScreen] =
     Iso[AladinFullScreen, UIFullScreen](x => UIFullScreen(x.value))(x => AladinFullScreen(x.value))
 
+  // Only the horizontal fov is restored. Changes under 10 arcsec are not worth saving
   private def fovChanged(a: AsterismVisualOptions, b: AsterismVisualOptions): Boolean =
-    !a.fov.isCloseTo(b.fov)
+    (a.fovRA.toMicroarcseconds - b.fovRA.toMicroarcseconds).abs >= 1e7
 
   // Changes under 1 arcsec are not worth saving
   private def offsetChanged(a: AsterismVisualOptions, b: AsterismVisualOptions): Boolean =
@@ -143,7 +144,8 @@ object AladinCell extends ModelOptics with AladinCommon:
     uid:             User.Id,
     targetIds:       NonEmptyList[Target.Id],
     options:         View[Pot[AsterismVisualOptions]],
-    userPreferences: View[UserPreferences]
+    userPreferences: View[UserPreferences],
+    currentIds:      CallbackTo[NonEmptyList[Target.Id]]
   )(ctx: AppContext[IO]):
     import ctx.given
 
@@ -158,8 +160,10 @@ object AladinCell extends ModelOptics with AladinCommon:
     private val newestId: Int => AsterismVisualOptions => AsterismVisualOptions =
       id => AsterismVisualOptions.id.modify(_.fold(id)(_.max(id)).some)
 
+    // The reply can arrive after a change of asterism, the options are no longer ours then
     private def storeId(id: Int): Callback =
-      ready.mod(newestId(id)) *> cached.mod(_.map(newestId(id)))
+      currentIds.flatMap(ids => ready.mod(newestId(id)).when_(ids === targetIds)) *>
+        cached.mod(_.map(newestId(id)))
 
     private def persist(o: AsterismVisualOptions): Callback =
       AsterismPreferences
@@ -279,9 +283,8 @@ object AladinCell extends ModelOptics with AladinCommon:
         setMouseCoords.map(set => (c: Coordinates) => set(c.some))
 
       def saver(ids: NonEmptyList[Target.Id]): OptionsSaver =
-        OptionsSaver(props.uid, ids, options, props.userPreferences)(ctx)
+        OptionsSaver(props.uid, ids, options, props.userPreferences, targetIds.get)(ctx)
 
-      // Don't save if the change is less than 10 arcsec on both axes
       val fovSetter =
         (newFov: Fov) => targetIds.get.flatMap(saver(_).mod(fovLens.replace(newFov), fovChanged))
 

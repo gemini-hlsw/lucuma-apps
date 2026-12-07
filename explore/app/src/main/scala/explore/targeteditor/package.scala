@@ -4,7 +4,6 @@
 package explore.targeteditor
 
 import cats.syntax.option.*
-import explore.model.AsterismVisualOptions
 import explore.model.reusability.given
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.Reusability.*
@@ -13,7 +12,6 @@ import lucuma.core.math.BrightnessUnits.*
 import lucuma.core.model.SpectralDefinition
 import lucuma.core.util.NewBoolean
 import lucuma.schemas.ObservationDB.Types.*
-import lucuma.ui.aladin.Fov
 import lucuma.ui.reusability.given
 import org.scalajs.dom.HTMLElement
 import org.scalajs.dom.document
@@ -45,13 +43,6 @@ private def emptySpectralDefinitionSurfaceInput(
       SpectralDefinitionSurfaceInput.BandNormalized(BandNormalizedSurfaceInput())
     case SpectralDefinition.EmissionLines(_, _)  =>
       SpectralDefinitionSurfaceInput.EmissionLines(EmissionLinesSurfaceInput())
-
-extension (options: AsterismVisualOptions) inline def fov: Fov = Fov(options.fovRA, options.fovDec)
-
-extension (fov: Fov)
-  def isCloseTo(newFov: Fov): Boolean =
-    (fov.x.toMicroarcseconds - newFov.x.toMicroarcseconds).abs < 1e7 &&
-      (fov.y.toMicroarcseconds - newFov.y.toMicroarcseconds).abs < 1e7
 
 val domRoot: Option[HTMLElement] =
   Option(document.querySelector(":root")) match

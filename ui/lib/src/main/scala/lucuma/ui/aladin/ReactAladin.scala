@@ -43,9 +43,10 @@ extension (a: Aladin)
   // aladin-lite 3.9 can report a 180 degree vertical fov after a resize, so derive it instead
   def fov: Fov =
     val x = a.getFov()(0)
+    val w = a.getSize()(0)
     Fov(
       Angle.fromDoubleDegrees(x),
-      Angle.fromDoubleDegrees((x * a.getSize()(1) / a.getSize()(0)).min(180))
+      Angle.fromDoubleDegrees(if w > 0 then (x * a.getSize()(1) / w).min(180) else x)
     )
 
   def onPositionChangedCB(cb: PositionChanged => Callback): Callback =
