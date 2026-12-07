@@ -184,7 +184,7 @@ object ReactAladin
       ): Callback =
         CallbackTo(A.aladin(e, AladinOptions.withSurvey(props.options, mirror))).flatMap { a =>
           // aladin-lite 3.9 starts its camera at the window size and keeps the pixel scale on
-          // every resize, which changes the fov. Keep the fov instead, as 3.8 did.
+          // every resize, which changes the fov.
           def resizeKeepingFov(fov: Double): Unit =
             a.view.wasm.resize(a.getSize()(0), a.getSize()(1))
             a.setFov(fov): Unit

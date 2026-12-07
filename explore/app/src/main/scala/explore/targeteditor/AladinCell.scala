@@ -22,7 +22,6 @@ import explore.model.*
 import explore.model.InteractiveRegion
 import explore.model.enums.AgsState
 import explore.model.enums.Visible
-import explore.model.reusability.given
 import explore.optics.ModelOptics
 import fs2.concurrent.SignallingRef
 import japgolly.scalajs.react.*
@@ -155,9 +154,12 @@ object AladinCell extends ModelOptics with AladinCommon:
       userPreferences.zoom:
         UserPreferences.asterismVisualOptions(UserPreferences.AsterismKey.fromTargetIds(targetIds))
 
+    // Replies can come out of order, the newest row is the one loaded
+    private val newestId: Int => AsterismVisualOptions => AsterismVisualOptions =
+      id => AsterismVisualOptions.id.modify(_.fold(id)(_.max(id)).some)
+
     private def storeId(id: Int): Callback =
-      ready.mod(AsterismVisualOptions.id.replace(id.some)) *>
-        cached.mod(_.map(AsterismVisualOptions.id.replace(id.some)))
+      ready.mod(newestId(id)) *> cached.mod(_.map(newestId(id)))
 
     private def persist(o: AsterismVisualOptions): Callback =
       AsterismPreferences
@@ -258,13 +260,9 @@ object AladinCell extends ModelOptics with AladinCommon:
                           )
                         ): (coords, _) =>
                           setMouseCoords.value(coords)
-      // Reset the offset if the asterism changes. The guide star is reset by AGS itself.
-      // Not on mount, that would drop the saved offset.
-      lastTargets    <- useRef(props.obsTargets)
-      _              <- useEffectWithDeps(props.obsTargets): targets =>
-                          OptionsSaver(props.uid, targets.ids, options, props.userPreferences)(ctx)
-                            .mod(AsterismVisualOptions.viewOffset.replace(Offset.Zero), offsetChanged)
-                            .unless_(lastTargets.value === targets) *> lastTargets.set(targets)
+      // Aladin keeps the handlers it was created with, they read the current targets from here
+      targetIds      <- useRef(props.obsTargets.ids)
+      _              <- useEffectWithDeps(props.obsTargets.ids)(targetIds.set)
       menuRef        <- usePopupMenuRef
     } yield
       import ctx.given
@@ -280,16 +278,18 @@ object AladinCell extends ModelOptics with AladinCommon:
       val coordinatesSetter =
         setMouseCoords.map(set => (c: Coordinates) => set(c.some))
 
-      val saver =
-        OptionsSaver(props.uid, props.obsTargets.ids, options, props.userPreferences)(ctx)
+      def saver(ids: NonEmptyList[Target.Id]): OptionsSaver =
+        OptionsSaver(props.uid, ids, options, props.userPreferences)(ctx)
 
       // Don't save if the change is less than 10 arcsec on both axes
-      val fovSetter = (newFov: Fov) => saver.mod(fovLens.replace(newFov), fovChanged)
+      val fovSetter =
+        (newFov: Fov) => targetIds.get.flatMap(saver(_).mod(fovLens.replace(newFov), fovChanged))
 
       val offsetChangeInAladin = (newOffset: Offset) =>
-        saver.mod(AsterismVisualOptions.viewOffset.replace(newOffset), offsetChanged)
+        targetIds.get.flatMap:
+          saver(_).mod(AsterismVisualOptions.viewOffset.replace(newOffset), offsetChanged)
 
-      val offsetOnCenter = saver.offsetOnCenter
+      val offsetOnCenter = saver(props.obsTargets.ids).offsetOnCenter
 
       val guideStar = props.guideStarSelection.get.analysis
 
