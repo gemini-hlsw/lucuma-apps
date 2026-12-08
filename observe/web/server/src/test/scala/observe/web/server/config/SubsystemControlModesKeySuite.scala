@@ -28,7 +28,8 @@ class SubsystemControlModesKeySuite extends munit.FunSuite:
          "nifs",
          "niri",
          "tcs",
-         "igrins-2"
+         "igrins-2",
+         "scorpio"
     )
 
   private def block(key: String, mode: String, tcsMode: String): String =
@@ -57,6 +58,7 @@ class SubsystemControlModesKeySuite extends munit.FunSuite:
       gnirs = mode,
       ghost = mode,
       igrins2 = mode,
+      scorpio = mode,
       gsaoi = mode,
       gws = mode,
       nifs = mode,

@@ -17,11 +17,13 @@ import lucuma.core.model.sequence.ghost.GhostDynamicConfig
 import lucuma.core.model.sequence.gmos
 import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
+import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
 import lucuma.odb.json.flamingos2.given
 import lucuma.odb.json.ghost.transport.given
 import lucuma.odb.json.gmos.given
 import lucuma.odb.json.gnirs.given
 import lucuma.odb.json.igrins2.given
+import lucuma.odb.json.scorpio.given
 import lucuma.odb.json.time.transport.given
 import lucuma.odb.json.wavelength.transport.given
 
@@ -61,6 +63,11 @@ object InstrumentDynamicConfig:
     type D = GhostDynamicConfig
   }
 
+  case class Scorpio(config: ScorpioDynamicConfig)
+      extends InstrumentDynamicConfig(Instrument.Scorpio) {
+    type D = ScorpioDynamicConfig
+  }
+
   object GmosNorth:
     given Eq[GmosNorth] = Eq.by(x => (x.instrument, x.config))
 
@@ -79,6 +86,9 @@ object InstrumentDynamicConfig:
   object Ghost:
     given Eq[Ghost] = Eq.by(x => (x.instrument, x.config))
 
+  object Scorpio:
+    given Eq[Scorpio] = Eq.by(x => (x.instrument, x.config))
+
   given Eq[InstrumentDynamicConfig] = Eq.instance:
     case (a: GmosNorth, b: GmosNorth)   => a === b
     case (a: GmosSouth, b: GmosSouth)   => a === b
@@ -86,6 +96,7 @@ object InstrumentDynamicConfig:
     case (a: Igrins2, b: Igrins2)       => a === b
     case (a: Gnirs, b: Gnirs)           => a === b
     case (a: Ghost, b: Ghost)           => a === b
+    case (a: Scorpio, b: Scorpio)       => a === b
     case _                              => false
 
   given Encoder.AsObject[InstrumentDynamicConfig] = Encoder.AsObject.instance: idc =>
@@ -97,7 +108,8 @@ object InstrumentDynamicConfig:
         case InstrumentDynamicConfig.Flamingos2(config) => config.asJson
         case InstrumentDynamicConfig.Igrins2(config)    => config.asJson
         case InstrumentDynamicConfig.Gnirs(config)      => config.asJson
-        case InstrumentDynamicConfig.Ghost(config)      => config.asJson)
+        case InstrumentDynamicConfig.Ghost(config)      => config.asJson
+        case InstrumentDynamicConfig.Scorpio(config)    => config.asJson)
     )
 
   given Decoder[InstrumentDynamicConfig] = Decoder.instance: c =>
@@ -128,6 +140,10 @@ object InstrumentDynamicConfig:
           c.downField("config")
             .as[GhostDynamicConfig]
             .map(InstrumentDynamicConfig.Ghost(_))
+        case Instrument.Scorpio    =>
+          c.downField("config")
+            .as[ScorpioDynamicConfig]
+            .map(InstrumentDynamicConfig.Scorpio(_))
         case i                     =>
           DecodingFailure(
             s"Attempted to decode InstrumentDynamicConfig with unavailable instrument: $i",
@@ -148,3 +164,5 @@ object InstrumentDynamicConfig:
         InstrumentDynamicConfig.Gnirs(c)
       case c: GhostDynamicConfig                                     =>
         InstrumentDynamicConfig.Ghost(c)
+      case c: ScorpioDynamicConfig                                   =>
+        InstrumentDynamicConfig.Scorpio(c)

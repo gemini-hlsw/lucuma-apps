@@ -17,7 +17,8 @@ import lucuma.schemas.ObservationDB
   "Flamingos2ExecutionSequence",
   "Igrins2ExecutionSequence",
   "GnirsExecutionSequence",
-  "GhostExecutionSequence"
+  "GhostExecutionSequence",
+  "ScorpioExecutionSequence"
 )
 abstract class RemainingSequenceSubquery extends GraphQLSubquery[ObservationDB]:
   override val subquery = gql"""

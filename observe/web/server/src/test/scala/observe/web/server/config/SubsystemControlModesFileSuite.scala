@@ -28,6 +28,7 @@ class SubsystemControlModesFileSuite extends munit.CatsEffectSuite:
       gnirs = SubsystemControlMode.Full,
       ghost = SubsystemControlMode.Full,
       igrins2 = SubsystemControlMode.ReadOnly,
+      scorpio = SubsystemControlMode.Full,
       gsaoi = SubsystemControlMode.Full,
       gws = SubsystemControlMode.Simulated,
       nifs = SubsystemControlMode.Full,

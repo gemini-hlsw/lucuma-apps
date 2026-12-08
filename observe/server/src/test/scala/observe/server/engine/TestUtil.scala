@@ -39,7 +39,8 @@ object TestUtil {
         ghost = none,
         flamingos2 = none,
         igrins2 = none,
-        gnirs = none
+        gnirs = none,
+        scorpio = none
       ),
       conditions = CurrentConditions.Default,
       operator = None,

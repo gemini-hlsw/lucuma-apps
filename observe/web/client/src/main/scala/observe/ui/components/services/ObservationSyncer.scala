@@ -13,11 +13,14 @@ import crystal.react.*
 import crystal.react.hooks.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.core.enums.Instrument
 import lucuma.core.model.Observation
+import lucuma.core.model.sequence.InstrumentExecutionConfig
 import lucuma.react.common.ReactFnComponent
 import lucuma.react.common.ReactFnProps
 import lucuma.schemas.ObservationDB
 import lucuma.schemas.odb.input.*
+import lucuma.ui.sequence.SequenceData
 import lucuma.ui.syntax.calibration.needsITC
 import lucuma.ui.syntax.effect.*
 import observe.queries.ObsQueriesGQL
@@ -38,30 +41,48 @@ case class ObservationSyncer(
 
 object ObservationSyncer
     extends ReactFnComponent[ObservationSyncer](props =>
-      def includeItc(obsId: Observation.Id, obsMap: Map[Observation.Id, ObsSummary]): Boolean =
-        obsMap.get(obsId).flatMap(_.calibrationRole).needsITC
-
       def updateSequence(
         obsId:       Observation.Id,
         obs:         View[LoadedObservation],
         odbQueryApi: ODBQueryApi[IO],
         obsMap:      Map[Observation.Id, ObsSummary]
       )(using Logger[IO]): IO[Unit] = {
-        val refreshSequence: IO[Unit] =
-          odbQueryApi
-            .querySequence(obsId, includeItc(obsId, obsMap))
-            .attempt
-            .flatMap: seqData =>
-              obs.async.mod(_.withSequenceData(seqData))
+        val summary: Option[ObsSummary] = obsMap.get(obsId)
 
-        val refreshVisits: IO[Unit] =
+        // The ODB rejects ITC queries for Scorpio. Without a summary, retry without ITC.
+        val querySequence: IO[SequenceData] =
+          summary.fold(
+            odbQueryApi.querySequence(obsId, true).orElse(odbQueryApi.querySequence(obsId, false))
+          ): o =>
+            odbQueryApi.querySequence(
+              obsId,
+              o.calibrationRole.needsITC && o.instrument =!= Instrument.Scorpio
+            )
+
+        val queryVisits: IO[Unit] =
           odbQueryApi
             .queryVisits(obsId, obs.get.lastVisitId)
             .attempt
             .flatMap: visits =>
               obs.async.mod(_.addVisits(visits))
 
-        (refreshSequence, refreshVisits).parTupled.void
+        querySequence.attempt.memoize.flatMap: sequence =>
+          val refreshSequence: IO[Unit] =
+            sequence.flatMap: seqData =>
+              obs.async.mod(_.withSequenceData(seqData))
+
+          val isScorpio: IO[Boolean] =
+            summary.fold(
+              sequence.map:
+                case Right(SequenceData(InstrumentExecutionConfig.Scorpio(_), _)) => true
+                case _                                                            => false
+            )(o => IO.pure(o.instrument === Instrument.Scorpio))
+
+          // Scorpio visits cannot be decoded yet
+          val refreshVisits: IO[Unit] =
+            isScorpio.ifM(obs.async.mod(_.withVisits(none.asRight)), queryVisits)
+
+          (refreshSequence, refreshVisits).parTupled.void
       }
 
       // Resource providing a stream of updates for the given observation.
@@ -114,7 +135,7 @@ object ObservationSyncer
             import ctx.given
 
             // Don't start sequence queries until the obs list is loaded so that calibration roles
-            // are known and includeItc is set correctly.
+            // are known and ITC is requested correctly.
             if !obsListReady then IO.unit
             else
               val toSubscribe: Set[Observation.Id] =

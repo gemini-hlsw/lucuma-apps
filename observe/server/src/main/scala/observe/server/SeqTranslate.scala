@@ -31,6 +31,8 @@ import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.gnirs.GnirsStaticConfig
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
 import lucuma.core.model.sequence.igrins2.Igrins2StaticConfig
+import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
+import lucuma.core.model.sequence.scorpio.ScorpioStaticConfig
 import lucuma.core.util.TimeSpan
 import lucuma.schemas.model.navigate.LightSource
 import mouse.all.*
@@ -53,6 +55,7 @@ import observe.server.gws.GwsHeader
 import observe.server.igrins2.Igrins2
 import observe.server.keywords.*
 import observe.server.odb.OdbObservationData
+import observe.server.scorpio.Scorpio
 import observe.server.tcs.*
 import observe.server.tcs.TcsController.LightPath
 import org.typelevel.log4cats.Logger
@@ -694,8 +697,14 @@ object SeqTranslate {
         case InstrumentExecutionConfig.Visitor(_)                  => ???
         case InstrumentExecutionConfig.Exchange                    =>
           throw new NotImplementedError("Exchange instrument not supported")
-        case InstrumentExecutionConfig.Scorpio(_)                  =>
-          throw new NotImplementedError("Scorpio instrument not supported")
+        case InstrumentExecutionConfig.Scorpio(executionConfig)    =>
+          buildStep(
+            odbObsData.observation,
+            executionConfig,
+            stepIdFrom,
+            instrumentStepBuilders.scorpio,
+            StepGen.Scorpio[F]
+          )
       }
   }
 
@@ -712,13 +721,15 @@ object SeqTranslate {
       ghost   <- Ghost.instrumentStepBuilder(conditionsRef)
       igrins2 <- Igrins2.build
       gnirs   <- Gnirs.build
+      scorpio <- Scorpio.build
     } yield InstrumentStepBuilders[F](
       f2,
       gmosN,
       gmosS,
       ghost,
       igrins2,
-      gnirs
+      gnirs,
+      scorpio
     )
   ).map(x => new SeqTranslateImpl(site, services, environment, x))
 
@@ -728,7 +739,8 @@ object SeqTranslate {
     gmosSouth:  InstrumentStepBuilder[F, gmos.StaticConfig.GmosSouth, gmos.DynamicConfig.GmosSouth],
     ghost:      InstrumentStepBuilder[F, GhostStaticConfig, GhostDynamicConfig],
     igrins2:    InstrumentStepBuilder[F, Igrins2StaticConfig, Igrins2DynamicConfig],
-    gnirs:      InstrumentStepBuilder[F, GnirsStaticConfig, GnirsDynamicConfig]
+    gnirs:      InstrumentStepBuilder[F, GnirsStaticConfig, GnirsDynamicConfig],
+    scorpio:    InstrumentStepBuilder[F, ScorpioStaticConfig, ScorpioDynamicConfig]
   )
 
 }

@@ -1,0 +1,30 @@
+// Copyright (c) 2016-2026 Association of Universities for Research in Astronomy, Inc. (AURA)
+// For license information see LICENSE or https://opensource.org/licenses/BSD-3-Clause
+
+package observe.common
+
+import clue.GraphQLSubquery
+import clue.annotation.GraphQL
+import clue.annotation.GraphQLType
+import lucuma.core.model.sequence.InstrumentExecutionConfig
+import lucuma.odb.json.sequence.given
+import lucuma.schemas.ObservationDB
+import lucuma.schemas.odb.*
+
+// Same selection as the ScorpioExecutionConfig branch of ExecutionConfigSubquery, for the per-instrument reads.
+@GraphQL
+@GraphQLType("ScorpioExecutionConfig")
+object ScorpioExecutionConfigSubquery
+    extends GraphQLSubquery.Typed[ObservationDB, InstrumentExecutionConfig.Scorpio]:
+  override val subquery = gql"""
+    {
+      static {
+        channelSelection
+      }
+      science {
+        nextAtom $ScorpioAtomSubquery
+        possibleFuture $ScorpioAtomSubquery
+        hasMore
+      }
+    }
+  """

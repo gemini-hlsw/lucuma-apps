@@ -33,6 +33,7 @@ import observe.server.gnirs.Gnirs
 import observe.server.igrins2.Igrins2
 import observe.server.keywords.Header
 import observe.server.keywords.KeywordsClient
+import observe.server.scorpio.Scorpio
 import observe.server.tcs.TcsController
 import observe.server.tcs.TcsController.InstrumentOffset
 import observe.server.tcs.TcsController.Subsystem.*
@@ -114,6 +115,7 @@ class CalcSubsystemsSuite extends TestCommon:
       ghost      <- Ghost.instrumentStepBuilder[IO](conditions)
       igrins2    <- Igrins2.build[IO]
       gnirs      <- Gnirs.build[IO]
+      scorpio    <- Scorpio.build[IO]
     yield new SeqTranslate.SeqTranslateImpl[IO](
       site,
       services.copy(tcsSouth = tcsSouth(applied),
@@ -121,7 +123,7 @@ class CalcSubsystemsSuite extends TestCommon:
                     gcal = gcal(applied)
       ),
       ExecutionEnvironment.Development,
-      InstrumentStepBuilders[IO](f2, gmosN, gmosS, ghost, igrins2, gnirs)
+      InstrumentStepBuilders[IO](f2, gmosN, gmosS, ghost, igrins2, gnirs, scorpio)
     )
 
   /** Runs every handler `calcSubsystems` gives for `kind` and records what each applies. */

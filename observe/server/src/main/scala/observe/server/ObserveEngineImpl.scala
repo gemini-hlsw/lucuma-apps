@@ -1139,7 +1139,8 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
           qState.selected.ghost.map(x => Instrument.Ghost -> x.obsId),
           qState.selected.flamingos2.map(x => Instrument.Flamingos2 -> x.obsId),
           qState.selected.igrins2.map(x => Instrument.Igrins2 -> x.obsId),
-          qState.selected.gnirs.map(x => Instrument.Gnirs -> x.obsId)
+          qState.selected.gnirs.map(x => Instrument.Gnirs -> x.obsId),
+          qState.selected.scorpio.map(x => Instrument.Scorpio -> x.obsId)
         ).flattenOption.toMap,
         qState.conditions,
         qState.operator,
@@ -1894,7 +1895,9 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
         EngineState.gmosSouthSequence[F],
         EngineState.flamingos2Sequence[F],
         EngineState.igrins2Sequence[F],
-        EngineState.gnirsSequence[F]
+        EngineState.gnirsSequence[F],
+        EngineState.ghostSequence[F],
+        EngineState.scorpioSequence[F]
       ).map(_.modify(updateSequenceEndo(st.conditions, st.operator))).combineAll
     f(st)
 

@@ -767,7 +767,7 @@ class SequenceColumns[D, T, R <: SequenceRow[D], TM <: SequenceTableMeta[D], CM,
       pOffsetCol,
       qOffsetCol,
       fpuCol
-    ) ++ scorpioChannelGroupCols ++ List[colDef.Type](gcalCol)
+    ) ++ scorpioChannelGroupCols
 
   lazy val ForGnirs: List[colDef.TypeFor[?]] =
     List(
@@ -992,8 +992,7 @@ object SequenceColumns:
 
     val ForScorpio: Map[ColumnId, ColumnSize] =
       CommonColumnSizes ++ Map(
-        FPUColumnId  -> Resizable(60.toPx, min = 50.toPx, max = 100.toPx),
-        GCalColumnId -> Resizable(180.toPx, min = 120.toPx, max = 350.toPx)
+        FPUColumnId -> Resizable(60.toPx, min = 50.toPx, max = 100.toPx)
       ) ++
         scorpioChannelSizes(ScorpioGGroupColumnId,
                             ScorpioGExposureCountColumnId,
@@ -1080,8 +1079,7 @@ object SequenceColumns:
       PColumnId,
       QColumnId,
       GuideColumnId,
-      FPUColumnId,
-      GCalColumnId
+      FPUColumnId
     ).reverse
 
     // Exposure and Coadds are editable fields for GNIRS, so we keep them undroppable

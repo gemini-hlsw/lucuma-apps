@@ -388,6 +388,22 @@ body {
       tr > th:has(.lucuma-ghost-red) {
         border-bottom: 2px solid var(--red-500);
       }
+
+      tr > th:has(.lucuma-scorpio-g) {
+        border-bottom: 2px solid var(--scorpio-channel-g);
+      }
+
+      tr > th:has(.lucuma-scorpio-r) {
+        border-bottom: 2px solid var(--scorpio-channel-r);
+      }
+
+      tr > th:has(.lucuma-scorpio-i) {
+        border-bottom: 2px solid var(--scorpio-channel-i);
+      }
+
+      tr > th:has(.lucuma-scorpio-z) {
+        border-bottom: 2px solid var(--scorpio-channel-z);
+      }
     }
 
     tr > td {

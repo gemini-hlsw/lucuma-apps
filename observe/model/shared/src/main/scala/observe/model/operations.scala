@@ -81,7 +81,7 @@ object operations:
         case Exposure => List(Operations.StopExposure, Operations.AbortExposure)
         case _        => Nil
 
-  private object Igrins2SupportedOperations extends SupportedOperations:
+  private object AbortOnlySupportedOperations extends SupportedOperations:
     def apply(
       level:           OperationLevel,
       isObservePaused: Boolean,
@@ -124,7 +124,8 @@ object operations:
     Instrument.GmosSouth  -> GmosSupportedOperations,
     Instrument.GmosNorth  -> GmosSupportedOperations,
     Instrument.Gnirs      -> GnirsSupportedOperations,
-    Instrument.Igrins2    -> Igrins2SupportedOperations,
+    Instrument.Igrins2    -> AbortOnlySupportedOperations,
+    Instrument.Scorpio    -> AbortOnlySupportedOperations,
     Instrument.Niri       -> NiriSupportedOperations,
     Instrument.Gsaoi      -> GsaoiSupportedOperations
   )
