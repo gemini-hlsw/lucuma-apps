@@ -1896,6 +1896,7 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
         EngineState.flamingos2Sequence[F],
         EngineState.igrins2Sequence[F],
         EngineState.gnirsSequence[F],
+        EngineState.ghostSequence[F],
         EngineState.scorpioSequence[F]
       ).map(_.modify(updateSequenceEndo(st.conditions, st.operator))).combineAll
     f(st)
