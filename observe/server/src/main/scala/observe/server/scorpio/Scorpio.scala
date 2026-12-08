@@ -26,6 +26,8 @@ import observe.server.keywords.dummyHeader
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.syntax.*
 
+import java.time.temporal.ChronoUnit
+
 final case class Scorpio[F[_]: {Logger, Temporal as F}](
   controller: ScorpioController[F],
   config:     ScorpioConfig
@@ -49,7 +51,7 @@ final case class Scorpio[F[_]: {Logger, Temporal as F}](
   override def observe: Kleisli[F, ImageFileId, ObserveCommandResult] =
     Kleisli: fileId =>
       controller
-        .observe(fileId, calcObserveTime)
+        .observe(fileId, calcObserveTime +| Scorpio.ObserveTimeoutMargin)
         .as(ObserveCommandResult.Success: ObserveCommandResult)
 
   override def configure: F[ConfigResult[F]] =
@@ -77,6 +79,9 @@ final case class Scorpio[F[_]: {Logger, Temporal as F}](
 }
 
 object Scorpio:
+  // Time allowed after the exposure for the instrument to complete the observe command
+  val ObserveTimeoutMargin: TimeSpan = TimeSpan.unsafeFromDuration(60, ChronoUnit.SECONDS)
+
   // Reference wavelength for the telescope, whatever channels a step exposes
   val ReferenceWavelength: Wavelength = ScorpioFilter.R.wavelength
 
