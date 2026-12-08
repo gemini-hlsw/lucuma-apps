@@ -109,14 +109,6 @@ object GnirsImagingConfigPanel
             .zoom(ObservingMode.GnirsImaging.camera, GnirsImagingInput.camera.modify)
             .view(_.assign)
 
-        val readModeView: View[Option[GnirsReadMode]] =
-          props.observingMode
-            .zoom(
-              ObservingMode.GnirsImaging.explicitReadMode,
-              GnirsImagingInput.explicitReadMode.modify
-            )
-            .view(_.orUnassign)
-
         val wellDepthView: View[Option[GnirsWellDepth]] =
           props.observingMode
             .zoom(
@@ -220,16 +212,6 @@ object GnirsImagingConfigPanel
                 label = React.Fragment("Camera", HelpIcon("configuration/gnirs/camera.md".refined)),
                 disabled = disableSimpleEdit
               ),
-              CustomizableEnumSelect(
-                id = "read-mode".refined,
-                view = readModeView,
-                defaultValue = None,
-                label = "Read Mode".some,
-                helpId = Some("configuration/gnirs/read-mode.md".refined),
-                disabled = disableSimpleEdit,
-                showCustomization = showCustomization,
-                allowRevertCustomization = allowRevertCustomization
-              ),
               CustomizableEnumSelectOptional(
                 id = "well-depth".refined,
                 view = wellDepthView.withDefault(props.mode.defaultWellDepth),
@@ -253,12 +235,19 @@ object GnirsImagingConfigPanel
             <.div(ExploreStyles.ImagingLowerGridStack)(
               ImagingFiltersPanel(
                 instrument = props.mode.instrument,
-                exposureRules = ExposureTimeRules.gnirs(readModeView.get),
+                exposureRules = (f: ObservingMode.GnirsImaging.ImagingFilter) =>
+                  ExposureTimeRules.gnirs(f.explicitReadMode),
                 filtersView = filtersView,
                 filterLens = ObservingMode.GnirsImaging.ImagingFilter.filter,
                 etmLens = ObservingMode.GnirsImaging.ImagingFilter.exposureTimeMode,
                 // `Some`, not `.some`: Monocle's optic `.some` shadows the cats syntax here.
                 coaddsLens = Some(ObservingMode.GnirsImaging.ImagingFilter.coadds),
+                readModeColumn = Some(
+                  ReadModeColumn.dropdown(
+                    "configuration/gnirs/read-mode.md".refined,
+                    ObservingMode.GnirsImaging.ImagingFilter.explicitReadMode
+                  )
+                ),
                 initialFilters = props.mode.initialFilters,
                 allowedFilters = props.allowedFilters,
                 // A new filter starts at 1 coadd: it inherits the observation's

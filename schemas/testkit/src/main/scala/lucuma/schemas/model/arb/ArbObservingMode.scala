@@ -1023,9 +1023,11 @@ trait ArbObservingMode {
   given arbFlamingos2ImagingFilter: Arbitrary[ObservingMode.Flamingos2Imaging.ImagingFilter] =
     Arbitrary(
       for {
-        filter <- arbitrary[Flamingos2Filter]
-        etm    <- arbitrary[ExposureTimeMode]
-      } yield ObservingMode.Flamingos2Imaging.ImagingFilter(filter, etm)
+        filter   <- arbitrary[Flamingos2Filter]
+        etm      <- arbitrary[ExposureTimeMode]
+        readMode <- arbitrary[Option[Flamingos2ReadMode]]
+        reads    <- arbitrary[Option[Flamingos2Reads]]
+      } yield ObservingMode.Flamingos2Imaging.ImagingFilter(filter, etm, readMode, reads)
     )
 
   given Arbitrary[ObservingMode.Flamingos2Imaging] =
@@ -1033,10 +1035,6 @@ trait ArbObservingMode {
       for
         initialFilters      <- arbitrary[NonEmptyList[ObservingMode.Flamingos2Imaging.ImagingFilter]]
         filters             <- arbitrary[NonEmptyList[ObservingMode.Flamingos2Imaging.ImagingFilter]]
-        defaultReadMode     <- arbitrary[Flamingos2ReadMode]
-        explicitReadMode    <- arbitrary[Option[Flamingos2ReadMode]]
-        defaultReads        <- arbitrary[Flamingos2Reads]
-        explicitReads       <- arbitrary[Option[Flamingos2Reads]]
         defaultDecker       <- arbitrary[Flamingos2Decker]
         explicitDecker      <- arbitrary[Option[Flamingos2Decker]]
         defaultReadoutMode  <- arbitrary[Flamingos2ReadoutMode]
@@ -1045,10 +1043,6 @@ trait ArbObservingMode {
       yield ObservingMode.Flamingos2Imaging(
         initialFilters,
         filters,
-        defaultReadMode,
-        explicitReadMode,
-        defaultReads,
-        explicitReads,
         defaultDecker,
         explicitDecker,
         defaultReadoutMode,
@@ -1357,17 +1351,14 @@ trait ArbObservingMode {
       )
 
   given cogenFlamingos2ImagingFilter: Cogen[ObservingMode.Flamingos2Imaging.ImagingFilter] =
-    Cogen[(Flamingos2Filter, ExposureTimeMode)].contramap(i => (i.filter, i.exposureTimeMode))
+    Cogen[(Flamingos2Filter, ExposureTimeMode, Option[Flamingos2ReadMode], Option[Flamingos2Reads])]
+      .contramap(i => (i.filter, i.exposureTimeMode, i.explicitReadMode, i.explicitReads))
 
   given Cogen[ObservingMode.Flamingos2Imaging] =
     Cogen[
       (
         NonEmptyList[ObservingMode.Flamingos2Imaging.ImagingFilter],
         NonEmptyList[ObservingMode.Flamingos2Imaging.ImagingFilter],
-        Flamingos2ReadMode,
-        Option[Flamingos2ReadMode],
-        Flamingos2Reads,
-        Option[Flamingos2Reads],
         Flamingos2Decker,
         Option[Flamingos2Decker],
         Flamingos2ReadoutMode,
@@ -1379,10 +1370,6 @@ trait ArbObservingMode {
         (
           o.initialFilters,
           o.filters,
-          o.defaultReadMode,
-          o.explicitReadMode,
-          o.defaultReads,
-          o.explicitReads,
           o.defaultDecker,
           o.explicitDecker,
           o.defaultReadoutMode,
@@ -1394,10 +1381,11 @@ trait ArbObservingMode {
   given arbGnirsImagingFilter: Arbitrary[ObservingMode.GnirsImaging.ImagingFilter] =
     Arbitrary[ObservingMode.GnirsImaging.ImagingFilter](
       for {
-        filter <- arbitrary[GnirsFilter]
-        etm    <- arbitrary[ExposureTimeMode]
-        coadds <- arbitrary[PosInt]
-      } yield ObservingMode.GnirsImaging.ImagingFilter(filter, etm, coadds)
+        filter   <- arbitrary[GnirsFilter]
+        etm      <- arbitrary[ExposureTimeMode]
+        coadds   <- arbitrary[PosInt]
+        readMode <- arbitrary[Option[GnirsReadMode]]
+      } yield ObservingMode.GnirsImaging.ImagingFilter(filter, etm, coadds, readMode)
     )
 
   @targetName("gnirsImagingAcquisitionArbitrary")
@@ -1443,7 +1431,6 @@ trait ArbObservingMode {
         initialFilters    <- arbitrary[NonEmptyList[ObservingMode.GnirsImaging.ImagingFilter]]
         filters           <- arbitrary[NonEmptyList[ObservingMode.GnirsImaging.ImagingFilter]]
         camera            <- arbitrary[GnirsCamera]
-        explicitReadMode  <- arbitrary[Option[GnirsReadMode]]
         defaultWellDepth  <- arbitrary[GnirsWellDepth]
         explicitWellDepth <- arbitrary[Option[GnirsWellDepth]]
         variant           <- arbitrary[ImagingVariant]
@@ -1452,7 +1439,6 @@ trait ArbObservingMode {
         initialFilters,
         filters,
         camera,
-        explicitReadMode,
         defaultWellDepth,
         explicitWellDepth,
         variant,
@@ -1461,8 +1447,8 @@ trait ArbObservingMode {
     )
 
   given cogenGnirsImagingFilter: Cogen[ObservingMode.GnirsImaging.ImagingFilter] =
-    Cogen[(GnirsFilter, ExposureTimeMode, PosInt)].contramap(i =>
-      (i.filter, i.exposureTimeMode, i.coadds)
+    Cogen[(GnirsFilter, ExposureTimeMode, PosInt, Option[GnirsReadMode])].contramap(i =>
+      (i.filter, i.exposureTimeMode, i.coadds, i.explicitReadMode)
     )
 
   given Cogen[ObservingMode.GnirsImaging] =
@@ -1471,7 +1457,6 @@ trait ArbObservingMode {
         NonEmptyList[ObservingMode.GnirsImaging.ImagingFilter],
         NonEmptyList[ObservingMode.GnirsImaging.ImagingFilter],
         GnirsCamera,
-        Option[GnirsReadMode],
         GnirsWellDepth,
         Option[GnirsWellDepth],
         ImagingVariant,
@@ -1483,7 +1468,6 @@ trait ArbObservingMode {
           o.initialFilters,
           o.filters,
           o.camera,
-          o.explicitReadMode,
           o.defaultWellDepth,
           o.explicitWellDepth,
           o.variant,
@@ -1596,18 +1580,20 @@ trait ArbObservingMode {
         centralWavelength <- arbitrary[Wavelength]
         exposureTimeMode  <- arbitrary[ExposureTimeMode]
         coadds            <- arbitrary[PosInt]
+        explicitReadMode  <- arbitrary[Option[GnirsReadMode]]
       } yield ObservingMode.GnirsCentralWavelengthConfig(
         CentralWavelength(centralWavelength),
         exposureTimeMode,
-        coadds
+        coadds,
+        explicitReadMode
       )
     )
 
   @targetName("gnirsCentralWavelengthConfigCogen")
   given Cogen[ObservingMode.GnirsCentralWavelengthConfig] =
     import ArbNewType.given
-    Cogen[(CentralWavelength, ExposureTimeMode, PosInt)]
-      .contramap(a => (a.centralWavelength, a.exposureTimeMode, a.coadds))
+    Cogen[(CentralWavelength, ExposureTimeMode, PosInt, Option[GnirsReadMode])]
+      .contramap(a => (a.centralWavelength, a.exposureTimeMode, a.coadds, a.explicitReadMode))
 
   @targetName("gnirsLongSlitAcquisitionArbitrary")
   given Arbitrary[ObservingMode.GnirsSpectroscopyAcquisition] =
@@ -1668,7 +1654,6 @@ trait ArbObservingMode {
           arbitrary[NonEmptyList[ObservingMode.GnirsCentralWavelengthConfig]]
         defaultDecker             <- arbitrary[GnirsDecker]
         explicitDecker            <- arbitrary[Option[GnirsDecker]]
-        explicitReadMode          <- arbitrary[Option[GnirsReadMode]]
         defaultWellDepth          <- arbitrary[GnirsWellDepth]
         explicitWellDepth         <- arbitrary[Option[GnirsWellDepth]]
         explicitFocusMotorSteps   <- arbitrary[Option[GnirsFocusMotorStepsValue]]
@@ -1691,7 +1676,6 @@ trait ArbObservingMode {
         centralWavelengths,
         defaultDecker,
         explicitDecker,
-        explicitReadMode,
         defaultWellDepth,
         explicitWellDepth,
         explicitFocusMotorSteps,
@@ -1712,7 +1696,6 @@ trait ArbObservingMode {
         NonEmptyList[ObservingMode.GnirsCentralWavelengthConfig]
        ),
        (GnirsDecker, Option[GnirsDecker]),
-       Option[GnirsReadMode],
        (GnirsWellDepth, Option[GnirsWellDepth]),
        Option[GnirsFocusMotorStepsValue],
        ObservingMode.GnirsSpectroscopyAcquisition
@@ -1727,7 +1710,6 @@ trait ArbObservingMode {
           (o.initialCamera, o.camera),
           (o.initialCentralWavelengths, o.centralWavelengths),
           (o.defaultDecker, o.explicitDecker),
-          o.explicitReadMode,
           (o.defaultWellDepth, o.explicitWellDepth),
           o.explicitFocusMotorSteps,
           o.acquisition
@@ -1754,7 +1736,6 @@ trait ArbObservingMode {
           arbitrary[NonEmptyList[ObservingMode.GnirsCentralWavelengthConfig]]
         defaultDecker             <- arbitrary[GnirsDecker]
         explicitDecker            <- arbitrary[Option[GnirsDecker]]
-        explicitReadMode          <- arbitrary[Option[GnirsReadMode]]
         defaultWellDepth          <- arbitrary[GnirsWellDepth]
         explicitWellDepth         <- arbitrary[Option[GnirsWellDepth]]
         explicitFocusMotorSteps   <- arbitrary[Option[GnirsFocusMotorStepsValue]]
@@ -1776,7 +1757,6 @@ trait ArbObservingMode {
         centralWavelengths,
         defaultDecker,
         explicitDecker,
-        explicitReadMode,
         defaultWellDepth,
         explicitWellDepth,
         explicitFocusMotorSteps,
@@ -1797,7 +1777,6 @@ trait ArbObservingMode {
         NonEmptyList[ObservingMode.GnirsCentralWavelengthConfig]
        ),
        (GnirsDecker, Option[GnirsDecker]),
-       Option[GnirsReadMode],
        (GnirsWellDepth, Option[GnirsWellDepth]),
        Option[GnirsFocusMotorStepsValue],
        ObservingMode.GnirsSpectroscopyAcquisition
@@ -1812,7 +1791,6 @@ trait ArbObservingMode {
           (o.initialCamera, o.camera),
           (o.initialCentralWavelengths, o.centralWavelengths),
           (o.defaultDecker, o.explicitDecker),
-          o.explicitReadMode,
           (o.defaultWellDepth, o.explicitWellDepth),
           o.explicitFocusMotorSteps,
           o.acquisition

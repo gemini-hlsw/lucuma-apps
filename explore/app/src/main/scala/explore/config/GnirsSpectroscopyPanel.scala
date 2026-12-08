@@ -92,7 +92,6 @@ trait GnirsSpectroscopyPanelProps[Fpu]:
   def prismView: View[GnirsPrism]
   def gratingView: View[GnirsGrating]
   def cameraView: View[GnirsCamera]
-  def readModeView: View[Option[GnirsReadMode]]
   def wellDepthView: View[Option[GnirsWellDepth]]
   def focusMotorStepsView: View[Option[GnirsFocusMotorStepsValue]]
 
@@ -131,11 +130,6 @@ abstract class GnirsSpectroscopyPanelBuilder[
       val allowRevertAcqCustomization: Boolean =
         allowRevertCustomization || props.permissions.isOnlyForOngoing
       val showAcquisitionConfig: Boolean       = props.calibrationRole.needsAcquisitionConfig
-
-      given readModeEnum: Enumerated[Option[GnirsReadMode]] =
-        deriveOptionalEnumerated[GnirsReadMode]("Auto")
-      given readModeDisplay: Display[Option[GnirsReadMode]] =
-        deriveOptionalDisplay[GnirsReadMode]("Auto")
 
       given acquisitionTypeEnum: Enumerated[Option[GnirsAcquisitionType]] =
         deriveOptionalEnumerated[GnirsAcquisitionType]("Auto")
@@ -186,8 +180,6 @@ abstract class GnirsSpectroscopyPanelBuilder[
           )
 
       val cameraView: View[GnirsCamera] = props.cameraView
-
-      val readModeView: View[Option[GnirsReadMode]] = props.readModeView
 
       val wellDepthView: View[Option[GnirsWellDepth]] = props.wellDepthView
 
@@ -388,16 +380,6 @@ abstract class GnirsSpectroscopyPanelBuilder[
                 codec = inputCodecs.GnirsFocusMotorSteps,
                 disabled = disableSimpleEdit || !props.isStaffOrAdmin
               ),
-            CustomizableEnumSelect(
-              id = "read-mode".refined,
-              view = readModeView,
-              defaultValue = None,
-              label = "Read Mode".some,
-              helpId = Some("configuration/gnirs/read-mode.md".refined),
-              disabled = disableSimpleEdit,
-              showCustomization = showCustomization,
-              allowRevertCustomization = allowRevertCustomization
-            ),
             CustomizableEnumSelectOptional(
               id = "well-depth".refined,
               view = wellDepthView.withDefault(defaultWellDepth),
@@ -415,7 +397,7 @@ abstract class GnirsSpectroscopyPanelBuilder[
         ),
         GnirsWavelengthsPanel(
           instrument = gnirsInstrument,
-          exposureRules = ExposureTimeRules.gnirs(readModeView.get),
+          exposureRules = cw => ExposureTimeRules.gnirs(cw.explicitReadMode),
           wavelengthsView = centralWavelengthsView,
           initialWavelengths = initialCentralWavelengths,
           // A new row with no explicit exposure time mode falls back to the
