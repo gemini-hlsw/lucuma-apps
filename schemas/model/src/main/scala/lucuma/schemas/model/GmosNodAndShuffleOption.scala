@@ -82,7 +82,9 @@ case class GmosNodAndShuffleOption(
       explicitTimePerPosition.exists(_ =!= defaultTimePerPosition) ||
       explicitShuffleCycles.exists(_ =!= defaultShuffleCycles)
 
-  def revertCustomizations(presets: NonEmptyList[GmosNodAndShufflePreset]): GmosNodAndShuffleOption =
+  def revertCustomizations(
+    presets: NonEmptyList[GmosNodAndShufflePreset]
+  ): GmosNodAndShuffleOption =
     val keepPositions: Boolean = preset(presets).isDefined
     copy(
       explicitTelescopeConfigA = explicitTelescopeConfigA.filter(_ => keepPositions),
@@ -103,7 +105,9 @@ object GmosNodAndShuffleOption:
     TelescopeConfigSpec(config.offset, config.guiding, config.purpose.some)
 
   // Long slit and IFU presets need no mask design.
-  private def positions(preset: GmosNodAndShufflePreset): Option[(TelescopeConfig, TelescopeConfig)] =
+  private def positions(
+    preset: GmosNodAndShufflePreset
+  ): Option[(TelescopeConfig, TelescopeConfig)] =
     GmosNodAndShuffleConfig.positions(preset, none)
 
   given Decoder[GmosNodAndShuffleOption] = deriveDecoder

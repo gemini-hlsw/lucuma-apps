@@ -2022,7 +2022,10 @@ input GmosNodAndShuffleConfigInput {
   """Shuffle distance, in unbinned detector rows."""
   explicitShuffleOffset: PosInt
 
-  """Exposure at each nod position of each cycle, which must be positive."""
+  """
+  Exposure at each nod position of each cycle, which must be a positive whole
+  number of seconds.
+  """
   explicitTimePerPosition: TimeSpanInput
 
   """Number of nod cycles in a step."""
