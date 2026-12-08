@@ -18,7 +18,7 @@ import lucuma.ui.syntax.all.given
 object OffsetPresetsHeader:
 
   /**
-   * Shared header for the long-slit / IFU telescope-offset editors.
+   * Shared header for the editors of telescope positions that come in presets.
    *
    * The preset key type `A` is opaque: callers pass the selectable `presets` and a `label` to
    * render each.
@@ -32,11 +32,12 @@ object OffsetPresetsHeader:
     onSelect:     Option[A] => Callback,
     disabled:     Boolean,
     showRevert:   Boolean,
-    onRevert:     Callback
+    onRevert:     Callback,
+    title:        String = "Spatial Offsets"
   )(using Eq[A]): VdomElement =
     <.span(ExploreStyles.SlitTelescopeConfigEditorHeader)(
       FormLabel(htmlFor = id)(
-        "Spatial Offsets",
+        title,
         HelpIcon(helpId)
       ),
       DropdownOptional(

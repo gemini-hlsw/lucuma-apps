@@ -51,6 +51,21 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
               explicitRoi
               exposureTimeMode $ExposureTimeModeSubquery
             }
+            nodAndShuffle {
+              defaultTelescopeConfigA $TelescopeConfigSpecSubquery
+              explicitTelescopeConfigA $TelescopeConfigSpecSubquery
+              defaultTelescopeConfigB $TelescopeConfigSpecSubquery
+              explicitTelescopeConfigB $TelescopeConfigSpecSubquery
+              defaultUseElectronicOffsetting
+              explicitUseElectronicOffsetting
+              defaultShuffleOffset
+              explicitShuffleOffset
+              defaultTimePerPosition $TimeSpanSubquery
+              explicitTimePerPosition $TimeSpanSubquery
+              timePerPosition $TimeSpanSubquery
+              defaultShuffleCycles
+              explicitShuffleCycles
+            }
           }
           gmosSouthLongSlit @include(if: $$includeGmosSouthLongSlit) {
             initialGrating
@@ -82,6 +97,21 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
               defaultRoi
               explicitRoi
               exposureTimeMode $ExposureTimeModeSubquery
+            }
+            nodAndShuffle {
+              defaultTelescopeConfigA $TelescopeConfigSpecSubquery
+              explicitTelescopeConfigA $TelescopeConfigSpecSubquery
+              defaultTelescopeConfigB $TelescopeConfigSpecSubquery
+              explicitTelescopeConfigB $TelescopeConfigSpecSubquery
+              defaultUseElectronicOffsetting
+              explicitUseElectronicOffsetting
+              defaultShuffleOffset
+              explicitShuffleOffset
+              defaultTimePerPosition $TimeSpanSubquery
+              explicitTimePerPosition $TimeSpanSubquery
+              timePerPosition $TimeSpanSubquery
+              defaultShuffleCycles
+              explicitShuffleCycles
             }
           }
           gmosNorthMos @include(if: $$includeGmosNorthMos) {

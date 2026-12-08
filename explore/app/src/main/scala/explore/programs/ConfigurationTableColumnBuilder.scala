@@ -133,27 +133,31 @@ object ConfigurationTableColumnBuilder {
     ObservationsColumnId    -> "Obs"
   )
 
+  // Nod & shuffle is approved as part of the configuration, so it shows with the mode.
+  private def withNodAndShuffle(name: String, isNodAndShuffle: Boolean): String =
+    if isNodAndShuffle then s"$name N&S" else name
+
   extension (mode: Configuration.ObservingMode)
     def fpu: String = mode match
-      case Flamingos2Imaging(_)   => "Imaging"
-      case Flamingos2LongSlit(_)  => "LongSlit"
-      case Flamingos2Mos(_)       => "MOS"
-      case Igrins2LongSlit        => "LongSlit"
-      case GhostIfu(_)            => "IFU"
-      case GmosNorthLongSlit(_)   => "LongSlit"
-      case GmosNorthImaging(_)    => "Imaging"
-      case GmosNorthMos(_)        => "MOS"
-      case GmosSouthLongSlit(_)   => "LongSlit"
-      case GmosSouthImaging(_)    => "Imaging"
-      case GmosSouthMos(_)        => "MOS"
-      case GmosNorthIfu(_, _)     => "IFU"
-      case GmosSouthIfu(_, _)     => "IFU"
-      case GnirsLongSlit(_, _, _) => "LongSlit"
-      case GnirsIfu(_, _)         => "IFU"
-      case GnirsImaging(_, _)     => "Imaging"
-      case ScorpioLongSlit(_)     => "LongSlit"
-      case ScorpioImaging(_)      => "Imaging"
-      case Visitor(_, _)          => ""
+      case Flamingos2Imaging(_)    => "Imaging"
+      case Flamingos2LongSlit(_)   => "LongSlit"
+      case Flamingos2Mos(_)        => "MOS"
+      case Igrins2LongSlit         => "LongSlit"
+      case GhostIfu(_)             => "IFU"
+      case GmosNorthLongSlit(_, n) => withNodAndShuffle("LongSlit", n)
+      case GmosNorthImaging(_)     => "Imaging"
+      case GmosNorthMos(_, n)      => withNodAndShuffle("MOS", n)
+      case GmosSouthLongSlit(_, n) => withNodAndShuffle("LongSlit", n)
+      case GmosSouthImaging(_)     => "Imaging"
+      case GmosSouthMos(_, n)      => withNodAndShuffle("MOS", n)
+      case GmosNorthIfu(_, _)      => "IFU"
+      case GmosSouthIfu(_, _)      => "IFU"
+      case GnirsLongSlit(_, _, _)  => "LongSlit"
+      case GnirsIfu(_, _)          => "IFU"
+      case GnirsImaging(_, _)      => "Imaging"
+      case ScorpioLongSlit(_)      => "LongSlit"
+      case ScorpioImaging(_)       => "Imaging"
+      case Visitor(_, _)           => ""
 
     /**
      * A summary of every mode parameter that is subject to approval.
@@ -164,11 +168,11 @@ object ConfigurationTableColumnBuilder {
       case Flamingos2Mos(disperser)              => disperser.shortName
       case GhostIfu(resolutionMode)              => resolutionMode.shortName
       case GmosNorthImaging(filters)             => filters.map(_.shortName).mkString(", ")
-      case GmosNorthLongSlit(grating)            => grating.shortName
-      case GmosNorthMos(grating)                 => grating.shortName
-      case GmosSouthLongSlit(grating)            => grating.shortName
+      case GmosNorthLongSlit(grating, _)         => grating.shortName
+      case GmosNorthMos(grating, _)              => grating.shortName
+      case GmosSouthLongSlit(grating, _)         => grating.shortName
       case GmosSouthImaging(filters)             => filters.map(_.shortName).mkString(", ")
-      case GmosSouthMos(grating)                 => grating.shortName
+      case GmosSouthMos(grating, _)              => grating.shortName
       case GmosNorthIfu(grating, fpu)            => s"${grating.shortName}, ${fpu.shortName}"
       case GmosSouthIfu(grating, fpu)            => s"${grating.shortName}, ${fpu.shortName}"
       case GnirsLongSlit(grating, camera, prism) =>

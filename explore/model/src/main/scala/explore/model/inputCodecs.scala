@@ -137,6 +137,16 @@ trait inputCodecs:
       durationMs.reverseGet
     ).toCodec
       .withDecimalMask(2, allowMinus = false)
+  val PositiveSecondsOptional: InputCodec[Option[TimeSpan]]                               =
+    InputValidWedge[TimeSpan](
+      durationS
+        .getValid(_)
+        .flatMap: t =>
+          if t > TimeSpan.Zero then t.asRight
+          else NonEmptyChain("Must be positive".refined[NonEmpty]).asLeft,
+      durationS.reverseGet
+    ).optional.toCodec
+      .withIntegerMask(allowMinus = false)
   val Igrins2CalibrationExposure: InputCodec[TimeSpan]                                    =
     boundedExposure(igrins2.MinExposureTime, none)
   val GhostCalibrationExposure: InputCodec[TimeSpan]                                      =

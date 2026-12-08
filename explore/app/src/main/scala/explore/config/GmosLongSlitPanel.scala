@@ -5,6 +5,7 @@ package explore.config
 
 import cats.syntax.all.*
 import crystal.react.View
+import explore.common.Aligner
 import explore.components.*
 import explore.components.ui.ExploreStyles
 import explore.model.ExposureTimeRules
@@ -15,6 +16,8 @@ import lucuma.core.model.ExposureTimeMode
 import lucuma.core.util.Display
 import lucuma.core.util.Enumerated
 import lucuma.refined.*
+import lucuma.schemas.ObservationDB.Types.GmosNodAndShuffleConfigInput
+import lucuma.schemas.model.GmosNodAndShuffleOption
 import lucuma.ui.primereact.*
 import lucuma.ui.syntax.all.given
 
@@ -85,6 +88,23 @@ private[config] def gmosAcqPanel[Roi: Enumerated: Display, Filter: Enumerated: D
 trait GmosLongSlitPanelProps[Grating, Filter, Fpu]
     extends GmosSpectroscopyPanelProps[Grating, Filter, Fpu]:
   override def maskControl: VdomNode = EmptyVdom
+
+  /** The nod & shuffle option, when it is on. The mode comes with or without it. */
+  def nodAndShuffle: Option[Aligner[GmosNodAndShuffleOption, GmosNodAndShuffleConfigInput]]
+
+  /** Nod & shuffle has slits of its own. */
+  def slitFpuType: GmosFpuType =
+    if nodAndShuffle.isDefined then GmosFpuType.NodAndShuffle else GmosFpuType.LongSlit
+
+  override def nodAndShuffleSection(disabled: Boolean): Option[VdomNode] =
+    nodAndShuffle.map: aligner =>
+      GmosNodAndShuffleFields(
+        nodAndShuffle = aligner,
+        presets = GmosNodAndShufflePreset.ForLongSlit,
+        disabled = disabled,
+        showCustomization = showCustomization,
+        allowRevertCustomization = allowRevertCustomization
+      )
 
   override def fpuLabel: String           = "FPU"
   override def fpuHelpId: Option[Help.Id] = Some("configuration/gmos/fpu.md".refined)

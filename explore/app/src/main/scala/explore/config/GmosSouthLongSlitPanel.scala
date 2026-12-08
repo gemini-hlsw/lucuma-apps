@@ -28,6 +28,7 @@ import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
 import lucuma.schemas.ObservationDB.Types.*
 import lucuma.schemas.model.CentralWavelength
+import lucuma.schemas.model.GmosNodAndShuffleOption
 import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.odb.input.*
 import lucuma.ui.optics.*
@@ -84,9 +85,17 @@ case class GmosSouthLongSlitPanel(
 
   def excludedFpus: Set[GmosSouthFpu] =
     val (mos, others) = Enumerated[GmosSouthFpu].all
-      .filter(_.fpuType =!= GmosFpuType.LongSlit)
+      .filter(_.fpuType =!= slitFpuType)
       .partition(_.fpuType === GmosFpuType.MOS)
     others.toSet ++ mos.toSet.excludedUnless(isStaff, fpuView.get.some)
+
+  def nodAndShuffle: Option[Aligner[GmosNodAndShuffleOption, GmosNodAndShuffleConfigInput]] =
+    val option: Aligner[Option[GmosNodAndShuffleOption], GmosNodAndShuffleConfigInput] =
+      observingMode.zoom(
+        ObservingMode.GmosSouthLongSlit.nodAndShuffle,
+        forceAssign(GmosSouthLongSlitInput.nodAndShuffle.modify)(GmosNodAndShuffleConfigInput())
+      )
+    option.toOption
 
   def revertCustomizations: Callback = observingMode.view(_.toInput).mod(_.revertCustomizations)
 

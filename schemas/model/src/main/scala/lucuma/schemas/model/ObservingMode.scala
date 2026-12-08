@@ -286,7 +286,8 @@ object ObservingMode:
     defaultTelescopeConfigs:   SlitTelescopeConfigs,
     explicitTelescopeConfigs:  Option[SlitTelescopeConfigs],
     exposureTimeMode:          ExposureTimeMode,
-    acquisition:               GmosNorthLongSlit.Acquisition
+    acquisition:               GmosNorthLongSlit.Acquisition,
+    nodAndShuffle:             Option[GmosNodAndShuffleOption]
   ) extends ObservingMode(Instrument.GmosNorth.some) derives Eq:
     val xBin: GmosXBinning                                =
       explicitXBin.getOrElse(defaultXBin)
@@ -318,7 +319,8 @@ object ObservingMode:
         explicitRoi.exists(_ =!= defaultRoi) ||
         explicitWavelengthDithers.exists(_ =!= defaultWavelengthDithers) ||
         telescopeConfigPresets.isCustomized(explicitTelescopeConfigs, defaultTelescopeConfigs) ||
-        acquisition.isCustomized
+        acquisition.isCustomized ||
+        nodAndShuffle.exists(_.isCustomized(GmosNodAndShufflePreset.ForLongSlit))
 
     def revertCustomizations: GmosNorthLongSlit =
       this.copy(
@@ -335,7 +337,9 @@ object ObservingMode:
         // A preset is a choice, not a customization, so it survives the revert.
         explicitTelescopeConfigs =
           telescopeConfigPresets.retain(explicitTelescopeConfigs, defaultTelescopeConfigs),
-        acquisition = acquisition.revertCustomizations
+        acquisition = acquisition.revertCustomizations,
+        nodAndShuffle =
+          nodAndShuffle.map(_.revertCustomizations(GmosNodAndShufflePreset.ForLongSlit))
       )
 
   object GmosNorthLongSlit:
@@ -417,6 +421,8 @@ object ObservingMode:
       Focus[GmosNorthLongSlit](_.exposureTimeMode)
     val acquisition: Lens[GmosNorthLongSlit, GmosNorthLongSlit.Acquisition]                        =
       Focus[GmosNorthLongSlit](_.acquisition)
+    val nodAndShuffle: Lens[GmosNorthLongSlit, Option[GmosNodAndShuffleOption]]                    =
+      Focus[GmosNorthLongSlit](_.nodAndShuffle)
 
   case class GmosSouthLongSlit(
     initialGrating:            GmosSouthGrating,
@@ -442,7 +448,8 @@ object ObservingMode:
     defaultTelescopeConfigs:   SlitTelescopeConfigs,
     explicitTelescopeConfigs:  Option[SlitTelescopeConfigs],
     exposureTimeMode:          ExposureTimeMode,
-    acquisition:               GmosSouthLongSlit.Acquisition
+    acquisition:               GmosSouthLongSlit.Acquisition,
+    nodAndShuffle:             Option[GmosNodAndShuffleOption]
   ) extends ObservingMode(Instrument.GmosSouth.some) derives Eq:
     val xBin: GmosXBinning                                =
       explicitXBin.getOrElse(defaultXBin)
@@ -474,7 +481,8 @@ object ObservingMode:
         explicitRoi.exists(_ =!= defaultRoi) ||
         explicitWavelengthDithers.exists(_ =!= defaultWavelengthDithers) ||
         telescopeConfigPresets.isCustomized(explicitTelescopeConfigs, defaultTelescopeConfigs) ||
-        acquisition.isCustomized
+        acquisition.isCustomized ||
+        nodAndShuffle.exists(_.isCustomized(GmosNodAndShufflePreset.ForLongSlit))
 
     def revertCustomizations: GmosSouthLongSlit =
       this.copy(
@@ -491,7 +499,9 @@ object ObservingMode:
         // A preset is a choice, not a customization, so it survives the revert.
         explicitTelescopeConfigs =
           telescopeConfigPresets.retain(explicitTelescopeConfigs, defaultTelescopeConfigs),
-        acquisition = acquisition.revertCustomizations
+        acquisition = acquisition.revertCustomizations,
+        nodAndShuffle =
+          nodAndShuffle.map(_.revertCustomizations(GmosNodAndShufflePreset.ForLongSlit))
       )
 
   object GmosSouthLongSlit:
@@ -573,6 +583,8 @@ object ObservingMode:
       Focus[GmosSouthLongSlit](_.exposureTimeMode)
     val acquisition: Lens[GmosSouthLongSlit, GmosSouthLongSlit.Acquisition]                        =
       Focus[GmosSouthLongSlit](_.acquisition)
+    val nodAndShuffle: Lens[GmosSouthLongSlit, Option[GmosNodAndShuffleOption]]                    =
+      Focus[GmosSouthLongSlit](_.nodAndShuffle)
 
   case class GmosCustomMask(
     attachmentId: Option[Attachment.Id],

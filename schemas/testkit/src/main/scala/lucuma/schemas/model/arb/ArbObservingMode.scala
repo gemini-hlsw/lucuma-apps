@@ -56,6 +56,7 @@ import lucuma.core.util.arb.ArbTimeSpan
 import lucuma.schemas.model.CentralWavelength
 import lucuma.schemas.model.DaytimeCalibrationSet
 import lucuma.schemas.model.DaytimeCalibrationSetup
+import lucuma.schemas.model.GmosNodAndShuffleOption
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.ObservingMode
 import org.scalacheck.Arbitrary
@@ -100,6 +101,72 @@ trait ArbObservingMode {
   import ArbTimeSpan.given
   import ArbWavelength.given
   import ArbWavelengthDither.given
+
+  given Arbitrary[GmosNodAndShuffleOption] =
+    Arbitrary[GmosNodAndShuffleOption](
+      for
+        defaultTelescopeConfigA         <- arbitrary[TelescopeConfigSpec]
+        explicitTelescopeConfigA        <- arbitrary[Option[TelescopeConfigSpec]]
+        defaultTelescopeConfigB         <- arbitrary[TelescopeConfigSpec]
+        explicitTelescopeConfigB        <- arbitrary[Option[TelescopeConfigSpec]]
+        defaultUseElectronicOffsetting  <- arbitrary[Boolean]
+        explicitUseElectronicOffsetting <- arbitrary[Option[Boolean]]
+        defaultShuffleOffset            <- arbitrary[PosInt]
+        explicitShuffleOffset           <- arbitrary[Option[PosInt]]
+        defaultTimePerPosition          <- arbitrary[TimeSpan]
+        explicitTimePerPosition         <- arbitrary[Option[TimeSpan]]
+        timePerPosition                 <- arbitrary[TimeSpan]
+        defaultShuffleCycles            <- arbitrary[PosInt]
+        explicitShuffleCycles           <- arbitrary[Option[PosInt]]
+      yield GmosNodAndShuffleOption(
+        defaultTelescopeConfigA,
+        explicitTelescopeConfigA,
+        defaultTelescopeConfigB,
+        explicitTelescopeConfigB,
+        defaultUseElectronicOffsetting,
+        explicitUseElectronicOffsetting,
+        defaultShuffleOffset,
+        explicitShuffleOffset,
+        defaultTimePerPosition,
+        explicitTimePerPosition,
+        timePerPosition,
+        defaultShuffleCycles,
+        explicitShuffleCycles
+      )
+    )
+
+  given Cogen[GmosNodAndShuffleOption] =
+    Cogen[
+      (TelescopeConfigSpec,
+       Option[TelescopeConfigSpec],
+       TelescopeConfigSpec,
+       Option[TelescopeConfigSpec],
+       Boolean,
+       Option[Boolean],
+       PosInt,
+       Option[PosInt],
+       TimeSpan,
+       Option[TimeSpan],
+       TimeSpan,
+       PosInt,
+       Option[PosInt]
+      )
+    ].contramap(ns =>
+      (ns.defaultTelescopeConfigA,
+       ns.explicitTelescopeConfigA,
+       ns.defaultTelescopeConfigB,
+       ns.explicitTelescopeConfigB,
+       ns.defaultUseElectronicOffsetting,
+       ns.explicitUseElectronicOffsetting,
+       ns.defaultShuffleOffset,
+       ns.explicitShuffleOffset,
+       ns.defaultTimePerPosition,
+       ns.explicitTimePerPosition,
+       ns.timePerPosition,
+       ns.defaultShuffleCycles,
+       ns.explicitShuffleCycles
+      )
+    )
 
   given given_Arbitrary_GmosNorthLongSlit_Acquisition
     : Arbitrary[ObservingMode.GmosNorthLongSlit.Acquisition] =
@@ -192,6 +259,7 @@ trait ArbObservingMode {
         explicitTelescopeConfigs  <- arbitrary[Option[SlitTelescopeConfigs]]
         exposureTimeMode          <- arbitrary[ExposureTimeMode]
         acquisition               <- arbitrary[ObservingMode.GmosNorthLongSlit.Acquisition]
+        nodAndShuffle             <- arbitrary[Option[GmosNodAndShuffleOption]]
       yield ObservingMode.GmosNorthLongSlit(
         initialGrating,
         grating,
@@ -216,7 +284,8 @@ trait ArbObservingMode {
         defaultTelescopeConfigs,
         explicitTelescopeConfigs,
         exposureTimeMode,
-        acquisition
+        acquisition,
+        nodAndShuffle
       )
     )
 
@@ -247,6 +316,7 @@ trait ArbObservingMode {
         explicitTelescopeConfigs  <- arbitrary[Option[SlitTelescopeConfigs]]
         exposureTimeMode          <- arbitrary[ExposureTimeMode]
         acquisition               <- arbitrary[ObservingMode.GmosSouthLongSlit.Acquisition]
+        nodAndShuffle             <- arbitrary[Option[GmosNodAndShuffleOption]]
       yield ObservingMode.GmosSouthLongSlit(
         initialGrating,
         grating,
@@ -271,7 +341,8 @@ trait ArbObservingMode {
         defaultTelescopeConfigs,
         explicitTelescopeConfigs,
         exposureTimeMode,
-        acquisition
+        acquisition,
+        nodAndShuffle
       )
     )
 
@@ -298,7 +369,11 @@ trait ArbObservingMode {
        NonEmptyList[WavelengthDither],
        Option[NonEmptyList[WavelengthDither]],
        SlitTelescopeConfigs,
-       (Option[SlitTelescopeConfigs], ExposureTimeMode, ObservingMode.GmosNorthLongSlit.Acquisition)
+       (Option[SlitTelescopeConfigs],
+        ExposureTimeMode,
+        ObservingMode.GmosNorthLongSlit.Acquisition,
+        Option[GmosNodAndShuffleOption]
+       )
       )
     ]
       .contramap(o =>
@@ -323,7 +398,7 @@ trait ArbObservingMode {
          o.defaultWavelengthDithers,
          o.explicitWavelengthDithers,
          o.defaultTelescopeConfigs,
-         (o.explicitTelescopeConfigs, o.exposureTimeMode, o.acquisition)
+         (o.explicitTelescopeConfigs, o.exposureTimeMode, o.acquisition, o.nodAndShuffle)
         )
       )
 
@@ -350,7 +425,11 @@ trait ArbObservingMode {
        NonEmptyList[WavelengthDither],
        Option[NonEmptyList[WavelengthDither]],
        SlitTelescopeConfigs,
-       (Option[SlitTelescopeConfigs], ExposureTimeMode, ObservingMode.GmosSouthLongSlit.Acquisition)
+       (Option[SlitTelescopeConfigs],
+        ExposureTimeMode,
+        ObservingMode.GmosSouthLongSlit.Acquisition,
+        Option[GmosNodAndShuffleOption]
+       )
       )
     ]
       .contramap(o =>
@@ -375,7 +454,7 @@ trait ArbObservingMode {
          o.defaultWavelengthDithers,
          o.explicitWavelengthDithers,
          o.defaultTelescopeConfigs,
-         (o.explicitTelescopeConfigs, o.exposureTimeMode, o.acquisition)
+         (o.explicitTelescopeConfigs, o.exposureTimeMode, o.acquisition, o.nodAndShuffle)
         )
       )
 
