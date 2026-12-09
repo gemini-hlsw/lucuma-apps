@@ -12,6 +12,7 @@ import navigate.epics.VerifiedEpics
 import navigate.epics.VerifiedEpics.VerifiedEpics
 import navigate.model.enums.AltairBeamSplitter
 import navigate.server.ApplyCommandResult
+import navigate.server.acm.CarState
 
 import scala.concurrent.duration.FiniteDuration
 
@@ -29,6 +30,8 @@ object TestAltairEpicsSystem {
     zoomInPosition:  Boolean,
     wfsPositionBusy: Boolean,
     busy:            Boolean,
+    matrixPrepState: CarState,
+    matrixPrepMess:  String,
     useLaserWfs:     Option[Boolean],
     initWfs:         Option[Boolean],
     beamSplitter:    Option[AltairBeamSplitter],
@@ -45,6 +48,8 @@ object TestAltairEpicsSystem {
     zoomInPosition = false,
     wfsPositionBusy = false,
     busy = false,
+    matrixPrepState = CarState.IDLE,
+    matrixPrepMess = "",
     useLaserWfs = none,
     initWfs = none,
     beamSplitter = none,
@@ -65,20 +70,24 @@ object TestAltairEpicsSystem {
 
       override val status: AltairEpicsSystem.AltairStatus[F] =
         new AltairEpicsSystem.AltairStatus[F] {
-          override def usingLaserWfs: VerifiedEpics[F, F, Boolean]   =
+          override def usingLaserWfs: VerifiedEpics[F, F, Boolean]           =
             VerifiedEpics.liftF(s.get.map(_.usingLaserWfs))
-          override def uStageIn: VerifiedEpics[F, F, Boolean]        =
+          override def uStageIn: VerifiedEpics[F, F, Boolean]                =
             VerifiedEpics.liftF(s.get.map(_.uStageIn))
-          override def zoomTracking: VerifiedEpics[F, F, Boolean]    =
+          override def zoomTracking: VerifiedEpics[F, F, Boolean]            =
             VerifiedEpics.liftF(s.get.map(_.zoomTracking))
-          override def zoomBusy: VerifiedEpics[F, F, Boolean]        =
+          override def zoomBusy: VerifiedEpics[F, F, Boolean]                =
             VerifiedEpics.liftF(s.get.map(_.zoomBusy))
-          override def zoomInPosition: VerifiedEpics[F, F, Boolean]  =
+          override def zoomInPosition: VerifiedEpics[F, F, Boolean]          =
             VerifiedEpics.liftF(s.get.map(_.zoomInPosition))
-          override def wfsPositionBusy: VerifiedEpics[F, F, Boolean] =
+          override def wfsPositionBusy: VerifiedEpics[F, F, Boolean]         =
             VerifiedEpics.liftF(s.get.map(_.wfsPositionBusy))
-          override def busy: VerifiedEpics[F, F, Boolean]            =
+          override def busy: VerifiedEpics[F, F, Boolean]                    =
             VerifiedEpics.liftF(s.get.map(_.busy))
+          override def matrixPreparationState: VerifiedEpics[F, F, CarState] =
+            VerifiedEpics.liftF(s.get.map(_.matrixPrepState))
+          override def matrixPreparationMessage: VerifiedEpics[F, F, String] =
+            VerifiedEpics.liftF(s.get.map(_.matrixPrepMess))
         }
 
       override val commands: AltairEpicsSystem.AltairCommands[F] =

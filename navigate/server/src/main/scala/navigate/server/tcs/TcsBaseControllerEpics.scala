@@ -514,6 +514,13 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   protected def restoreTargetFilter: F[Unit] = ().pure[F]
 
   /**
+   * Wait for the Altair control matrix prepared by `configureAltair`, and fail if Altair could not.
+   * It is called at the very end of the slew and the configuration, so Altair computes the matrix
+   * meanwhile. There is no Altair at GS, so by default nothing is done.
+   */
+  protected def awaitAltairMatrix: F[Unit] = ().pure[F]
+
+  /**
    * Where the light comes from by default. It is the sky, unless the configuration puts something
    * in the way, like Altair at GN, which sends the light through the AO system.
    */
@@ -571,6 +578,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
              .verifiedRun(ConnectionTimeout)
              .whenA(trk)
     _   <- resumeGuide(guide.tcsGuide)
+    _   <- awaitAltairMatrix
   } yield r
 
   override def slew(
@@ -620,6 +628,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
            ).verifiedRun(ConnectionTimeout)
     _   <- configureAltair(tcsConfig)
     _   <- lightPath(defaultLightSource(tcsConfig), tcsConfig.instrumentVariant)
+    _   <- awaitAltairMatrix
   } yield r
 
   private val defaultChopType: String       = "2posn"
