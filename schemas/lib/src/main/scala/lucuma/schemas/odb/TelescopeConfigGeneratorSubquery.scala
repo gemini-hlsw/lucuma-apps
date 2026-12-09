@@ -40,7 +40,6 @@ object TelescopeConfigGeneratorSubquery
         stepP $AngleSubquery
         stepQ $AngleSubquery
         center $OffsetSubquery
-        includeCenter
       }
     }
   """

@@ -66,14 +66,13 @@ trait ImagingVariantDecoders:
           case TelescopeConfigGeneratorType.FixedGrid   =>
             val fixedGrid: ACursor = c.downField("fixedGrid")
             for
-              shape         <- fixedGrid.downField("shape").as[FixedGridShape]
-              stepP         <- fixedGrid.downField("stepP").as[Angle]
-              stepQ         <- fixedGrid.downField("stepQ").as[Angle]
-              center        <- fixedGrid.downField("center").as[Offset]
-              includeCenter <- fixedGrid.downField("includeCenter").as[Boolean]
+              shape  <- fixedGrid.downField("shape").as[FixedGridShape]
+              stepP  <- fixedGrid.downField("stepP").as[Angle]
+              stepQ  <- fixedGrid.downField("stepQ").as[Angle]
+              center <- fixedGrid.downField("center").as[Offset]
             yield TelescopeConfigGenerator
               .FromOffsetGenerator(
-                OffsetGenerator.FixedGrid(shape, stepP, stepQ, center, includeCenter)
+                OffsetGenerator.FixedGrid(shape, stepP, stepQ, center)
               )
               .some
 
