@@ -14,3 +14,11 @@ enum ScorpioApplyItem(val tag: String, val applyItem: String) derives Enumerated
   case ObsMode        extends ScorpioApplyItem("ObsMode", "SCO:DC.obsMode")
   case ObsStrategy    extends ScorpioApplyItem("ObsStrategy", "SCO:DC.obsStrategy")
   case NAbbaSequences extends ScorpioApplyItem("NAbbaSequences", "SCO:DC.nABBAsequences")
+  case VisGrEnabled   extends ScorpioApplyItem("VisGrEnabled", "SCO:DC:VIS_gr.enabled")
+  case VisGrIntTime   extends ScorpioApplyItem("VisGrIntTime", "SCO:DC:VIS_gr.intTime")
+  case VisGrIntegrationCount
+      extends ScorpioApplyItem("VisGrIntegrationCount", "SCO:DC:VIS_gr.integrationCount")
+  case VisZiEnabled   extends ScorpioApplyItem("VisZiEnabled", "SCO:DC:VIS_zi.enabled")
+  case VisZiIntTime   extends ScorpioApplyItem("VisZiIntTime", "SCO:DC:VIS_zi.intTime")
+  case VisZiIntegrationCount
+      extends ScorpioApplyItem("VisZiIntegrationCount", "SCO:DC:VIS_zi.integrationCount")

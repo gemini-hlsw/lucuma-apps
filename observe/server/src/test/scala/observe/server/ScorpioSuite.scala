@@ -132,7 +132,11 @@ class ScorpioSuite extends TestCommon {
         Configuration.single("SCO:CC:FP.slitArray", "0.54") |+|
         Configuration.single("SCO:DC.obsMode", "Spectroscopy") |+|
         Configuration.single("SCO:DC.obsStrategy", "Nod-and-Read") |+|
-        Configuration.single("SCO:DC.nABBAsequences", "3")).asRight
+        Configuration.single("SCO:DC.nABBAsequences", "3") |+|
+        Configuration.single("SCO:DC:VIS_gr.enabled", "true") |+|
+        Configuration.single("SCO:DC:VIS_gr.intTime", "5000") |+|
+        Configuration.single("SCO:DC:VIS_gr.integrationCount", "1") |+|
+        Configuration.single("SCO:DC:VIS_zi.enabled", "false")).asRight
     )
   }
 
@@ -140,11 +144,28 @@ class ScorpioSuite extends TestCommon {
     assert(ScorpioConfig(scorpioDynamicCfg, none).isLeft)
   }
 
+  test("The z and i detector takes the exposure of whichever channel is on") {
+    val config = ScorpioConfig(scorpioDynamicCfg.copy(i = vis(7, 4).some), repeats.some)
+    val zi     = config.map(_.configuration.config.filter((k, _) => k.getName.contains("VIS_zi")))
+    assertEquals(
+      zi.map(_.map((k, v) => k.getName -> v)),
+      Map(
+        "SCO:DC:VIS_zi.enabled"          -> "true",
+        "SCO:DC:VIS_zi.intTime"          -> "7000",
+        "SCO:DC:VIS_zi.integrationCount" -> "4"
+      ).asRight
+    )
+  }
+
   test("An imaging step disables the slit array and selects no slit") {
     assertEquals(
       ScorpioConfig(scorpioDynamicCfg.copy(fpu = ScorpioFpuMask.Imaging), none)
         .map(_.configuration),
-      Configuration.single("SCO:CC:FP.arrayEnabled", "false").asRight
+      (Configuration.single("SCO:CC:FP.arrayEnabled", "false") |+|
+        Configuration.single("SCO:DC:VIS_gr.enabled", "true") |+|
+        Configuration.single("SCO:DC:VIS_gr.intTime", "5000") |+|
+        Configuration.single("SCO:DC:VIS_gr.integrationCount", "1") |+|
+        Configuration.single("SCO:DC:VIS_zi.enabled", "false")).asRight
     )
   }
 }

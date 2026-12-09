@@ -11,6 +11,7 @@ import giapi.client.GiapiConfig
 import giapi.client.commands.Configuration
 import giapi.client.scorpio.ScorpioClient
 import lucuma.core.math.Angle
+import lucuma.core.model.sequence.scorpio.ScorpioChannelConfig
 import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
 import lucuma.core.model.sequence.scorpio.ScorpioFpuMask
 import lucuma.core.util.TimeSpan
@@ -35,7 +36,38 @@ object ScorpioConfig:
   private def slitName(width: Angle): String =
     Angle.signedDecimalArcseconds.get(width).setScale(2, RoundingMode.HALF_UP).toString
 
+  private def detector(
+    channel:  Option[ScorpioChannelConfig.Vis],
+    enabled:  ScorpioApplyItem,
+    intTime:  ScorpioApplyItem,
+    intCount: ScorpioApplyItem
+  ): Configuration =
+    channel.fold(item(enabled, false)): c =>
+      item(enabled, true) |+|
+        item(intTime, c.exposureTime.toMilliseconds.intValue) |+|
+        item(intCount, c.exposureCount.value)
+
+  // The channels of a pair share a detector controller, so either one describes it
+  private def detectors(d: ScorpioDynamicConfig): Configuration =
+    detector(
+      d.g.orElse(d.r),
+      ScorpioApplyItem.VisGrEnabled,
+      ScorpioApplyItem.VisGrIntTime,
+      ScorpioApplyItem.VisGrIntegrationCount
+    ) |+| detector(
+      d.z.orElse(d.i),
+      ScorpioApplyItem.VisZiEnabled,
+      ScorpioApplyItem.VisZiIntTime,
+      ScorpioApplyItem.VisZiIntegrationCount
+    )
+
   def giapiConfiguration(
+    d:       ScorpioDynamicConfig,
+    repeats: Option[PosInt]
+  ): Either[ObserveFailure, Configuration] =
+    mask(d, repeats).map(_ |+| detectors(d))
+
+  private def mask(
     d:       ScorpioDynamicConfig,
     repeats: Option[PosInt]
   ): Either[ObserveFailure, Configuration] =
@@ -50,7 +82,6 @@ object ScorpioConfig:
               item(ScorpioApplyItem.ObsStrategy, "Nod-and-Read") |+|
               item(ScorpioApplyItem.NAbbaSequences, n.value)
       case ScorpioFpuMask.Imaging       => item(ScorpioApplyItem.ArrayEnabled, false).asRight
-      // shortcut: the cold block item is not wired, the focal plane stays open. Send it once known
       case ScorpioFpuMask.ColdBlock     => item(ScorpioApplyItem.ArrayEnabled, false).asRight
 
   def apply(
