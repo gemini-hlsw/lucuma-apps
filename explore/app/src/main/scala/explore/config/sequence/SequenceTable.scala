@@ -14,6 +14,7 @@ import lucuma.core.enums.GnirsWellDepth
 import lucuma.core.enums.SequenceType
 import lucuma.core.model.Attachment
 import lucuma.core.model.sequence.*
+import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import lucuma.schemas.model.ExecutionVisits
 import lucuma.schemas.model.PeakPixel
 import lucuma.schemas.model.Visit
@@ -46,6 +47,9 @@ private trait SequenceTable[S, D]:
 
   // Only GNIRS sequence tables have a well depth.
   def gnirsWellDepth: Option[GnirsWellDepth] = None
+
+  // Only GMOS sequence tables can nod and shuffle.
+  def gmosNodAndShuffle: Option[GmosNodAndShuffle] = None
 
   def toInstrumentVisits: PartialFunction[ExecutionVisits, NonEmptyList[Visit[D]]]
 

@@ -27,6 +27,7 @@ import lucuma.core.model.sequence.Atom
 import lucuma.core.model.sequence.Step
 import lucuma.core.model.sequence.StepConfig
 import lucuma.core.model.sequence.ghost.GhostDetector
+import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import lucuma.core.model.sequence.scorpio.ScorpioChannelConfig
 import lucuma.core.optics.ValidWedge
 import lucuma.core.syntax.validation.*
@@ -170,6 +171,14 @@ class SequenceColumns[D, T, R <: SequenceRow[D], TM <: SequenceTableMeta[D], CM,
             else i.formatExposureTime(v).value
     )
 
+  private lazy val nodCyclesCol: colDef.TypeFor[Boolean] =
+    colDef(
+      SequenceColumns.NodCyclesColumnId,
+      _.getStep.exists(_.nodsAndShuffles),
+      header = "Cycles",
+      cell = c => nodAndShuffle(c).map(_.shuffleCycles.value.toString)
+    )
+
   private lazy val coaddsCol: colDef.TypeFor[Option[PosInt]] =
     colDef(
       SequenceColumns.CoaddsColumnId,
@@ -226,19 +235,63 @@ class SequenceColumns[D, T, R <: SequenceRow[D], TM <: SequenceTableMeta[D], CM,
     colDef(
       SequenceColumns.PColumnId,
       _.getStep.flatMap(_.offset.map(_.p)),
-      header = _ => "p",
+      header = h => nodAHeader(h.table.options.meta, "p"),
+      // Not editable in a step that nods and shuffles: its positions are taken from the static
+      // config of the sequence, not from the step.
       cell = c =>
-        offsetCell(c, SequenceColumns.PColumnId, pOffsetReplace)(_.toAngle, FormatOffsetP(_).value)
+        nodAndShuffle(c).fold(
+          offsetCell(c, SequenceColumns.PColumnId, pOffsetReplace)(_.toAngle,
+                                                                   FormatOffsetP(_).value
+          )
+        )(ns => offsetValue(FormatOffsetP(ns.telescopeConfigA.offset.p).value).some)
     )
 
   private lazy val qOffsetCol: colDef.TypeFor[Option[Offset.Q]] =
     colDef(
       SequenceColumns.QColumnId,
       _.getStep.flatMap(_.offset.map(_.q)),
-      header = _ => "q",
+      header = h => nodAHeader(h.table.options.meta, "q"),
+      // Not editable in a step that nods and shuffles: its positions are taken from the static
+      // config of the sequence, not from the step.
       cell = c =>
-        offsetCell(c, SequenceColumns.QColumnId, qOffsetReplace)(_.toAngle, FormatOffsetQ(_).value)
+        nodAndShuffle(c).fold(
+          offsetCell(c, SequenceColumns.QColumnId, qOffsetReplace)(_.toAngle,
+                                                                   FormatOffsetQ(_).value
+          )
+        )(ns => offsetValue(FormatOffsetQ(ns.telescopeConfigA.offset.q).value).some)
     )
+
+  private lazy val nodBPOffsetCol: colDef.TypeFor[Boolean] =
+    colDef(
+      SequenceColumns.NodBPColumnId,
+      _.getStep.exists(_.nodsAndShuffles),
+      header = "p (B)",
+      cell = c =>
+        nodAndShuffle(c).map(ns => offsetValue(FormatOffsetP(ns.telescopeConfigB.offset.p).value))
+    )
+
+  private lazy val nodBQOffsetCol: colDef.TypeFor[Boolean] =
+    colDef(
+      SequenceColumns.NodBQColumnId,
+      _.getStep.exists(_.nodsAndShuffles),
+      header = "q (B)",
+      cell = c =>
+        nodAndShuffle(c).map(ns => offsetValue(FormatOffsetQ(ns.telescopeConfigB.offset.q).value))
+    )
+
+  // A step that nods and shuffles is taken at the nod positions of its sequence, not at an
+  // offset of its own: the p and q columns show position A and two more columns, position B.
+  // B goes first, since each cycle starts there (B, A, A, B).
+  private def nodAndShuffle[A](c: CellContextType[A]): Option[GmosNodAndShuffle] =
+    c.table.options.meta
+      .flatMap(_.gmosNodAndShuffle)
+      .filter(_ => c.getStep.exists(_.nodsAndShuffles))
+
+  private def nodAHeader(meta: Option[TM], axis: String): String =
+    if meta.exists(_.gmosNodAndShuffle.isDefined) then s"$axis (A)" else axis
+
+  private def offsetValue(text: String): VdomNode =
+    <.span(SequenceStyles.OffsetValue)(text)
 
   private def offsetCell[A](
     c:       CellContextType[Option[A]],
@@ -258,10 +311,11 @@ class SequenceColumns[D, T, R <: SequenceRow[D], TM <: SequenceTableMeta[D], CM,
               handleRowValueEdit(c)(replace)(newAngle.some) >> cb(angle, newAngle)
           ),
           codec = SequenceColumns.OffsetArcsecondsCodec,
-          groupClass = SequenceStyles.SequenceInput,
-          inputClass = SequenceStyles.OffsetInput
+          groupClass = SequenceStyles.SequenceInput |+| SequenceStyles.OffsetInputGroup,
+          inputClass = SequenceStyles.OffsetInput,
+          units = "″"
         )
-      else <.span(SequenceStyles.OffsetValue)(format(v))
+      else offsetValue(format(v))
 
   private lazy val wavelengthCol: colDef.TypeFor[Option[Wavelength]] =
     colDef(
@@ -698,7 +752,10 @@ class SequenceColumns[D, T, R <: SequenceRow[D], TM <: SequenceTableMeta[D], CM,
       editControlsCol,
       indexAndTypeCol,
       exposureCol,
+      nodCyclesCol,
       guideStateCol,
+      nodBPOffsetCol,
+      nodBQOffsetCol,
       pOffsetCol,
       qOffsetCol,
       wavelengthCol,
@@ -827,6 +884,9 @@ object SequenceColumns:
   val CoaddsColumnId: ColumnId        = ColumnId("coadds")
   val GuideColumnId: ColumnId         = ColumnId("guide")
   val PColumnId: ColumnId             = ColumnId("p")
+  val NodCyclesColumnId: ColumnId     = ColumnId("nodCycles")
+  val NodBPColumnId: ColumnId         = ColumnId("nodBP")
+  val NodBQColumnId: ColumnId         = ColumnId("nodBQ")
   val QColumnId: ColumnId             = ColumnId("q")
   val WavelengthColumnId: ColumnId    = ColumnId("lambda")
   val FPUColumnId: ColumnId           = ColumnId("fpu")
@@ -876,6 +936,8 @@ object SequenceColumns:
   private val ColumnRules: Map[ColumnId, SequenceColumnProfile => Boolean] = Map(
     PColumnId               -> (_.kind === SequenceKind.Science),
     QColumnId               -> (_.kind === SequenceKind.Science),
+    NodBPColumnId           -> (_.kind === SequenceKind.Science),
+    NodBQColumnId           -> (_.kind === SequenceKind.Science),
     WindowCoverColumnId     -> (_.kind === SequenceKind.Calibration),
     GhostResolutionColumnId -> (_.kind === SequenceKind.Calibration),
     GnirsWellDepthColumnId  -> (_.kind === SequenceKind.Calibration),
@@ -894,9 +956,15 @@ object SequenceColumns:
     FilterColumnId     -> (_.filterName)
   )
 
-  def emptyColumns(rows: List[SequenceRow[?]]): Set[ColumnId] =
-    if rows.isEmpty then Set.empty
-    else HideWhenEmptyColumns.filter((_, value) => rows.forall(value(_).isEmpty)).keySet
+  // Shown only for nod & shuffle sequences.
+  private val NodAndShuffleColumns: Set[ColumnId] =
+    Set(NodCyclesColumnId, NodBPColumnId, NodBQColumnId)
+
+  def emptyColumns(rows: List[SequenceRow[?]], isNodAndShuffle: Boolean): Set[ColumnId] =
+    val withoutValues: Set[ColumnId] =
+      if rows.isEmpty then Set.empty
+      else HideWhenEmptyColumns.filter((_, value) => rows.forall(value(_).isEmpty)).keySet
+    if isNodAndShuffle then withoutValues else withoutValues ++ NodAndShuffleColumns
 
   object BaseColumnSizes {
     // Present for editable instruments.
@@ -905,12 +973,15 @@ object SequenceColumns:
       EditControlsColumnId -> FixedSize(75.toPx)
     )
 
+    // Fits the width that the styles reserve for an offset, plus the cell padding.
+    private val OffsetColumnSize: ColumnSize = FixedSize(79.toPx)
+
     // Columns present in every instrument table.
     private val CommonColumnSizes: Map[ColumnId, ColumnSize] = Map(
       IndexAndTypeColumnId -> FixedSize(70.toPx),
       GuideColumnId        -> FixedSize(36.toPx),
-      PColumnId            -> FixedSize(75.toPx),
-      QColumnId            -> FixedSize(75.toPx)
+      PColumnId            -> OffsetColumnSize,
+      QColumnId            -> OffsetColumnSize
     )
 
     // GMOS, Flamingos2 shared columns
@@ -927,10 +998,13 @@ object SequenceColumns:
 
     val ForGmos: Map[ColumnId, ColumnSize] =
       CommonColumnSizes ++ SpectroscopyColumnSizes ++ Map(
-        XBinColumnId     -> FixedSize(60.toPx),
-        YBinColumnId     -> FixedSize(60.toPx),
-        ROIColumnId      -> Resizable(75.toPx, min = 75.toPx),
-        ReadModeColumnId -> Resizable(85.toPx, min = 75.toPx, max = 130.toPx)
+        NodCyclesColumnId -> FixedSize(60.toPx),
+        NodBPColumnId     -> OffsetColumnSize,
+        NodBQColumnId     -> OffsetColumnSize,
+        XBinColumnId      -> FixedSize(60.toPx),
+        YBinColumnId      -> FixedSize(60.toPx),
+        ROIColumnId       -> Resizable(75.toPx, min = 75.toPx),
+        ReadModeColumnId  -> Resizable(85.toPx, min = 75.toPx, max = 130.toPx)
       )
 
     val ForFlamingos2: Map[ColumnId, ColumnSize] =
@@ -943,8 +1017,6 @@ object SequenceColumns:
       CommonColumnSizes ++ Map(
         ExposureColumnId      -> Resizable(77.toPx, min = 77.toPx),
         FowlerSamplesColumnId -> Resizable(120.toPx, min = 90.toPx),
-        PColumnId             -> FixedSize(95.toPx),
-        QColumnId             -> FixedSize(95.toPx),
         GCalColumnId          -> Resizable(180.toPx, min = 120.toPx, max = 350.toPx),
         SNColumnId            -> Resizable(75.toPx, min = 75.toPx),
         PeakColumnId          -> Resizable(85.toPx, min = 85.toPx)
@@ -1030,7 +1102,10 @@ object SequenceColumns:
     val ForGmos: List[ColumnId] = List(
       PColumnId,
       QColumnId,
+      NodBPColumnId,
+      NodBQColumnId,
       GuideColumnId,
+      NodCyclesColumnId,
       ExposureColumnId,
       PeakColumnId,
       SNColumnId,

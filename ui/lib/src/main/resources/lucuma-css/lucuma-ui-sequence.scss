@@ -85,7 +85,20 @@
   .lucuma-sequence-offset-input {
     width: 100%;
     padding: 0;
-    text-align: center;
+  }
+
+  // Aligned to the right, as the offsets that are not being edited. Other inputs are centered.
+  .lucuma-sequence-input input.lucuma-sequence-offset-input {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  // The unit goes next to the number and in the same box, where it is when not editing.
+  .lucuma-sequence-offset-input-group .p-inputgroup-addon {
+    min-width: 0;
+    padding: 0 0.1em 0 1px;
+    border-color: var(--sequence-edit-border-color);
+    background: var(--sequence-edit-background);
   }
 
   .lucuma-sequence-guiding-toggle {
@@ -143,10 +156,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-// Fits the longest offset the editor allows (-99999.99″) so decimal points line up.
+// Wide enough for offsets from -99.99″ to 999.99″, so that decimal points line up. The offset
+// columns are sized to hold it (OffsetColumnSize in SequenceColumns); a longer offset runs into
+// the padding of its cell.
 .lucuma-sequence-offset-value {
   display: inline-block;
-  min-width: 10ch;
+  min-width: 7ch;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }

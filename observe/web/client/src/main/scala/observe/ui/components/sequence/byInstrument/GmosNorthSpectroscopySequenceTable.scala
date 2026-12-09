@@ -16,6 +16,7 @@ import lucuma.core.model.sequence.Atom
 import lucuma.core.model.sequence.ExecutionConfig
 import lucuma.core.model.sequence.Step
 import lucuma.core.model.sequence.gmos
+import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import lucuma.react.common.*
 import lucuma.schemas.model.ExecutionVisits
 import lucuma.schemas.model.ItcResultValues
@@ -66,6 +67,8 @@ final case class GmosNorthSpectroscopySequenceTable(
 
   override def maskName(attachmentId: Attachment.Id): Option[NonEmptyString] =
     getMaskName(attachmentId)
+
+  override def gmosNodAndShuffle: Option[GmosNodAndShuffle] = config.get.static.nodAndShuffle
 
 object GmosNorthSpectroscopySequenceTable
     extends SequenceTableBuilder[gmos.StaticConfig.GmosNorth, gmos.DynamicConfig.GmosNorth](

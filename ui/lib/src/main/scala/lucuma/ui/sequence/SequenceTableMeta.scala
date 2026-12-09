@@ -7,6 +7,7 @@ import eu.timepit.refined.types.string.NonEmptyString
 import lucuma.core.enums.GhostResolutionMode
 import lucuma.core.enums.GnirsWellDepth
 import lucuma.core.model.Attachment
+import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 
 trait SequenceTableMeta[D]:
   def editContexts: SequenceEditContexts[D]
@@ -23,3 +24,6 @@ trait SequenceTableMeta[D]:
 
   /** The well depth of a GNIRS sequence, which is the same for all its steps. */
   def gnirsWellDepth: Option[GnirsWellDepth] = None
+
+  /** The nod & shuffle of a GMOS sequence, which holds the nod positions of all its steps. */
+  def gmosNodAndShuffle: Option[GmosNodAndShuffle] = None

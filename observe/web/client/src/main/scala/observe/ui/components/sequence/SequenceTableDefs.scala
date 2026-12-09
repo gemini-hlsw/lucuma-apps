@@ -16,6 +16,7 @@ import lucuma.core.enums.Instrument
 import lucuma.core.model.Attachment
 import lucuma.core.model.Observation
 import lucuma.core.model.sequence.*
+import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import lucuma.react.SizePx
 import lucuma.react.common.*
 import lucuma.react.syntax.*
@@ -66,7 +67,8 @@ trait SequenceTableDefs[D] extends SequenceRowBuilder[D]:
     getMaskName:                      Attachment.Id => Option[NonEmptyString],
     qaBulkEdit:                       DatasetQaBulkEdit,
     override val ghostResolutionMode: Option[GhostResolutionMode],
-    override val gnirsWellDepth:      Option[GnirsWellDepth]
+    override val gnirsWellDepth:      Option[GnirsWellDepth],
+    override val gmosNodAndShuffle:   Option[GmosNodAndShuffle]
   ) extends SequenceTableMeta[D]:
     override def maskName(attachmentId: Attachment.Id): Option[NonEmptyString] =
       getMaskName(attachmentId)
