@@ -2713,7 +2713,10 @@ svg.fa-check.explore-success-icon {
       grid-column: wavelength;
     }
 
+    // The exposure time mode editor places its "λ for S/N" field, in the last column,
+    // before this one, so auto-placement would put the read mode on a new line.
     .explore-gnirs-wavelength-read-mode {
+      grid-row: 1;
       grid-column: read-mode;
     }
 
