@@ -42,15 +42,13 @@ object DaytimeQueueTab
           Timestamp.fromInstantTruncatedAndBounded(Instant.ofEpochMilli(sinceEpoch.toMillis))
 
       for
-        ctx      <- useContext(AppContext.ctx)
+        ctx      <- useGivenContext(AppContext)
         queueApi <- useContext(DaytimeQueueApi.ctx)
         nowPot   <- useStreamOnMount(
                       Stream.eval(currentTime) ++
                         Stream.awakeEvery[IO](ClockPeriod).evalMap(_ => currentTime)
                     )
       yield
-        import ctx.given
-
         val queueView: View[DaytimeQueue] =
           props.rootModel.data.zoom(RootModelData.daytimeQueue.andThen(DaytimeQueueView.queue))
 

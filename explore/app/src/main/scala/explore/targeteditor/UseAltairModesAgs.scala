@@ -43,6 +43,8 @@ import lucuma.schemas.model.CentralWavelength
 import lucuma.schemas.model.syntax.minimizeEphemeris
 import lucuma.ui.reusability.given
 import lucuma.ui.visualization.agsParams
+import org.typelevel.log4cats.Logger
+import workers.WorkerClient
 
 import java.time.Instant
 import scala.concurrent.duration.*
@@ -74,8 +76,9 @@ object UseAltairModesAgs:
     wavelength:  Option[Wavelength],
     angles:      NonEmptyList[Angle],
     candidates:  List[GuideStarCandidate],
-    obsTargets:  Option[ObservationTargets]
-  )(ctx: AppContext[IO]): IO[Map[AltairMode, AltairParameters]] =
+    obsTargets:  Option[ObservationTargets],
+    agsClient:   WorkerClient[IO, AgsMessage.Request]
+  )(using Logger[IO]): IO[Map[AltairMode, AltairParameters]] =
     val configuration = representativeGnirs(wavelength.getOrElse(FallbackWavelength))
 
     AltairModeRows.GuideStarAltairModes
@@ -92,7 +95,7 @@ object UseAltairModesAgs:
           .agsParams(PortDisposition.Side, mode.guideProbe.some, mode.some)
           .filter(_ => modeCandidates.nonEmpty)
           .flatTraverse: params =>
-            ctx.workerClients.ags
+            agsClient
               .requestSingle:
                 AgsMessage.AgsRequest(
                   targetId,
@@ -118,7 +121,7 @@ object UseAltairModesAgs:
           .map(_.tupleLeft(mode))
       .map(_.toMap)
       .handleErrorWith: t =>
-        ctx.logger
+        Logger[IO]
           .error(t)(s"Error on Altair modes ags calculation ${t.getMessage()}")
           .as(Map.empty)
 
@@ -133,8 +136,12 @@ object UseAltairModesAgs:
     obsTime:                Option[Instant],
     positions:              ObsPositions,
     obsConf:                ObsConfiguration,
-    requirementsWavelength: Option[Wavelength]
-  )(ctx: AppContext[IO]): HookResult[Pot[Map[AltairMode, AltairParameters]]] =
+    requirementsWavelength: Option[Wavelength],
+    agsClient:              WorkerClient[IO, AgsMessage.Request]
+  )(using
+    WorkerClient[IO, CatalogMessage.Request],
+    Logger[IO]
+  ): HookResult[Pot[Map[AltairMode, AltairParameters]]] =
     val obsCoords: Option[ObservationTargetsCoordinatesAt] =
       positions.coords.toOption.flatMap(_.toOption)
 
@@ -154,8 +161,6 @@ object UseAltairModesAgs:
            enabled
           )
         ): (discretizedObsTime, oTracking, explicitBase, enabled) =>
-          import ctx.given
-
           // Prefer the explicit base override as the catalog search center
           val searchTracking: Option[Tracking] =
             explicitBase.map(Tracking.constant).orElse(oTracking)
@@ -219,8 +224,9 @@ object UseAltairModesAgs:
                 wavelength,
                 angles.getOrElse(UnconstrainedAngles),
                 candidates,
-                obsTargets
-              )(ctx)
+                obsTargets,
+                agsClient
+              )
           case _ =>
             Map.empty.pure[IO]
     // Pending while either search runs: the parameters keep their last value until the candidates

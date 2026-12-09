@@ -46,7 +46,7 @@ case class Layout(c: RouterCtl[Page], resolution: ResolutionWithProps[Page, Root
 object Layout
     extends ReactFnComponent[Layout](props =>
       for
-        ctx          <- useContext(AppContext.ctx)
+        ctx          <- useGivenContext(AppContext)
         odbStatus    <- useStreamOnMount(ctx.odbClient.statusStream)
         theme        <- useTheme(initial = props.rootModel.data.get.userPreferences.theme)
         _            <- useEffectWithDeps(theme.get): t =>
@@ -69,7 +69,7 @@ object Layout
             appTab,
             (mod, cb) =>
               val newTab = mod(appTab)
-              ctx.pushPage(newTab) >> cb(appTab, newTab)
+              ctx.router.pushPage(newTab) >> cb(appTab, newTab)
           )
 
         def isDaytimeLoaded(instrument: Instrument): Boolean =
@@ -104,7 +104,7 @@ object Layout
                 SideTabs(
                   "side-tabs".refined,
                   appTabView,
-                  ctx.pageUrl(_),
+                  ctx.router.pageUrl(_),
                   separatorAfter = {
                     case AppTab.DaytimeQueue => true
                     case _                   => false

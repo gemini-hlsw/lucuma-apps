@@ -12,7 +12,6 @@ import crystal.react.hooks.*
 import explore.common.Aligner
 import explore.components.*
 import explore.components.ui.ExploreStyles
-import explore.model.AppContext
 import explore.model.ExposureTimeRules
 import explore.model.Observation
 import explore.model.display.given
@@ -54,9 +53,7 @@ case class Flamingos2ImagingConfigPanel(
 
 object Flamingos2ImagingConfigPanel
     extends ReactFnComponent[Flamingos2ImagingConfigPanel](props =>
-      for
-        ctx       <- useContext(AppContext.ctx)
-        editState <- useStateView(ConfigEditState.View)
+      for editState <- useStateView(ConfigEditState.View)
       yield
         import Flamingos2Givens.given
 

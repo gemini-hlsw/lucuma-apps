@@ -126,11 +126,9 @@ object GmosImagingConfigPanel {
     val component =
       ScalaFnComponent[Props]: props =>
         for {
-          ctx       <- useContext(AppContext.ctx)
+          _         <- useGivenContext(AppContext)
           editState <- useStateView(ConfigEditState.View)
         } yield
-          import ctx.given
-
           val disableAdvancedEdit: Boolean      =
             editState.get =!= ConfigEditState.AdvancedEdit || props.readonly
           val disableSimpleEdit: Boolean        =

@@ -6,6 +6,7 @@ package observe.ui.components.sequence.steps
 import cats.Order.given
 import cats.syntax.all.*
 import crystal.react.*
+import crystal.react.hooks.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.Instrument
@@ -102,38 +103,35 @@ object SubsystemControls
       //       .unless_(e.altKey || e.button === StepsTable.MiddleButton)
 
       for
-        ctx         <- useContext(AppContext.ctx)
+        _           <- useGivenContext(AppContext)
         sequenceApi <- useContext(SequenceApi.ctx)
-      yield
-        import ctx.given
+      yield <.div(
+        ObserveStyles.ConfigButtonStrip
+      )( // (ObserveStyles.notInMobile)(
+        props.subsystems
+          .sorted[Subsystem]
+          .map: subsystem =>
+            val (icon, severity, disabled) = props.buttonProperties(subsystem)
 
-        <.div(
-          ObserveStyles.ConfigButtonStrip
-        )( // (ObserveStyles.notInMobile)(
-          props.subsystems
-            .sorted[Subsystem]
-            .map: subsystem =>
-              val (icon, severity, disabled) = props.buttonProperties(subsystem)
-
-              <.span(^.key := s"config-${subsystem}")(
-                Button(
-                  size = Button.Size.Small,
-                  severity = severity,
-                  disabled = disabled || props.forceDisabled,
-                  clazz = ObserveStyles.ConfigButton |+|
-                    ObserveStyles.DefaultCursor.unless_(props.canOperate),
-                  onClickE = e =>
-                    (e.stopPropagationCB >>
-                      sequenceApi.execute(props.obsId, props.stepId, subsystem).runAsync)
-                      .when(props.canOperate)
-                      .void,
-                  tooltip =
-                    Option.when(props.canOperate)(s"Configure ${subsystem.shortName}").orUndefined,
-                  tooltipOptions = DefaultTooltipOptions
-                )(icon, subsystem.shortName)
-              )
-            .toTagMod
-        )
+            <.span(^.key := s"config-${subsystem}")(
+              Button(
+                size = Button.Size.Small,
+                severity = severity,
+                disabled = disabled || props.forceDisabled,
+                clazz = ObserveStyles.ConfigButton |+|
+                  ObserveStyles.DefaultCursor.unless_(props.canOperate),
+                onClickE = e =>
+                  (e.stopPropagationCB >>
+                    sequenceApi.execute(props.obsId, props.stepId, subsystem).runAsync)
+                    .when(props.canOperate)
+                    .void,
+                tooltip =
+                  Option.when(props.canOperate)(s"Configure ${subsystem.shortName}").orUndefined,
+                tooltipOptions = DefaultTooltipOptions
+              )(icon, subsystem.shortName)
+            )
+          .toTagMod
+      )
     ) {
   private val IdleIcon      = Icons.ArrowUpFromLine
   private val RunningIcon   = LucumaIcons.CircleNotch

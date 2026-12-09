@@ -149,11 +149,9 @@ object TargetTable:
   protected val component =
     ScalaFnComponent[Props]: props =>
       for
-        ctx        <- useContext(AppContext.ctx)
+        _          <- useGivenContext(AppContext)
         calibOnly  <- useMemo(props.obsAndTargets.get._1)(_.calibrationOnlyTargets)
         cols       <- useMemo(props.readOnly, calibOnly): (readOnly, calibrationOnly) =>
-                        import ctx.given
-
                         Option
                           .unless(readOnly)(
                             ColDef(
@@ -226,8 +224,6 @@ object TargetTable:
           useEffectKeepResultWithDeps(
             (props.vizTime, props.obsTargets, props.site, props.positions)
           ): (vizInstant, optObsTargets, site, skyPositions) =>
-            import ctx.given
-
             val skyRows: List[AsterismRow] = skyPositions.map: (slot, coords) =>
               AsterismRow.PositionRow(
                 slot,
@@ -252,8 +248,6 @@ object TargetTable:
         tableState <- useMemo(props.columnVisibility.get): columnVisibility =>
                         PartialTableState(columnVisibility = columnVisibility)
         table      <- useReactTableWithStateStore:
-                        import ctx.given
-
                         val allRows = rowsPot.value.map(_.toOption.orEmpty)
 
                         TableOptionsWithStateStore(

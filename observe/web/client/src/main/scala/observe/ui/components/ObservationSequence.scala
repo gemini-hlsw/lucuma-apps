@@ -65,7 +65,7 @@ case class ObservationSequence(
 object ObservationSequence
     extends ReactFnComponent[ObservationSequence](props =>
       for
-        ctx                  <- useContext(AppContext.ctx)
+        _                    <- useGivenContext(AppContext)
         sequenceApi          <- useContext(SequenceApi.ctx)
         // Here, so that both the table and the sequence controls know about the edit sessions.
         isEditingAcquisition <- useStateView(IsEditing.False)
@@ -74,8 +74,6 @@ object ObservationSequence
                                   isEditingAcquisition.set(IsEditing.False) >>
                                     isEditingScience.set(IsEditing.False)
       yield
-        import ctx.given
-
         val sequenceData: SequenceData = props.sequenceData.get
 
         val hasAcquisition: Boolean =

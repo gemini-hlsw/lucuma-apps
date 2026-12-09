@@ -119,17 +119,15 @@ object ObsSummaryTile
         )
 
       for {
-        ctx                   <- useContext(AppContext.ctx)
+        _                     <- useGivenContext(AppContext)
         columnVisibility      <- useStateView[ColumnVisibility](DefaultColVisibility)
         toggleAllRowsSelected <- useStateView[Option[Boolean => Callback]](none)
 
         cols        <- useMemo(()):                           // Columns
-                         _ => columns(props.programId, ctx)
+                         _ => columns(props.programId)
         rowsPot     <- useEffectKeepResultWithDeps(
                          (props.observations.get.values.toList, props.allTargets, props.groups.get)
                        ): (obsList, allTargets, groups) =>
-                         import ctx.given
-
                          IO.now()
                            .flatMap: now =>
                              obsList
@@ -145,8 +143,6 @@ object ObsSummaryTile
           useMemo(rowSelection.get, columnVisibility.get): (rowSelection, columnVisibility) =>
             PartialTableState(rowSelection = rowSelection, columnVisibility = columnVisibility)
         table       <- useReactTableWithStateStore:
-                         import ctx.given
-
                          TableOptionsWithStateStore(
                            TableOptions(
                              cols,
@@ -287,8 +283,7 @@ object ObsSummaryTile
                       onClick = insertObs(props.programId,
                                           none,
                                           props.observations,
-                                          adding,
-                                          ctx
+                                          adding
                       ).runAsyncAndForget
                     ).tiny.compact
                   )

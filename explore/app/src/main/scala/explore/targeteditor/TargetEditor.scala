@@ -182,7 +182,7 @@ object TargetEditor:
   private val component =
     ScalaFnComponent[Props]: props =>
       for
-        ctx                         <- useContext(AppContext.ctx)
+        ctx                         <- useGivenContext(AppContext)
         cloning                     <- useStateView(false)
         internalObsToCloneTo        <- useStateView(none[ObsIdSet])
         internalReadonlyForStatuses <- useStateView(false)
@@ -196,8 +196,6 @@ object TargetEditor:
              obsToCloneTo.get
             )
           ): (pid, target, tid, toCloneTo) =>
-            import ctx.given
-
             toCloneTo.fold(
               Aligner(
                 props.targetWithId.zoom(TargetWithId.target),
@@ -229,8 +227,6 @@ object TargetEditor:
                     )(u)
               )
       yield
-        import ctx.given
-
         val obsToCloneTo        = props.externalObsToCloneTo.getOrElse(internalObsToCloneTo)
         val readonlyForStatuses =
           props.externalReadonlyForStatuses.getOrElse(internalReadonlyForStatuses)

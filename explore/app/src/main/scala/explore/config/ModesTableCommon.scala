@@ -11,7 +11,7 @@ import cats.implicits.catsKernelOrderingForOrder
 import cats.syntax.all.*
 import crystal.Pot
 import crystal.react.*
-import crystal.react.hooks.useEffectStreamResourceWithDeps
+import crystal.react.hooks.*
 import eu.timepit.refined.cats.*
 import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.string.NonEmptyString
@@ -416,7 +416,7 @@ trait ModesTableCommon:
     sortedRows:          Reusable[List[Row]]
   ): HookResult[ItcHookData] =
     for {
-      ctx    <- useContext(AppContext.ctx)
+      _      <- useGivenContext(AppContext)
       errors <- useMemo(sortedRows): rows =>
                   rows.value
                     .map(_.result.toOption)
@@ -443,8 +443,6 @@ trait ModesTableCommon:
            sortedRows.value.map(_.config).toSet
           )
         ): (expTimeMode, constraints, asterism, customSedTimestamps, _) =>
-          import ctx.given
-
           // We need to check exposure time mode because it must be set for the ITC request,
           // but if the user HAS set it, it will already be included in the row's config
           (expTimeMode, asterism)

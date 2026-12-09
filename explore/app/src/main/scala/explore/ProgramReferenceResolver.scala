@@ -25,18 +25,18 @@ case class ProgramReferenceResolver(programRef: ProgramReference)
 object ProgramReferenceResolver
     extends ReactFnComponent[ProgramReferenceResolver](props =>
       for
-        ctx    <- useContext(AppContext.ctx)
-        result <- useEffectResultOnMount:
-                    import ctx.given
-                    ctx.odbApi
-                      .resolveProgramReference(props.programRef)
-                      .flatMap:
-                        _.map: programId =>
-                          ctx.pushPage((AppTab.Overview, programId, Focused.None).some).to[IO]
-                        .getOrElse:
-                          ToastCtx[IO].showToast(
-                            s"Program reference ${props.programRef.label} does not exist.",
-                            Severity.Error
-                          ) >> ctx.pushPage(none).to[IO]
+        ctx    <- useGivenContext(AppContext)
+        result <-
+          useEffectResultOnMount:
+            ctx.odbApi
+              .resolveProgramReference(props.programRef)
+              .flatMap:
+                _.map: programId =>
+                  ctx.router.pushPage((AppTab.Overview, programId, Focused.None).some).to[IO]
+                .getOrElse:
+                  ToastCtx[IO].showToast(
+                    s"Program reference ${props.programRef.label} does not exist.",
+                    Severity.Error
+                  ) >> ctx.router.pushPage(none).to[IO]
       yield result.value.renderPot(_ => EmptyVdom)
     )

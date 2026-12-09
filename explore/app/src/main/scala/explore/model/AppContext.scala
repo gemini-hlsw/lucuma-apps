@@ -12,6 +12,7 @@ import cats.syntax.all.*
 import clue.PersistentClientStatus
 import clue.js.*
 import clue.websocket.*
+import crystal.react.hooks.GivenContext
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.cache.LoadProgress
 import explore.cache.LoadProgressRef
@@ -28,16 +29,15 @@ import fs2.dom.BroadcastChannel
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.extra.router.SetRouteVia
 import japgolly.scalajs.react.feature.Context
-import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.catalog.clients.SimbadClient
 import lucuma.catalog.simbad.SEDDataLoader
 import lucuma.core.enums.ExecutionEnvironment
 import lucuma.core.geom.ShapeInterpreter
 import lucuma.core.geom.jts.JtsShapeInterpreter
 import lucuma.core.geom.wasm.WasmGeometry
-import lucuma.core.model.Observation
 import lucuma.core.model.Program
 import lucuma.horizons.HorizonsClient
+import lucuma.react.primereact.Toast
 import lucuma.react.primereact.ToastRef
 import lucuma.schemas.ObservationDB
 import lucuma.ui.otel.OtelSdk
@@ -72,8 +72,7 @@ case class AppContext[F[_]](
   tracing:                Option[TracingConfig],
   otelHttpClient:         Client[F],
   httpClient:             Client[F],
-  pageUrl:                Option[(AppTab, Program.Id, Focused)] => String,
-  setPageVia:             (Option[(AppTab, Program.Id, Focused)], SetRouteVia) => Callback,
+  router:                 AppRouter,
   environment:            ExecutionEnvironment,
   odbRestURI:             Uri,
   broadcastChannel:       BroadcastChannel[F, ExploreEvent],
@@ -90,33 +89,6 @@ case class AppContext[F[_]](
   val P:                  Parallel[F],
   val T:                  Tracer[F]
 ):
-  def pushPage(location: Option[(AppTab, Program.Id, Focused)]): Callback =
-    setPageVia(location, SetRouteVia.HistoryPush)
-
-  def replacePage(location: Option[(AppTab, Program.Id, Focused)]): Callback =
-    setPageVia(location, SetRouteVia.HistoryReplace)
-
-  def routingLink(
-    location: Option[(AppTab, Program.Id, Focused)],
-    contents: VdomNode,
-    via:      SetRouteVia = SetRouteVia.HistoryPush
-  ): VdomNode =
-    <.a(
-      ^.href := pageUrl(location),
-      ^.onClick ==> (e =>
-        e.preventDefaultCB >> e.stopPropagationCB >>
-          setPageVia(location, via)
-      )
-    )(contents)
-
-  def obsIdRoutingLink(
-    programId: Program.Id,
-    obsId:     Observation.Id,
-    contents:  Option[VdomNode] = None
-  ): VdomNode =
-    val finalContents: VdomNode = contents.getOrElse(obsId.show)
-    routingLink((AppTab.Observations, programId, Focused.singleObs(obsId)).some, finalContents)
-
   def resetProgramCache(errorMsg: Option[String]): F[Unit] =
     resetProgramCacheTopic.publish1(errorMsg.map(ProgramError(_, false))).void
 
@@ -130,20 +102,12 @@ case class AppContext[F[_]](
       ProgramError(errorMsg, true).some
     ) *> resetProgramCacheTopic.close.void
 
-  given TracedWsClient[F, ObservationDB]        = clients.odb
-  given WebSocketJsClient[F, UserPreferencesDB] = clients.preferencesDB
-  given FetchJsClient[F, SSO]                   = clients.sso
+  lazy val toastCtx: ToastCtx[F] = new ToastCtx(toastRef)
 
-  given itcWorker: WorkerClient[F, ItcMessage.Request]           = workerClients.itc
-  given catalogWorker: WorkerClient[F, CatalogMessage.Request]   = workerClients.catalog
-  given plotWorker: WorkerClient[F, PlotMessage.Request]         = workerClients.plot
-  given horizonsWorker: WorkerClient[F, HorizonsMessage.Request] = workerClients.horizons
+  lazy val odbApi: OdbApi[F] =
+    given TracedWsClient[F, ObservationDB] = clients.odb
+    given ToastCtx[F]                      = toastCtx
 
-  given toastCtx: ToastCtx[F] = new ToastCtx(toastRef)
-
-  given ShapeInterpreter = shapeInterpreter
-
-  given odbApi: OdbApi[F] =
     OdbApiImpl[F](
       resetCache = errorMsg => resetProgramCache(errorMsg.some),
       notifyFatalError = errorMsg => notifyFatalError(errorMsg)
@@ -151,10 +115,51 @@ case class AppContext[F[_]](
 
   val horizonsClient = HorizonsClient(httpClient, modUri = HorizonsProxyMod)
 
-object AppContext:
+  private lazy val givens: AppContext.GivensF[F] =
+    (
+      F,
+      logger,
+      P,
+      T,
+      clients.odb,
+      clients.preferencesDB,
+      clients.sso,
+      workerClients.itc,
+      workerClients.catalog,
+      workerClients.plot,
+      workerClients.horizons,
+      toastCtx,
+      shapeInterpreter,
+      odbApi,
+      router
+    )
+
+object AppContext extends GivenContext[AppContext[IO]]:
   private val UndoEffectTimeout: FiniteDuration = 10.seconds
 
   val ctx: Context[AppContext[IO]] = React.createContext("AppContext", null) // No default value
+
+  type GivensF[F[_]] = (
+    Async[F],
+    Logger[F],
+    Parallel[F],
+    Tracer[F],
+    TracedWsClient[F, ObservationDB],
+    WebSocketJsClient[F, UserPreferencesDB],
+    FetchJsClient[F, SSO],
+    WorkerClient[F, ItcMessage.Request],
+    WorkerClient[F, CatalogMessage.Request],
+    WorkerClient[F, PlotMessage.Request],
+    WorkerClient[F, HorizonsMessage.Request],
+    ToastCtx[F],
+    ShapeInterpreter,
+    OdbApi[F],
+    AppRouter
+  )
+
+  type Givens = GivensF[IO]
+
+  def givens(c: AppContext[IO]): Givens = c.givens
 
   def from[
     F[
@@ -228,12 +233,14 @@ object AppContext:
       config.otelEndpoint,
       otelHttpClient,
       httpClient,
-      pageUrl,
-      setPageVia,
+      AppRouter(pageUrl, setPageVia),
       config.environment,
       config.odbRestURI,
       broadcastChannel,
-      null, // toastRef will be completed later in RootComponent
+      ToastRef(
+        japgolly.scalajs.react.Ref
+          .toJsComponentWithMountedFacade[Toast.ToastProps, Null, Toast.Facade]
+      ),
       resetProgramCacheTopic,
       odbReconnectionsTopic,
       loadProgress,

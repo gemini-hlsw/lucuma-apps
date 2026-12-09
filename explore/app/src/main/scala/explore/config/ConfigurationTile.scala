@@ -347,11 +347,9 @@ object ConfigurationTile
         ObservingModeInput.GnirsImaging(GnirsImagingInput())
 
       for
-        ctx        <- useContext(AppContext.ctx)
+        ctx        <- useGivenContext(AppContext)
         isChanging <- useStateView(IsActive(false))
       yield
-        import ctx.given
-
         val revertConfig: IO[Unit] =
           revertConfiguration(
             props.obsId,

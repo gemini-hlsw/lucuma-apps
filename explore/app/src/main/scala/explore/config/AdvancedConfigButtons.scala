@@ -34,10 +34,9 @@ final case class AdvancedConfigButtons(
 object AdvancedConfigButtons
     extends ReactFnComponent[AdvancedConfigButtons](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         reverting <- useStateView(false)
       yield
-        import ctx.given
         if (props.readonly) EmptyVdom
         else
           <.div(

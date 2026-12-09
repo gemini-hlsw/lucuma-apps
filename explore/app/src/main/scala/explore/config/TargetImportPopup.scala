@@ -7,6 +7,7 @@ import cats.*
 import cats.effect.*
 import cats.syntax.all.*
 import crystal.react.*
+import crystal.react.hooks.*
 import explore.Icons
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
@@ -95,11 +96,9 @@ object TargetImportPopup:
   private val component =
     ScalaFnComponent[Props]: props =>
       for
-        ctx   <- useContext(AppContext.ctx)
+        ctx   <- useGivenContext(AppContext)
         state <- useState(State.Default)
         _     <- useEffectWithDeps(props.files.get): files =>
-                   import ctx.given
-
                    state.setState(State.Default).toAsync *>
                      files
                        .traverse: f =>

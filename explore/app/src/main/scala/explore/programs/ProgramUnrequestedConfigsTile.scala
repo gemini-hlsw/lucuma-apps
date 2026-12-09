@@ -101,19 +101,17 @@ object ProgramUnrequestedConfigsTile:
 
     private val component = ScalaFnComponent[Body](props =>
       for
-        ctx         <- useContext(AppContext.ctx)
+        _           <- useGivenContext(AppContext)
         columns     <- useMemo(()): _ =>
                          columnBuilder.targetColumn(_.targetName) ::
                            (columnBuilder.configurationColumns(_.configuration) :+
-                             columnBuilder.obsListColumn(_.observations.toList, props.programId, ctx))
+                             columnBuilder.obsListColumn(_.observations.toList, props.programId))
         rows        <- useMemo((props.configsWithoutRequests, props.targets)): (configs, targets) =>
                          configs.toList.map((c, os) => Row(c, os, targets))
         rowSelection = props.tileState.zoom(TileState.selected).as(rowIds2RowSelection)
         tableState  <- useMemo(rowSelection.get): rowSelection =>
                          PartialTableState(rowSelection = rowSelection)
         table       <- useReactTableWithStateStore {
-                         import ctx.given
-
                          TableOptionsWithStateStore(
                            TableOptions(
                              columns,
@@ -172,12 +170,10 @@ object ProgramUnrequestedConfigsTile:
   object Title
       extends ReactFnComponent[Title](props =>
         for
-          ctx        <- useContext(AppContext.ctx)
+          ctx        <- useGivenContext(AppContext)
           isActive   <- useStateView(IsActive(false))
           popupState <- useStateView(PopupState.Closed)
         yield
-          import ctx.given
-
           def submitOne(row: Row, msg: NonEmptyString): IO[Unit] =
             ctx.odbApi
               .createConfigurationRequest(row.observations.head.id, msg.some)

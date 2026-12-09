@@ -5,6 +5,7 @@ package explore.validations
 
 import cats.syntax.all.*
 import crystal.react.View
+import crystal.react.hooks.*
 import explore.Icons
 import explore.common.UserPreferencesQueries.TableStore
 import explore.components.AutoHeightTable
@@ -100,131 +101,131 @@ object ObservationValidationsTableBody {
   private def column[V](id: ColumnId, accessor: ValidationsTableRow => V): ColDef.TypeFor[V] =
     ColDef(id, r => accessor(r.value), columnNames(id))
 
-  private val component = ScalaFnComponent
-    .withHooks[Props]
-    .useContext(AppContext.ctx)
-    // columns
-    .useMemoBy((_, _) => ()) { (props, ctx) => _ =>
-      def obsUrl(obsId: Observation.Id): String    =
-        ctx.pageUrl((AppTab.Observations, props.programId, Focused.singleObs(obsId)).some)
-      def goToObs(obsId: Observation.Id): Callback =
-        focusObs(props.programId, obsId.some, ctx)
+  private val component =
+    ScalaFnComponent[Props]: props =>
+      for
+        ctx  <- useGivenContext(AppContext)
+        // columns
+        cols <- useMemo(()): _ =>
+                  def obsUrl(obsId: Observation.Id): String    =
+                    ctx.router.pageUrl(
+                      (AppTab.Observations, props.programId, Focused.singleObs(obsId)).some
+                    )
+                  def goToObs(obsId: Observation.Id): Callback =
+                    focusObs(props.programId, obsId.some)
 
-      def toggleAll(row: Row[Expandable[ValidationsTableRow], TableMeta, ?, Nothing]): Callback =
-        row.toggleExpanded() *> row.subRows.traverse(r => toggleAll(r)).void
+                  def toggleAll(
+                    row: Row[Expandable[ValidationsTableRow], TableMeta, ?, Nothing]
+                  ): Callback =
+                    row.toggleExpanded() *> row.subRows.traverse(r => toggleAll(r)).void
 
-      List(
-        ColDef(
-          ColumnId("expander"),
-          cell = cell =>
-            ExpanderColumn.cell(
-              canExpand = cell.row.original.value.isObsRow && cell.row.getCanExpand(),
-              expanded = cell.row.getIsExpanded(),
-              toggle = toggleAll(cell.row)
-            ),
-          enableResizing = false
-        ).withSize(30.toPx),
-        column(ObservationIdColumnId, _.forObs(_.obs.id))
-          .withCell(cell =>
-            cell.value.map: oid =>
-              <.a(^.href := obsUrl(oid),
-                  ^.onClick ==> (_.preventDefaultCB *> goToObs(oid)),
-                  oid.toString
-              )
-          )
-          .withSize(50.toPx),
-        column(ObservationStateColumnId, _.forObs(_.obs.workflow.value.state)).withMaxSize(50.toPx),
-        column(ObservationTitleColumnId, _.forObs(_.obs.title)).withCell(_.value),
-        ColDef(
-          ValidationCodeColumnId,
-          cell = cell => cell.row.original.value.category(cell.row.getIsExpanded()),
-          header = columnNames(ValidationCodeColumnId)
-        ),
-        ColDef(
-          ValidationSeverityColumnId,
-          cell = cell =>
-            cell.table.options.meta.map: meta =>
-              cell.row.original.value.severity(
-                cell.row.getIsExpanded(),
-                meta.dismissedWarnings,
-                meta.isStaff
-              ),
-          header = columnNames(ValidationSeverityColumnId)
-        ).withSize(200.toPx),
-        ColDef(
-          ValidationMessageColumnId,
-          cell = cell => cell.row.original.value.message(cell.row.getIsExpanded()),
-          header = columnNames(ValidationMessageColumnId)
-        )
-      )
-    }
-    // Rows
-    .useMemoBy((props, _, _) => props.observations.get.values.toList): (_, _, _) =>
-      // We don't want to show inactive observations here, nor ones related to configuration requests
-      _.filter: obs =>
-        !obs.isInactive && obs.hasValidationErrors && !obs.hasConfigurationRequestError
-      .map: obs =>
-        Expandable(
-          ObsRow(obs),
-          if (obs.workflow.value.validationErrors.size > 1)
-            // only include the tails for messages and validations. The head will be shown in the "parent" row.
-            messagesTailRows(obs.id, obs.workflow.value.validationErrors.head) ++
-              obs.workflow.value.validationErrors.tail
-                .map(v =>
-                  Expandable(
-                    ValidationRow(obs, v),
-                    messagesTailRows(obs.id, v)
+                  List(
+                    ColDef(
+                      ColumnId("expander"),
+                      cell = cell =>
+                        ExpanderColumn.cell(
+                          canExpand = cell.row.original.value.isObsRow && cell.row.getCanExpand(),
+                          expanded = cell.row.getIsExpanded(),
+                          toggle = toggleAll(cell.row)
+                        ),
+                      enableResizing = false
+                    ).withSize(30.toPx),
+                    column(ObservationIdColumnId, _.forObs(_.obs.id))
+                      .withCell(cell =>
+                        cell.value.map: oid =>
+                          <.a(^.href := obsUrl(oid),
+                              ^.onClick ==> (_.preventDefaultCB *> goToObs(oid)),
+                              oid.toString
+                          )
+                      )
+                      .withSize(50.toPx),
+                    column(ObservationStateColumnId, _.forObs(_.obs.workflow.value.state))
+                      .withMaxSize(50.toPx),
+                    column(ObservationTitleColumnId, _.forObs(_.obs.title)).withCell(_.value),
+                    ColDef(
+                      ValidationCodeColumnId,
+                      cell = cell => cell.row.original.value.category(cell.row.getIsExpanded()),
+                      header = columnNames(ValidationCodeColumnId)
+                    ),
+                    ColDef(
+                      ValidationSeverityColumnId,
+                      cell = cell =>
+                        cell.table.options.meta.map: meta =>
+                          cell.row.original.value.severity(
+                            cell.row.getIsExpanded(),
+                            meta.dismissedWarnings,
+                            meta.isStaff
+                          ),
+                      header = columnNames(ValidationSeverityColumnId)
+                    ).withSize(200.toPx),
+                    ColDef(
+                      ValidationMessageColumnId,
+                      cell = cell => cell.row.original.value.message(cell.row.getIsExpanded()),
+                      header = columnNames(ValidationMessageColumnId)
+                    )
                   )
-                )
-          else Nil
-        )
-    .useReactTableWithStateStoreBy((props, ctx, cols, rows) =>
-      import ctx.given
 
-      TableOptionsWithStateStore(
-        TableOptions(
-          cols,
-          rows,
-          enableExpanding = true,
-          initialState = TableState(expanded = Expanded.AllRows),
-          getSubRows = (row, _) => row.subRows,
-          getRowId = (row, _, _) => RowId(row.value.rowId),
-          meta = TableMeta(props.dismissedWarnings, props.isStaff)
-        ),
-        TableStore(props.userId, TableId.ObservationValidations)
-      )
-    )
-    .useEffectOnMountBy((p, _, _, _, table) =>
-      val cb = (a: Boolean) => table.toggleAllRowsExpanded(a)
-      p.tileState.mod(_.copy(toggleAllRows = cb))
-    )
-    // Expanding or collapsing rows changes the height the tile has to give the table
-    .useEffectWithDepsBy((_, _, _, _, table) => table.getRowModel().rows.length): (p, _, _, _, _) =>
-      rowCount =>
-        p.tileState
-          .zoom(ObservationValidationsTableTileState.visibleRowCount)
-          .set(rowCount)
-    .useResizeDetector()
-    .render((_, _, _, rows, table, resizer) =>
-      val emptyMessage = <.div("There are no Observation Warnings or Errors.")
-      if rows.isEmpty then
-        PrimeTable(
-          table,
-          striped = true,
-          compact = Compact.Very,
-          hoverableRows = false,
-          emptyMessage = emptyMessage
-        )
-      else
-        PrimeAutoHeightVirtualizedTable(
-          table,
-          _ => AutoHeightTable.RowHeightPx.toPx,
-          striped = true,
-          compact = Compact.Very,
-          containerRef = resizer.ref,
-          emptyMessage = emptyMessage
-        )
-    )
+        // Rows
+        rows    <- useMemo(props.observations.get.values.toList):
+                     // We don't want to show inactive observations here, nor ones related to configuration requests
+                     _.filter: obs =>
+                       !obs.isInactive && obs.hasValidationErrors && !obs.hasConfigurationRequestError
+                     .map: obs =>
+                       Expandable(
+                         ObsRow(obs),
+                         if (obs.workflow.value.validationErrors.size > 1)
+                           // only include the tails for messages and validations. The head will be shown in the "parent" row.
+                           messagesTailRows(obs.id, obs.workflow.value.validationErrors.head) ++
+                             obs.workflow.value.validationErrors.tail
+                               .map(v =>
+                                 Expandable(
+                                   ValidationRow(obs, v),
+                                   messagesTailRows(obs.id, v)
+                                 )
+                               )
+                         else Nil
+                       )
+        table   <- useReactTableWithStateStore:
+                     TableOptionsWithStateStore(
+                       TableOptions(
+                         cols,
+                         rows,
+                         enableExpanding = true,
+                         initialState = TableState(expanded = Expanded.AllRows),
+                         getSubRows = (row, _) => row.subRows,
+                         getRowId = (row, _, _) => RowId(row.value.rowId),
+                         meta = TableMeta(props.dismissedWarnings, props.isStaff)
+                       ),
+                       TableStore(props.userId, TableId.ObservationValidations)
+                     )
+        _       <- useEffectOnMount:
+                     val cb = (a: Boolean) => table.toggleAllRowsExpanded(a)
+                     props.tileState.mod(_.copy(toggleAllRows = cb))
+        // Expanding or collapsing rows changes the height the tile has to give the table
+        _       <- useEffectWithDeps(table.getRowModel().rows.length): rowCount =>
+                     props.tileState
+                       .zoom(ObservationValidationsTableTileState.visibleRowCount)
+                       .set(rowCount)
+        resizer <- useResizeDetector
+      yield
+        val emptyMessage = <.div("There are no Observation Warnings or Errors.")
+        if rows.isEmpty then
+          PrimeTable(
+            table,
+            striped = true,
+            compact = Compact.Very,
+            hoverableRows = false,
+            emptyMessage = emptyMessage
+          )
+        else
+          PrimeAutoHeightVirtualizedTable(
+            table,
+            _ => AutoHeightTable.RowHeightPx.toPx,
+            striped = true,
+            compact = Compact.Very,
+            containerRef = resizer.ref,
+            emptyMessage = emptyMessage
+          )
 
   enum ValidationsTableRow {
     case ObsRow(

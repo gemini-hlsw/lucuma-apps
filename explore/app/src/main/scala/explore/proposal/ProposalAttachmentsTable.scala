@@ -94,176 +94,169 @@ object ProposalAttachmentsTable extends ProposalAttachmentUtils {
       .show
 
   private val component =
-    ScalaFnComponent
-      .withHooks[Props]
-      .useContext(AppContext.ctx)
-      .useMemoBy((p, _) => p.authToken): (_, ctx) =>
-        token => OdbRestClient[IO](ctx.odbRestURI, token)
-      .useStateView(Action.None)
-      .useStateView[UrlMap](Map.empty)
-      .useEffectWithDepsBy((props, _, _, _, _) => props.attachments.get.proposalList):
-        (_, _, client, _, urlMap) =>
-          attachments =>
-            val allCurrentKeys = attachments.map(_.toMapKey).toSet
-            val newPas         = allCurrentKeys.filter(key => !urlMap.get.contains(key)).toList
+    ScalaFnComponent[Props]: props =>
+      for
+        ctx    <- useGivenContext(AppContext)
+        client <- useMemo(props.authToken): token =>
+                    OdbRestClient[IO](ctx.odbRestURI, token)
+        action <- useStateView(Action.None)
+        urlMap <- useStateView[UrlMap](Map.empty)
+        _      <- useEffectWithDeps(props.attachments.get.proposalList): attachments =>
+                    val allCurrentKeys = attachments.map(_.toMapKey).toSet
+                    val newPas         = allCurrentKeys.filter(key => !urlMap.get.contains(key)).toList
 
-            val updateUrlMap =
-              urlMap.mod { umap =>
-                val filteredMap = umap.filter((k, _) => allCurrentKeys.contains(k))
-                newPas.foldRight(filteredMap)((key, m) => m.updated(key, pending))
-              }.toAsync
-            val getUrls      =
-              newPas.traverse_(key =>
-                getAttachmentUrl(key._1, client).flatMap(p => urlMap.mod(_.updated(key, p)).toAsync)
-              )
+                    val updateUrlMap =
+                      urlMap.mod { umap =>
+                        val filteredMap = umap.filter((k, _) => allCurrentKeys.contains(k))
+                        newPas.foldRight(filteredMap)((key, m) => m.updated(key, pending))
+                      }.toAsync
+                    val getUrls      =
+                      newPas.traverse_(key =>
+                        getAttachmentUrl(key._1, client).flatMap(p =>
+                          urlMap.mod(_.updated(key, p)).toAsync
+                        )
+                      )
 
-            updateUrlMap *> getUrls
-      .useMemoBy((props, _, client, _, _) => (props.readOnly, client)): // cols
-        (props, ctx, _, _, _) =>
-          (readOnly, client) =>
-            import ctx.given
+                    updateUrlMap *> getUrls
+        // cols
+        cols   <- useMemo((props.readOnly, client)): (readOnly, client) =>
+                    def column[V](
+                      id:       ColumnId,
+                      accessor: Row => V
+                    ): ColumnDef.Single.WithTableMeta[Row, V, TableMeta] =
+                      ColDef(id, v => accessor(v), columnNames(id))
 
-            def column[V](
-              id:       ColumnId,
-              accessor: Row => V
-            ): ColumnDef.Single.WithTableMeta[Row, V, TableMeta] =
-              ColDef(id, v => accessor(v), columnNames(id))
+                    def downloadButton(thisAtt: Attachment, meta: TableMeta) =
+                      meta.urlMap
+                        .get(thisAtt.toMapKey)
+                        .foldMap:
+                          case Pot.Ready(url) =>
+                            <.a(Icons.FileArrowDown, ^.href := url, tableLabelButtonClasses)
+                              .withTooltip("Download File")
+                          case Pot.Pending    => <.span(Icons.Spinner.withSpin(true))
+                          case Pot.Error(t)   =>
+                            <.span(Icons.ExclamationTriangle).withTooltip(t.getMessage)
 
-            def downloadButton(thisAtt: Attachment, meta: TableMeta) =
-              meta.urlMap
-                .get(thisAtt.toMapKey)
-                .foldMap:
-                  case Pot.Ready(url) =>
-                    <.a(Icons.FileArrowDown, ^.href := url, tableLabelButtonClasses)
-                      .withTooltip("Download File")
-                  case Pot.Pending    => <.span(Icons.Spinner.withSpin(true))
-                  case Pot.Error(t)   =>
-                    <.span(Icons.ExclamationTriangle).withTooltip(t.getMessage)
-
-            List(
-              column(ActionsColumnId, identity)
-                .withCell(cell =>
-                  cell.table.options.meta.map: meta =>
-                    cell.value.fold(
-                      attType =>
-                        <.div(
-                          <.label(
-                            tableLabelButtonClasses,
-                            ExploreStyles.WarningLabel,
-                            ^.htmlFor := s"attachment-upload-$attType",
-                            Icons.FileArrowUp
-                          ).withTooltip(
-                            tooltip = s"Upload new ${attType.shortName} attachment"
-                          ).unless(readOnly),
-                          <.input(
-                            ExploreStyles.FileUpload,
-                            ^.tpe    := "file",
-                            ^.onChange ==> onInsertFileSelected(
-                              props.programId,
-                              props.attachments.mod,
-                              attType,
-                              client,
-                              meta.action
-                            ),
-                            ^.id     := s"attachment-upload-$attType",
-                            ^.name   := "file",
-                            ^.accept := attType.accept
-                          ).unless(readOnly)
-                        ),
-                      thisAtt =>
-                        val attType = thisAtt.attachmentType
-                        <.div(
-                          // The upload "button" needs to be a label. In order to make
-                          // the styling consistent they're all labels.
-                          <.label(
-                            tableLabelButtonClasses,
-                            Icons.Trash,
-                            ^.onClick ==> deletePrompt(
-                              props.attachments.mod,
-                              client,
-                              thisAtt
+                    List(
+                      column(ActionsColumnId, identity)
+                        .withCell(cell =>
+                          cell.table.options.meta.map: meta =>
+                            cell.value.fold(
+                              attType =>
+                                <.div(
+                                  <.label(
+                                    tableLabelButtonClasses,
+                                    ExploreStyles.WarningLabel,
+                                    ^.htmlFor := s"attachment-upload-$attType",
+                                    Icons.FileArrowUp
+                                  ).withTooltip(
+                                    tooltip = s"Upload new ${attType.shortName} attachment"
+                                  ).unless(readOnly),
+                                  <.input(
+                                    ExploreStyles.FileUpload,
+                                    ^.tpe    := "file",
+                                    ^.onChange ==> onInsertFileSelected(
+                                      props.programId,
+                                      props.attachments.mod,
+                                      attType,
+                                      client,
+                                      meta.action
+                                    ),
+                                    ^.id     := s"attachment-upload-$attType",
+                                    ^.name   := "file",
+                                    ^.accept := attType.accept
+                                  ).unless(readOnly)
+                                ),
+                              thisAtt =>
+                                val attType = thisAtt.attachmentType
+                                <.div(
+                                  // The upload "button" needs to be a label. In order to make
+                                  // the styling consistent they're all labels.
+                                  <.label(
+                                    tableLabelButtonClasses,
+                                    Icons.Trash,
+                                    ^.onClick ==> deletePrompt(
+                                      props.attachments.mod,
+                                      client,
+                                      thisAtt
+                                    )
+                                  ).withTooltip("Delete attachment").unless(readOnly),
+                                  <.label(
+                                    tableLabelButtonClasses,
+                                    ^.htmlFor := s"attachment-replace-$attType",
+                                    Icons.FileArrowUp
+                                  ).withTooltip(
+                                    tooltip = s"Upload replacement file",
+                                    placement = Placement.Right
+                                  ).unless(readOnly),
+                                  <.input(
+                                    ExploreStyles.FileUpload,
+                                    ^.tpe    := "file",
+                                    ^.onChange ==> onUpdateFileSelected(
+                                      props.attachments.mod,
+                                      thisAtt,
+                                      client,
+                                      meta.action
+                                    ),
+                                    ^.id     := s"attachment-replace-$attType",
+                                    ^.name   := "file",
+                                    ^.accept := attType.accept
+                                  ).unless(readOnly),
+                                  downloadButton(thisAtt, meta)
+                                )
                             )
-                          ).withTooltip("Delete attachment").unless(readOnly),
-                          <.label(
-                            tableLabelButtonClasses,
-                            ^.htmlFor := s"attachment-replace-$attType",
-                            Icons.FileArrowUp
-                          ).withTooltip(
-                            tooltip = s"Upload replacement file",
-                            placement = Placement.Right
-                          ).unless(readOnly),
-                          <.input(
-                            ExploreStyles.FileUpload,
-                            ^.tpe    := "file",
-                            ^.onChange ==> onUpdateFileSelected(
-                              props.attachments.mod,
-                              thisAtt,
-                              client,
-                              meta.action
-                            ),
-                            ^.id     := s"attachment-replace-$attType",
-                            ^.name   := "file",
-                            ^.accept := attType.accept
-                          ).unless(readOnly),
-                          downloadButton(thisAtt, meta)
+                        ),
+                      column(AttachmentTypeColumnId, _.attachmentType)
+                        .withCell(_.value.shortName),
+                      column(FileNameColumnId, _.fileName),
+                      column(SizeColumnId, _.fileSize)
+                        .withCell(cell => cell.value.foldMap(_.toHumanReadableByteCount)),
+                      column(LastUpdateColumnId, _.updatedAt)
+                        .withCell(
+                          _.value.foldMap(ts => GppDateFormatter.format(ts.toLocalDateTime))
                         )
                     )
-                ),
-              column(AttachmentTypeColumnId, _.attachmentType)
-                .withCell(_.value.shortName),
-              column(FileNameColumnId, _.fileName),
-              column(SizeColumnId, _.fileSize)
-                .withCell(cell => cell.value.foldMap(_.toHumanReadableByteCount)),
-              column(LastUpdateColumnId, _.updatedAt)
-                .withCell(
-                  _.value.foldMap(ts => GppDateFormatter.format(ts.toLocalDateTime))
-                )
-            )
-      // Rows
-      .useMemoBy((props, _, _, _, _, _) => (props.attachments.reuseByValue, props.proposalType)):
-        (_, _, _, _, _, _) =>
-          (vl, pt) =>
-            val pas = vl.get.proposalList
-            Enumerated[AttachmentType]
-              .forPurpose(AttachmentPurpose.Proposal)
-              // Proposal Summaries are rendered by the ODB and shown in their own tile.
-              .filterNot(_ === AttachmentType.Summary)
-              .filterNot(
-                // Fast turnaround proposals do not have a team attachment
-                _ === AttachmentType.Team && pt
-                  .flatMap(ProposalType.geminiProposalType.getOption)
-                  .exists(_.scienceSubtype === ScienceSubtype.FastTurnaround)
-              )
-              .map(pat => pas.find(_.attachmentType === pat).toRight(pat))
-      .useReactTableBy: (_, _, _, action, urlMap, cols, rows) =>
-        TableOptions(
-          cols,
-          rows,
-          enableSorting = false,
-          getRowId = (row, _, _) => RowId(row.attachmentType.tag),
-          meta = TableMeta(action = action, urlMap = urlMap.get)
-        )
-      .render { (_, _, _, action, _, _, _, table) =>
-        React.Fragment(
-          PrimeTable(
-            table,
-            striped = true,
-            compact = Compact.Very,
-            emptyMessage = <.div("No proposal attachments uploaded"),
-            tableMod = ExploreStyles.AttachmentsTable
-          ),
-          ConfirmPopup(),
-          Dialog(
-            onHide = Callback.empty,
-            visible = action.get != Action.None,
-            header = action.get.msg,
-            blockScroll = true,
-            modal = true,
-            dismissableMask = false,
-            closable = false,
-            closeOnEscape = false,
-            showHeader = true
-          )("Please wait...")
-        )
-      }
+        // Rows
+        rows   <- useMemo((props.attachments.reuseByValue, props.proposalType)): (vl, pt) =>
+                    val pas = vl.get.proposalList
+                    Enumerated[AttachmentType]
+                      .forPurpose(AttachmentPurpose.Proposal)
+                      // Proposal Summaries are rendered by the ODB and shown in their own tile.
+                      .filterNot(_ === AttachmentType.Summary)
+                      .filterNot(
+                        // Fast turnaround proposals do not have a team attachment
+                        _ === AttachmentType.Team && pt
+                          .flatMap(ProposalType.geminiProposalType.getOption)
+                          .exists(_.scienceSubtype === ScienceSubtype.FastTurnaround)
+                      )
+                      .map(pat => pas.find(_.attachmentType === pat).toRight(pat))
+        table  <- useReactTable:
+                    TableOptions(
+                      cols,
+                      rows,
+                      enableSorting = false,
+                      getRowId = (row, _, _) => RowId(row.attachmentType.tag),
+                      meta = TableMeta(action = action, urlMap = urlMap.get)
+                    )
+      yield React.Fragment(
+        PrimeTable(
+          table,
+          striped = true,
+          compact = Compact.Very,
+          emptyMessage = <.div("No proposal attachments uploaded"),
+          tableMod = ExploreStyles.AttachmentsTable
+        ),
+        ConfirmPopup(),
+        Dialog(
+          onHide = Callback.empty,
+          visible = action.get != Action.None,
+          header = action.get.msg,
+          blockScroll = true,
+          modal = true,
+          dismissableMask = false,
+          closable = false,
+          closeOnEscape = false,
+          showHeader = true
+        )("Please wait...")
+      )
 }

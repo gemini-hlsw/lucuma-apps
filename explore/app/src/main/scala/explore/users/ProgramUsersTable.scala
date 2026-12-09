@@ -25,6 +25,7 @@ import explore.model.UserInvitation.DeliveryStatus.*
 import explore.model.display.given
 import explore.model.inputCodecs
 import explore.model.reusability.given
+import explore.services.OdbApi
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.EducationalStatus
@@ -55,6 +56,7 @@ import lucuma.ui.syntax.all.given
 import lucuma.ui.table.*
 import lucuma.ui.utils.*
 import monocle.Iso
+import org.typelevel.log4cats.Logger
 
 import scala.collection.immutable.SortedSet
 import scala.scalajs.js.JSConverters.*
@@ -280,11 +282,9 @@ object ProgramUsersTable:
     programUserId: ProgramUser.Id,
     users:         View[List[ProgramUser]],
     isActive:      View[IsActive]
-  )(using ctx: AppContext[IO]): VdomNode =
-    import ctx.given
-
+  )(using odbApi: OdbApi[IO])(using Logger[IO]): VdomNode =
     val action: IO[Unit] =
-      ctx.odbApi.deleteProgramUser(programUserId) *>
+      odbApi.deleteProgramUser(programUserId) *>
         users.mod(_.filterNot(_.id === programUserId)).to[IO]
 
     val delete = deleteConfirmation(
@@ -317,18 +317,16 @@ object ProgramUsersTable:
     newPi:    ProgramUser,
     users:    View[List[ProgramUser]],
     isActive: View[IsActive]
-  )(using ctx: AppContext[IO]): VdomNode =
-    import ctx.given
-
+  )(using odbApi: OdbApi[IO], toastCtx: ToastCtx[IO])(using Logger[IO]): VdomNode =
     // The PI change was applied even when there are warnings, e.g. a notification email that
     // could not be sent. Keep them on screen so the user can contact the person some other way.
     val action: IO[Unit] =
-      ctx.odbApi
+      odbApi
         .changePrincipalInvestigator(newPi.id)
         .flatMap: result =>
           users.mod(promotePi(newPi.id)).to[IO] *>
             result.warnings.traverse_(
-              _.traverse_(w => ctx.toastCtx.showToast(w, Message.Severity.Warning, sticky = true))
+              _.traverse_(w => toastCtx.showToast(w, Message.Severity.Warning, sticky = true))
             )
 
     val promote: Callback =
@@ -370,11 +368,9 @@ object ProgramUsersTable:
     programUser: View[ProgramUser],
     invitation:  UserInvitation,
     isActive:    View[IsActive]
-  )(using ctx: AppContext[IO]): VdomNode =
-    import ctx.given
-
+  )(using odbApi: OdbApi[IO])(using Logger[IO]): VdomNode =
     val action: IO[Unit] =
-      ctx.odbApi.revokeUserInvitation(invitation.id) *>
+      odbApi.revokeUserInvitation(invitation.id) *>
         programUser.zoom(ProgramUser.invitations).mod(_.filterNot(_.id === invitation.id)).to[IO]
 
     val revoke: Callback =
@@ -409,10 +405,11 @@ object ProgramUsersTable:
   private val NonCoIRoles: Set[ProgramUserRole] = Enumerated[ProgramUserRole].all.toSet -- CoIRoles
 
   private def columns(using
-    ctx: AppContext[IO]
+    odbApi: OdbApi[IO]
+  )(using
+    Logger[IO],
+    ToastCtx[IO]
   ): List[ColumnDef.WithTableMeta[View[ProgramUser], ?, TableMeta]] =
-    import ctx.given
-
     List(
       ColDef(
         Column.Name.id,
@@ -433,7 +430,7 @@ object ProgramUsersTable:
                 c.value
                   .zoom(ProgramUser.preferredCreditName)
                   .withOnMod: ones =>
-                    ctx.odbApi.updateUserPreferredName(programUserId, ones.map(_.value)).runAsync
+                    odbApi.updateUserPreferredName(programUserId, ones.map(_.value)).runAsync
 
               FormInputTextView(
                 id = NonEmptyString.unsafeFrom(s"${programUserId}-name"),
@@ -458,7 +455,7 @@ object ProgramUsersTable:
               val view = c.value
                 .zoom(ProgramUser.preferredEmail)
                 .withOnMod: oe =>
-                  ctx.odbApi.updateUserPreferredEmail(programUserId, oe.map(_.value.value)).runAsync
+                  odbApi.updateUserPreferredEmail(programUserId, oe.map(_.value.value)).runAsync
 
               FormInputTextView(
                 id = NonEmptyString.unsafeFrom(s"${programUserId}-email"),
@@ -482,7 +479,7 @@ object ProgramUsersTable:
             val cell: View[ProgramUser]              = c.row.original
             val programUserId: ProgramUser.Id        = cell.get.id
             val plView: View[PartnerLink]            = c.value.withOnMod: pl =>
-              ctx.odbApi.updateUserPartner(programUserId, pl).runAsync
+              odbApi.updateUserPartner(programUserId, pl).runAsync
             val plOptView: View[Option[PartnerLink]] = plView.zoom(partnerLinkIso)
             val canEdit                              = meta.canEditUserFields(cell.get)
 
@@ -513,7 +510,7 @@ object ProgramUsersTable:
           c.table.options.meta.map: meta =>
             val view: View[Option[EducationalStatus]] =
               c.value.withOnMod: es =>
-                ctx.odbApi.updateUserES(programUserId, es).runAsync
+                odbApi.updateUserES(programUserId, es).runAsync
             val canEdit                               = meta.canEditUserFields(cell.get)
 
             EnumDropdownOptionalView(
@@ -538,7 +535,7 @@ object ProgramUsersTable:
 
           c.table.options.meta.map: meta =>
             val view    = c.value
-              .withOnMod(th => ctx.odbApi.updateUserThesis(programUserId, th).runAsync)
+              .withOnMod(th => odbApi.updateUserThesis(programUserId, th).runAsync)
             val canEdit = meta.canEditUserFields(cell.get)
 
             Checkbox(
@@ -560,7 +557,7 @@ object ProgramUsersTable:
 
           c.table.options.meta.map: meta =>
             val view    = c.value
-              .withOnMod(th => ctx.odbApi.updateUserGender(programUserId, th).runAsync)
+              .withOnMod(th => odbApi.updateUserGender(programUserId, th).runAsync)
             val canEdit = meta.canEditUserFields(cell.get)
 
             EnumOptionalDropdown[Gender](
@@ -585,7 +582,7 @@ object ProgramUsersTable:
 
           c.table.options.meta.map: meta =>
             val view    = c.value
-              .withOnMod(aff => ctx.odbApi.updateUserAffiliation(programUserId, aff).runAsync)
+              .withOnMod(aff => odbApi.updateUserAffiliation(programUserId, aff).runAsync)
             val canEdit = meta.canEditUserFields(cell.get)
 
             FormInputTextView(
@@ -609,7 +606,7 @@ object ProgramUsersTable:
               val programUserId = c.row.original.get.id
               val view          =
                 c.value.withOnMod: role =>
-                  ctx.odbApi.changeProgramUserRole(programUserId, role).runAsync
+                  odbApi.changeProgramUserRole(programUserId, role).runAsync
 
               EnumDropdownView(
                 id = NonEmptyString.unsafeFrom(s"$programUserId-role"),
@@ -629,7 +626,7 @@ object ProgramUsersTable:
 
           c.table.options.meta.map: meta =>
             val view = c.value
-              .withOnMod(hda => ctx.odbApi.updateUserHasDataAccess(programUserId, hda).runAsync)
+              .withOnMod(hda => odbApi.updateUserHasDataAccess(programUserId, hda).runAsync)
 
             Checkbox(
               id = s"$programUserId-has-data-access",
@@ -648,7 +645,7 @@ object ProgramUsersTable:
 
           c.table.options.meta.map: meta =>
             val view    = c.value
-              .withOnMod(co => ctx.odbApi.updateUserClassicalVisitor(programUserId, co).runAsync)
+              .withOnMod(co => odbApi.updateUserClassicalVisitor(programUserId, co).runAsync)
             val canEdit = meta.canEditUserFields(cell.get)
 
             Checkbox(
@@ -715,10 +712,10 @@ object ProgramUsersTable:
   private val component =
     ScalaFnComponent[ProgramUsersTable](props =>
       for {
-        ctx                <- useContext(AppContext.ctx)
+        _                  <- useGivenContext(AppContext)
         isActive           <- useStateView(IsActive(false))
         cols               <- useMemo(()): _ =>
-                                columns(using ctx)
+                                columns
         rows               <- useMemo(props.users.reuseByValue): users =>
                                 val rows =
                                   users.toListOfViews.filter(row => props.filterRoles.contains_(row.get.role))

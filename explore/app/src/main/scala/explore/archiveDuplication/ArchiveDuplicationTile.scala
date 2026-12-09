@@ -120,213 +120,210 @@ object ArchiveDuplicationTile
       import ArchiveDuplicationColumns.*
       import ArchiveDuplicationRow.*
 
-      useContext(AppContext.ctx).flatMap: ctx =>
-        import ctx.given
-
-        for
-          duplications     <- useStateView(Map.empty[Observation.Id, Pot[ArchiveDuplication]])
-          matches          <- useStateView(Map.empty[Observation.Id, Pot[List[ArchiveMatch]]])
-          columnVisibility <- useStateView(DefaultColumnVisibility)
-          headersLoaded    <- useStateView(false)
-          load              = loadHeaders(
-                                ctx.odbApi,
-                                props.programId,
-                                props.observations.keys,
-                                duplications.async,
-                                headersLoaded.async
-                              )
-          _                <- useEffectOnMount(load)
-          // A reconnection may have missed Ready events.
-          _                <- useEffectStreamOnMount(ctx.odbReconnections.evalMap(_ => load))
-          _                <- useEffectStreamResourceOnMount:
+      for
+        ctx              <- useGivenContext(AppContext)
+        duplications     <- useStateView(Map.empty[Observation.Id, Pot[ArchiveDuplication]])
+        matches          <- useStateView(Map.empty[Observation.Id, Pot[List[ArchiveMatch]]])
+        columnVisibility <- useStateView(DefaultColumnVisibility)
+        headersLoaded    <- useStateView(false)
+        load              = loadHeaders(
+                              ctx.odbApi,
+                              props.programId,
+                              props.observations.keys,
+                              duplications.async,
+                              headersLoaded.async
+                            )
+        _                <- useEffectOnMount(load)
+        // A reconnection may have missed Ready events.
+        _                <- useEffectStreamOnMount(ctx.odbReconnections.evalMap(_ => load))
+        _                <- useEffectStreamResourceOnMount:
+                              ctx.odbApi
+                                .obsCalcSubscription(props.programId)
+                                .map:
+                                  _.filter(_.newCalculationState.contains(CalculationState.Ready))
+                                    .evalMap: update =>
+                                      val obsId = update.observationId
+                                      ctx.odbApi
+                                        .observationArchiveDuplication(obsId)
+                                        .attempt
+                                        .flatMap:
+                                          case Right(Some(header)) =>
+                                            // A Search in flight outranks the stored header it
+                                            // is about to replace.
+                                            duplications.async.mod: current =>
+                                              if current.get(obsId).exists(_.isPending) then current
+                                              else current.updated(obsId, Pot(header))
+                                          // A row this tile cannot refresh is left as it stands
+                                          // rather than blanked: the stale snapshot on screen is
+                                          // more use than nothing.
+                                          case _                   => IO.unit
+        search            = ProgramArchiveDuplications(
+                              props.observations,
+                              props.targets,
+                              duplications.get,
+                              headersLoaded.get,
+                              props.readonly,
+                              props.proposalStatus
+                            )
+        // A ref rather than the state view: `onExpand` is captured by the memoized columns.
+        requested        <- useRef(Set.empty[Observation.Id])
+        // The mutation hands back the new result, so it is merged straight into local state: no
+        // refetch, no cache invalidation.
+        runSearch         = (obsId: Observation.Id) =>
+                              // Logged to tell we did a query
+                              ctx.logger.info(s"Requesting Archive Duplication Search for $obsId") >>
+                                duplications.async.mod(_.updated(obsId, Pot.pending)) >>
                                 ctx.odbApi
-                                  .obsCalcSubscription(props.programId)
-                                  .map:
-                                    _.filter(_.newCalculationState.contains(CalculationState.Ready))
-                                      .evalMap: update =>
-                                        val obsId = update.observationId
-                                        ctx.odbApi
-                                          .observationArchiveDuplication(obsId)
-                                          .attempt
-                                          .flatMap:
-                                            case Right(Some(header)) =>
-                                              // A Search in flight outranks the stored header it
-                                              // is about to replace.
-                                              duplications.async.mod: current =>
-                                                if current.get(obsId).exists(_.isPending) then current
-                                                else current.updated(obsId, Pot(header))
-                                            // A row this tile cannot refresh is left as it stands
-                                            // rather than blanked: the stale snapshot on screen is
-                                            // more use than nothing.
-                                            case _                   => IO.unit
-          search            = ProgramArchiveDuplications(
-                                props.observations,
-                                props.targets,
-                                duplications.get,
-                                headersLoaded.get,
-                                props.readonly,
-                                props.proposalStatus
-                              )
-          // A ref rather than the state view: `onExpand` is captured by the memoized columns.
-          requested        <- useRef(Set.empty[Observation.Id])
-          // The mutation hands back the new result, so it is merged straight into local state: no
-          // refetch, no cache invalidation.
-          runSearch         = (obsId: Observation.Id) =>
-                                // Logged to tell we did a query
-                                ctx.logger.info(s"Requesting Archive Duplication Search for $obsId") >>
-                                  duplications.async.mod(_.updated(obsId, Pot.pending)) >>
+                                  .refreshArchiveDuplication(obsId)
+                                  .attempt
+                                  .flatMap:
+                                    case Right(dupli) =>
+                                      ctx.logger.info(
+                                        s"Archive Duplication Search for $obsId returned ${dupli.state}" +
+                                          s" with ${dupli.matchCount.value} match(es)"
+                                      ) >>
+                                        duplications.async.mod(_.updated(obsId, Pot(dupli))) >>
+                                        matches.async.mod(_ - obsId) >>
+                                        requested.mod(_ - obsId).toAsync
+                                    case Left(t)      =>
+                                      ctx.logger.warn(t)(
+                                        s"Archive Duplication Search for $obsId failed"
+                                      ) >>
+                                        duplications.async.mod(_.updated(obsId, Pot.error(t)))
+        // Collapsing and re-expanding a row does not re-fetch.
+        onExpand          = (obsId: Observation.Id) =>
+                              val load: IO[Unit] =
+                                matches.async.mod(_.updated(obsId, Pot.pending)) >>
                                   ctx.odbApi
-                                    .refreshArchiveDuplication(obsId)
+                                    .observationArchiveMatches(obsId)
                                     .attempt
-                                    .flatMap:
-                                      case Right(dupli) =>
-                                        ctx.logger.info(
-                                          s"Archive Duplication Search for $obsId returned ${dupli.state}" +
-                                            s" with ${dupli.matchCount.value} match(es)"
-                                        ) >>
-                                          duplications.async.mod(_.updated(obsId, Pot(dupli))) >>
-                                          matches.async.mod(_ - obsId) >>
-                                          requested.mod(_ - obsId).toAsync
-                                      case Left(t)      =>
-                                        ctx.logger.warn(t)(
-                                          s"Archive Duplication Search for $obsId failed"
-                                        ) >>
-                                          duplications.async.mod(_.updated(obsId, Pot.error(t)))
-          // Collapsing and re-expanding a row does not re-fetch.
-          onExpand          = (obsId: Observation.Id) =>
-                                val load: IO[Unit] =
-                                  matches.async.mod(_.updated(obsId, Pot.pending)) >>
-                                    ctx.odbApi
-                                      .observationArchiveMatches(obsId)
-                                      .attempt
-                                      .flatMap: result =>
-                                        matches.async.mod:
-                                          _.updated(obsId, result.fold(Pot.error, Pot.apply))
-                                if requested.value.contains(obsId) then Callback.empty
-                                else requested.mod(_ + obsId) >> load.runAsyncAndForget
-          controls          =
-            ArchiveDuplicationControls(search.disabledReason, search.searchInFlight)
-          cols             <- useMemo(controls): ctrls =>
-                                columns(
-                                  props.programId,
-                                  ctx,
-                                  ctrls,
-                                  onExpand,
-                                  obsId => runSearch(obsId).runAsyncAndForget
+                                    .flatMap: result =>
+                                      matches.async.mod:
+                                        _.updated(obsId, result.fold(Pot.error, Pot.apply))
+                              if requested.value.contains(obsId) then Callback.empty
+                              else requested.mod(_ + obsId) >> load.runAsyncAndForget
+        controls          =
+          ArchiveDuplicationControls(search.disabledReason, search.searchInFlight)
+        cols             <- useMemo(controls): ctrls =>
+                              columns(
+                                props.programId,
+                                ctrls,
+                                onExpand,
+                                obsId => runSearch(obsId).runAsyncAndForget
+                              )
+        rows             <- useMemo((search.entries, matches.get)): (entries, matchCache) =>
+                              entries.map: entry =>
+                                Expandable(
+                                  ObsRow(entry),
+                                  ArchiveDuplicationRow.subRowsFor(entry, matchCache)
                                 )
-          rows             <- useMemo((search.entries, matches.get)): (entries, matchCache) =>
-                                entries.map: entry =>
-                                  Expandable(
-                                    ObsRow(entry),
-                                    ArchiveDuplicationRow.subRowsFor(entry, matchCache)
-                                  )
-          tableState       <- useMemo(columnVisibility.get): cv =>
-                                PartialTableState(columnVisibility = cv)
-          table            <- useReactTableWithStateStore:
-                                TableOptionsWithStateStore(
-                                  TableOptions(
-                                    cols,
-                                    rows,
-                                    enableExpanding = true,
-                                    autoResetExpanded = false,
-                                    getSubRows = (row, _) => row.subRows,
-                                    getRowId = (row, _, _) => RowId(row.value.rowId),
-                                    enableSorting = true,
-                                    enableColumnFilters = true,
-                                    state = tableState,
-                                    onColumnVisibilityChange = columnVisibility.handleTableUpdate
-                                  ),
-                                  TableStore(props.userId, TableId.ArchiveDuplication),
-                                  ColumnsExcludedFromVisibility
-                                )
-          _                <- useResetHiddenFilters(table, props.showFilters.get.value)
-          resizer          <- useResizeDetector
-        yield
-          val sweep: Callback =
-            (ctx.logger.info(
-              s"Sweeping Archive Duplication Search over ${search.sweepObservations.length}" +
-                s" observation(s), $MaxConcurrentSearches at a time"
-            ) >>
-              search.sweepObservations
-                .parTraverseN(MaxConcurrentSearches)(runSearch)
-                .void).runAsyncAndForget
+        tableState       <- useMemo(columnVisibility.get): cv =>
+                              PartialTableState(columnVisibility = cv)
+        table            <- useReactTableWithStateStore:
+                              TableOptionsWithStateStore(
+                                TableOptions(
+                                  cols,
+                                  rows,
+                                  enableExpanding = true,
+                                  autoResetExpanded = false,
+                                  getSubRows = (row, _) => row.subRows,
+                                  getRowId = (row, _, _) => RowId(row.value.rowId),
+                                  enableSorting = true,
+                                  enableColumnFilters = true,
+                                  state = tableState,
+                                  onColumnVisibilityChange = columnVisibility.handleTableUpdate
+                                ),
+                                TableStore(props.userId, TableId.ArchiveDuplication),
+                                ColumnsExcludedFromVisibility
+                              )
+        _                <- useResetHiddenFilters(table, props.showFilters.get.value)
+        resizer          <- useResizeDetector
+      yield
+        val sweep: Callback =
+          (ctx.logger.info(
+            s"Sweeping Archive Duplication Search over ${search.sweepObservations.length}" +
+              s" observation(s), $MaxConcurrentSearches at a time"
+          ) >>
+            search.sweepObservations
+              .parTraverseN(MaxConcurrentSearches)(runSearch)
+              .void).runAsyncAndForget
 
-          // Both kinds of wait the tile can be in: reading the stored results on open, and running
-          // a Search. They are told apart in the tooltip rather than by two different icons.
-          val busyIndicator: VdomNode =
-            val waitingFor: Option[String] =
-              if !search.headersLoaded then "Loading the stored Search results…".some
-              else if search.searchInFlight then "Searching the archive…".some
-              else none
-            waitingFor.fold(EmptyVdom): content =>
-              <.span(Icons.Spinner.withSpin(true)).withTooltip(content = content)
+        // Both kinds of wait the tile can be in: reading the stored results on open, and running
+        // a Search. They are told apart in the tooltip rather than by two different icons.
+        val busyIndicator: VdomNode =
+          val waitingFor: Option[String] =
+            if !search.headersLoaded then "Loading the stored Search results…".some
+            else if search.searchInFlight then "Searching the archive…".some
+            else none
+          waitingFor.fold(EmptyVdom): content =>
+            <.span(Icons.Spinner.withSpin(true)).withTooltip(content = content)
 
-          val helpIcon: VdomNode = HelpIcon("overview/archive-duplication.md".refined)
+        val helpIcon: VdomNode = HelpIcon("overview/archive-duplication.md".refined)
 
-          val title: VdomNode =
-            if tileSize === TileSizeState.Minimized then
-              React.Fragment(
-                if search.headersLoaded then <.span(s"(${search.withMatchesCount})") else EmptyVdom,
-                helpIcon
-              )
-            else
-              React.Fragment(
-                helpIcon,
-                <.span(ExploreStyles.TableSelectionToolbar)(
-                  <.span(s"${search.withMatchesCount} of ${search.entries.length} with matches"),
-                  busyIndicator,
-                  Button(
-                    size = Button.Size.Small,
-                    // The sweep runs several observations at a time and each one takes seconds, so
-                    // the button says it is working rather than only going disabled.
-                    icon =
-                      if search.searchInFlight then Icons.Spinner.withSpin(true)
-                      else Icons.ListCheck,
-                    label =
-                      if search.sweepObservations.isEmpty then "Run check"
-                      else s"Run check (${search.sweepObservations.length})",
-                    disabled = search.sweepState.disabled,
-                    tooltip = search.sweepState.tooltip,
-                    onClick = sweep
-                  ).compact,
-                  Button(
-                    size = Button.Size.Small,
-                    icon = Icons.Filter,
-                    severity =
-                      if props.showFilters.get.value then Button.Severity.Primary
-                      else Button.Severity.Secondary,
-                    onClick = props.showFilters.mod(_.flip),
-                    tooltip = "Toggle column filters"
-                  ).compact
-                ),
-                ColumnSelectorInTitle(SelectableColumnNames, columnVisibility)
-              )
-
-          val notApplicableNote: VdomNode =
-            if search.notApplicable.isEmpty then EmptyVdom
-            else
-              <.div(
-                s"${search.notApplicable.length} observation(s) cannot be checked against the archive."
-              ).withTooltip(content = search.notApplicable.map(_.displayLabel).mkString(", "))
-
-          val body: VdomNode =
+        val title: VdomNode =
+          if tileSize === TileSizeState.Minimized then
             React.Fragment(
-              notApplicableNote,
-              <.div(ExploreStyles.ArchiveDuplicationTable)(
-                PrimeAutoHeightVirtualizedTable(
-                  table,
-                  _ => 32.toPx,
-                  striped = true,
-                  compact = Compact.Very,
-                  containerRef = resizer.ref,
-                  tableMod = ExploreStyles.ExploreTable,
-                  columnFilterRenderer =
-                    if props.showFilters.get.value then FilterMethod.render else _ => EmptyVdom,
-                  headerCellMod = _ => ExploreStyles.StickyHeader,
-                  emptyMessage = <.div("No observations to check against the archive.")
-                )
-              )
+              if search.headersLoaded then <.span(s"(${search.withMatchesCount})") else EmptyVdom,
+              helpIcon
+            )
+          else
+            React.Fragment(
+              helpIcon,
+              <.span(ExploreStyles.TableSelectionToolbar)(
+                <.span(s"${search.withMatchesCount} of ${search.entries.length} with matches"),
+                busyIndicator,
+                Button(
+                  size = Button.Size.Small,
+                  // The sweep runs several observations at a time and each one takes seconds, so
+                  // the button says it is working rather than only going disabled.
+                  icon =
+                    if search.searchInFlight then Icons.Spinner.withSpin(true)
+                    else Icons.ListCheck,
+                  label =
+                    if search.sweepObservations.isEmpty then "Run check"
+                    else s"Run check (${search.sweepObservations.length})",
+                  disabled = search.sweepState.disabled,
+                  tooltip = search.sweepState.tooltip,
+                  onClick = sweep
+                ).compact,
+                Button(
+                  size = Button.Size.Small,
+                  icon = Icons.Filter,
+                  severity =
+                    if props.showFilters.get.value then Button.Severity.Primary
+                    else Button.Severity.Secondary,
+                  onClick = props.showFilters.mod(_.flip),
+                  tooltip = "Toggle column filters"
+                ).compact
+              ),
+              ColumnSelectorInTitle(SelectableColumnNames, columnVisibility)
             )
 
-          TileContents(title, body)
+        val notApplicableNote: VdomNode =
+          if search.notApplicable.isEmpty then EmptyVdom
+          else
+            <.div(
+              s"${search.notApplicable.length} observation(s) cannot be checked against the archive."
+            ).withTooltip(content = search.notApplicable.map(_.displayLabel).mkString(", "))
+
+        val body: VdomNode =
+          React.Fragment(
+            notApplicableNote,
+            <.div(ExploreStyles.ArchiveDuplicationTable)(
+              PrimeAutoHeightVirtualizedTable(
+                table,
+                _ => 32.toPx,
+                striped = true,
+                compact = Compact.Very,
+                containerRef = resizer.ref,
+                tableMod = ExploreStyles.ExploreTable,
+                columnFilterRenderer =
+                  if props.showFilters.get.value then FilterMethod.render else _ => EmptyVdom,
+                headerCellMod = _ => ExploreStyles.StickyHeader,
+                emptyMessage = <.div("No observations to check against the archive.")
+              )
+            )
+          )
+
+        TileContents(title, body)
     })

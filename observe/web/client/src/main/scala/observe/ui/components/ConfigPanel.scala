@@ -6,6 +6,7 @@ package observe.ui.components
 import cats.syntax.all.*
 import coulomb.integrations.cats.all.given
 import crystal.react.*
+import crystal.react.hooks.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.SkyBackground
@@ -39,11 +40,9 @@ case class ConfigPanel(
 object ConfigPanel
     extends ReactFnComponent[ConfigPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         configApi <- useContext(ConfigApi.ctx)
       yield
-        import ctx.given
-
         val iq: View[Option[ImageQuality]] =
           props.conditions
             .zoom(CurrentConditions.iq)

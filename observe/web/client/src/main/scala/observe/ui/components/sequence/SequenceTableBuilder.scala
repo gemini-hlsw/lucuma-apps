@@ -87,7 +87,7 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
     ScalaFnComponent[Props]: props =>
       for
         resize                        <- useResizeDetector
-        ctx                           <- useContext(AppContext.ctx)
+        _                             <- useGivenContext(AppContext)
         sequenceApi                   <- useContext(SequenceApi.ctx)
         visitsData                    <-
           useMemo(
@@ -99,7 +99,6 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
             visitsSequences(_, _, _)
         visits                         = visitsData.map(_._1)
         editContexts                  <-
-          import ctx.given
           useEditContexts(
             props.isEditEnabled,
             props.isStepOngoing,
@@ -133,7 +132,6 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
              emptyColumnIds
             )
           ):
-            import ctx.given
             columnDefs(_, _, _, _, _, _)
         nextScienceIndex               = visitsData.map(_._2)
         acquisitionPromptClicked      <- useStateViewWithReuse(none[SequenceType])
@@ -174,8 +172,6 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
               isEditEnabled,
               editingTypes
             ) =>
-              import ctx.given
-
               // Alert position is right after currently executing atom.
               val alertPosition: NonNegInt = NonNegInt.unsafeFrom(acquisitionSteps.length)
 
@@ -246,10 +242,8 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
                 editContexts,
                 props.maskName,
                 DatasetQaBulkEdit(
-                  datasetIdsInFlight.get, {
-                    import ctx.given
-                    onDatasetsQaChange(props.visits, datasetIdsInFlight)
-                  }
+                  datasetIdsInFlight.get,
+                  onDatasetsQaChange(props.visits, datasetIdsInFlight)
                 ),
                 props.ghostResolutionMode,
                 props.gnirsWellDepth,
@@ -262,8 +256,6 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
         smartGcalMenuRef              <- usePopupMenuRef
         smartGcalItems                <-
           useMemo(props.obsId): obsId =>
-            import ctx.given
-
             Enumerated[SmartGcalType].all.map: smartGcalType =>
               MenuItem.Item(
                 label = smartGcalType.shortName,
@@ -324,8 +316,6 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
             .sortBy(_.toString)
         _                             <- // Inserted steps are flashed once their rows render, then forgotten.
           useEffectWithDeps(renderedInsertedSteps): stepIds =>
-            import ctx.given
-
             Callback.when(stepIds.nonEmpty):
               (IO.sleep(InsertedStepFlashDuration) >>
                 odbQueryApi.clearInsertedSteps(props.obsId, stepIds.toSet)).runAsync

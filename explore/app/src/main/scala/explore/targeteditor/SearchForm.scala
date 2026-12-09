@@ -49,7 +49,7 @@ case class SearchForm(
 object SearchForm
     extends ReactFnComponent[SearchForm](props =>
       for
-        ctx              <- useContext(AppContext.ctx)
+        _                <- useGivenContext(AppContext)
         term             <- useStateView(props.targetName.get)
         enabled          <- useState(true)
         error            <- useState(none[NonEmptyString])
@@ -67,8 +67,6 @@ object SearchForm
         singleEffect     <- useSingleEffect
         searchPopupState <- useStateView(PopupState.Closed)
       yield
-        import ctx.given
-
         val searchComplete: Callback = props.searching.mod(_ - props.id)
 
         def onKeyPress = (e: ReactKeyboardEvent) =>

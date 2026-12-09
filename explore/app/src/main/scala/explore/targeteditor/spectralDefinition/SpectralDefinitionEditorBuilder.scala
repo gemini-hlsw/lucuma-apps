@@ -80,7 +80,7 @@ private abstract class SpectralDefinitionEditorBuilder[
 
   protected[spectralDefinition] val component = ScalaFnComponent[Props]: props =>
     for
-      ctx                   <- useContext(AppContext.ctx)
+      ctx                   <- useGivenContext(AppContext)
       given Logger[IO]       = ctx.logger
       currentSedType         = currentType(props.spectralDefinition.get)
       sedType               <- useStateView(currentSedType)

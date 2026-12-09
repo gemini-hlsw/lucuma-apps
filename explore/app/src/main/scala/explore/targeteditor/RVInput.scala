@@ -63,7 +63,7 @@ object RVInput {
 
   protected val component = ScalaFnComponent[Props]: props =>
     for {
-      ctx    <- useContext(AppContext.ctx)
+      _      <- useGivenContext(AppContext)
       rvView <- useStateView(defaultLOS(props)) // Start with default
       _      <- useEffectWithDeps((props.targetId, props.userId)): (tid, _) =>
                   // Check cache first, then database
@@ -73,16 +73,12 @@ object RVInput {
                     case Some(los) =>
                       rvView.set(los)
                     case _         =>
-                      import ctx.given
-
                       UserPreferencesQueries.TargetPreferences
                         .queryLineOfSightMotion(props.userId, tid)
                         .runAsyncAndThen: p =>
                           val los = p.toOption.flatten.getOrElse(defaultLOS(props))
                           rvView.set(los)
     } yield
-      import ctx.given
-
       // Create a wrapped view that calls our save function when changed
       val losView = rvView.withOnMod: v =>
         props.preferences

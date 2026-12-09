@@ -110,7 +110,7 @@ object GroupEditBody
           .undoableView(lens, a => odbApi.updateGroup(group.get.id, prop(a)))
 
       for
-        ctx            <- useContext(AppContext.ctx)
+        ctx            <- useGivenContext(AppContext)
         editType       <- useStateView:
                             if props.group.get.isAnd then GroupEditType.And else GroupEditType.Or
         minIntervalV   <- useStateView(props.group.get.minimumInterval)
@@ -487,6 +487,5 @@ object GroupEditTitle
           ")"
         )
 
-      for ctx <- useContext(AppContext.ctx)
-      yield makeTitle(props.group.get, props.timeEstimateRange, props.elementsLength)
+      makeTitle(props.group.get, props.timeEstimateRange, props.elementsLength)
     )

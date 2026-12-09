@@ -124,7 +124,7 @@ object ObservationSyncer
           .toOptionView
 
       for
-        ctx                    <- useContext(AppContext.ctx)
+        ctx                    <- useGivenContext(AppContext)
         sequenceApi            <- useContext(SequenceApi.ctx)
         odbQueryApi            <- useContext(ODBQueryApi.ctx)
         subscribedObservations <- useRef(Map.empty[Observation.Id, IO[Unit]]) // Cancel effects
@@ -132,8 +132,6 @@ object ObservationSyncer
           useEffectWithDeps(
             (props.loadedObservations.get.readyObsIds, props.readyObservationsMap.nonEmpty)
           ): (readyObsIds, obsListReady) =>
-            import ctx.given
-
             // Don't start sequence queries until the obs list is loaded so that calibration roles
             // are known and ITC is requested correctly.
             if !obsListReady then IO.unit
@@ -176,8 +174,6 @@ object ObservationSyncer
           useEffectWhenDepsReadyOrChange(odbConnectionStatus.toPot):
             // On reconnect, reset and refresh all sequences and visits.
             case PersistentClientStatus.Connected =>
-              import ctx.given
-
               props.loadedObservations.get.readyObsIds.toList.parTraverse_ : obsId =>
                 loadedObsView(obsId)
                   .fold(IO.unit): obsView =>

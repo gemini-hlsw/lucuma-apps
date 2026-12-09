@@ -528,12 +528,10 @@ object NightPlot:
     val end: Instant   = props.options.get.maxInstant
 
     for {
-      ctx                 <- useContext(AppContext.ctx)
+      _                   <- useGivenContext(AppContext)
       trackingMapPot      <-
         useEffectResultWithDeps(props.plotData, props.options.get.date, props.options.get.site):
-          (plotData, date, site) =>
-            import ctx.given
-            trackingForAllPlotData(plotData, date, site)
+          (plotData, date, site) => trackingForAllPlotData(plotData, date, site)
       chartAndMoonDataPot <-
         useMemo((props.options.get.site, trackingMapPot.value, start, end)):
           (site, trackingMapPot, start, end) =>

@@ -15,6 +15,7 @@ import explore.ObsGroupHelper
 import explore.components.ActionButtons
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.AttachmentList
 import explore.model.DismissedWarnings
 import explore.model.Focused
@@ -287,9 +288,8 @@ object ObsTree:
     ScalaFnComponent[Props]: props =>
       // refocus if current focus ceases to exist
       inline def refocus(
-        prevGroupInfo: UseRef[Option[(Option[Group.Id], NonNegShort)]],
-        ctx:           AppContext[IO]
-      ): HookResult[Unit] =
+        prevGroupInfo: UseRef[Option[(Option[Group.Id], NonNegShort)]]
+      )(using AppRouter): HookResult[Unit] =
         useEffectWithDeps((props.focusedObsOrGroup, props.observations.get, props.groups.get)):
           (focusedObsOrGroup, obsList, groupList) =>
             focusedObsOrGroup.fold(prevGroupInfo.set(none)): elemId =>
@@ -311,15 +311,15 @@ object ObsTree:
                     newElement.flatMap(e => props.groupInfo(e.id))
                   >>
                     newElement
-                      .fold(focusObs(props.programId, none, ctx)):
+                      .fold(focusObs(props.programId, none)):
                         _.fold(
-                          obs => focusObs(props.programId, obs.id.some, ctx),
-                          group => focusGroup(props.programId, group.id.some, ctx)
+                          obs => focusObs(props.programId, obs.id.some),
+                          group => focusGroup(props.programId, group.id.some)
                         )
                 case _                   => Callback.empty
 
       for
-        ctx               <- useContext(AppContext.ctx)
+        ctx               <- useGivenContext(AppContext)
         // We use shadowRefs to avoid capture in the drag-and-drop handlers
         obsAndGroupsRef   <- useShadowRef(props.observationsAndGroups)
         groupsChildrenRef <- useShadowRef(props.groupsChildren)
@@ -329,7 +329,7 @@ object ObsTree:
         // Saved index into the observation tree
         prevGroupInfo     <- useRef(props.focusedGroupInfo)
         // refocus if current focus ceases to exist
-        _                 <- refocus(prevGroupInfo, ctx)
+        _                 <- refocus(prevGroupInfo)
         adding            <- useStateView(AddingObservation(false))
         // The observation, as it was when Duplicate was pressed, waiting for a Sequence Copy choice
         duplicating       <- useStateView(none[Observation])
@@ -354,15 +354,12 @@ object ObsTree:
                                  scrollIntoViewIfRendered(id).flatMap: scrolled =>
                                    pendingScroll.set(none).when_(scrolled)
       yield
-        import ctx.given
-
         def duplicate(obs: Observation, sequenceCopy: CloneSequenceMode): Callback =
           cloneObs(
             props.programId,
             List(obs.id),
             props.resolveGroupId(obs.groupId), // Clone to the same group
             props.observations,
-            ctx,
             sequenceCopy
           ).switching(adding.async, AddingObservation(_))
             .withToastDuring(s"Duplicating obs ${obs.id}")
@@ -374,8 +371,7 @@ object ObsTree:
             group,
             sequenceCopy,
             props.observationsAndGroups,
-            adding,
-            ctx
+            adding
           ).runAsync
 
         // Ignored while another insert or duplicate is running.
@@ -468,7 +464,7 @@ object ObsTree:
           ObsActions
             .groupExistence(
               groupId,
-              gid => focusGroup(props.programId, gid.some, ctx)
+              gid => focusGroup(props.programId, gid.some)
             )
             .set(props.groups)(none)
             .showToastCB(s"Deleted group ${groupId.shortName}")
@@ -491,14 +487,14 @@ object ObsTree:
             val badge =
               <.a(
                 ^.id   := s"obs-list-${obs.id}",
-                ^.href := ctx.pageUrl(
+                ^.href := ctx.router.pageUrl(
                   (AppTab.Observations,
                    props.programId,
                    Focused.singleObs(obs.id, props.focusedTargetId)
                   ).some
                 ),
                 ExploreStyles.ObsItem |+| ExploreStyles.SelectedObsItem.when_(selected),
-                ^.onClick ==> linkOverride(focusObs(props.programId, obs.id.some, ctx))
+                ^.onClick ==> linkOverride(focusObs(props.programId, obs.id.some))
               )(
                 ObsBadge(
                   obs,
@@ -583,9 +579,9 @@ object ObsTree:
                 props.groupWarnings.get(group.id),
                 selected = props.focusedGroupId.contains_(group.id),
                 onClickCB = linkOverride:
-                  focusGroup(props.programId, group.id.some, ctx)
+                  focusGroup(props.programId, group.id.some)
                 ,
-                href = ctx.pageUrl:
+                href = ctx.router.pageUrl:
                   (AppTab.Observations, props.programId, Focused.group(group.id)).some
                 ,
                 deleteCB = deleteGroup(group.id),
@@ -692,8 +688,7 @@ object ObsTree:
                           props.programId,
                           props.resolvedActiveGroupId, // Set the active group as the new obs parent if it is selected
                           props.observations,
-                          adding,
-                          ctx
+                          adding
                         ).runAsync *> expandFocusedGroup
                       ).withMods(testId := "explore-obs-tree-add-obs").mini.compact,
                       Button(
@@ -711,8 +706,7 @@ object ObsTree:
                           props.programId,
                           props.resolvedActiveGroupId, // Set the active group as the new group parent if it is selected
                           props.groups,
-                          adding,
-                          ctx
+                          adding
                         ).runAsync *> expandFocusedGroup
                       ).mini.compact,
                       Button(
@@ -726,8 +720,7 @@ object ObsTree:
                           props.programId,
                           props.resolvedActiveGroupId,
                           props.observations,
-                          adding,
-                          ctx
+                          adding
                         ).runAsync *> expandFocusedGroup
                       ).withMods(
                         testId := "explore-obs-tree-add-daytime-cal",
@@ -775,7 +768,7 @@ object ObsTree:
                   severity = Button.Severity.Secondary,
                   icon = Icons.ListIcon,
                   label = "Observations Summary",
-                  onClick = focusObs(props.programId, none, ctx) >> props.setSummaryPanel,
+                  onClick = focusObs(props.programId, none) >> props.setSummaryPanel,
                   clazz = ExploreStyles.ButtonSummary
                 )
               ),

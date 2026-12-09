@@ -17,20 +17,7 @@ import lucuma.react.primereact.tooltip.*
 import observe.model.Observation
 import observe.ui.Icons
 import observe.ui.ObserveStyles
-import observe.ui.model.AppContext
 import observe.ui.model.RootModel
-import org.typelevel.log4cats.Logger
-
-// TODO See if this can be generalized to any number of hooks
-def usingContext[F[_], P, T](fn: Logger[F] ?=> P => T): (P, AppContext[F]) => T =
-  (props, ctx) =>
-    import ctx.given
-    fn(props)
-
-// def usingContext[F[_],P, H1, T](fn: Logger[F] ?=> (P, H1) => T): (P, AppContext[F], H1) => T =
-//   (props, ctx, h1) =>
-//     import ctx.given
-//     fn(props, h1)
 
 val DefaultTooltipOptions =
   TooltipOptions(position = Tooltip.Position.Top, showDelay = 100, autoHide = false)

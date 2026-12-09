@@ -13,7 +13,6 @@ import eu.timepit.refined.types.string.NonEmptyString
 import explore.common.Aligner
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
-import explore.model.AppContext
 import explore.model.Observation
 import explore.model.display.given
 import explore.model.enums.WavelengthUnits
@@ -50,9 +49,7 @@ case class AlienVisitorConfigPanel(
 
 object AlienVisitorConfigPanel
     extends ReactFnComponent[AlienVisitorConfigPanel](props =>
-      for
-        ctx       <- useContext(AppContext.ctx)
-        editState <- useStateView(ConfigEditState.View)
+      for editState <- useStateView(ConfigEditState.View)
       yield
 
         val mode        = props.observingMode.get

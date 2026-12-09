@@ -146,7 +146,7 @@ object ObservationTargetsEditorTile
     extends TileComponent[ObservationTargetsEditorTile](
       { (props, tileSize) =>
         for
-          ctx                 <- useContext(AppContext.ctx)
+          _                   <- useGivenContext(AppContext)
           columnVisibility    <- useStateView(TargetColumns.DefaultVisibility)
           // obsEditInfo <- useStateView[Option[ObsIdSetEditInfo]](none)
           adding              <- useStateView(AreAdding(false))
@@ -179,7 +179,7 @@ object ObservationTargetsEditorTile
                                    distinctSite.value,
                                    props.obsTime.get,
                                    props.obsConf.explicitBase
-                                 )(ctx)
+                                 )
           defaultObsTime       = props.defaultObsTime.getOrElse(ownDefaultObsTime)
           ownPositions        <- useObsPositions(
                                    obsTargets.value.filter(_ => props.positions.isEmpty),
@@ -187,7 +187,7 @@ object ObservationTargetsEditorTile
                                    defaultObsTime.toOption,
                                    props.obsConf.targetViz.some,
                                    props.obsConf.explicitBase
-                                 )(ctx)
+                                 )
           _                   <- useLayoutEffectWithDeps(
                                    (targetIds.value.toList, props.focusedTargetId, props.prefTargetId)
                                  ): (allTargetIds, focusedTargetId, preferredTargetOpt) =>
@@ -237,8 +237,6 @@ object ObservationTargetsEditorTile
                                  ): coords =>
                                    skySelected.set(None).whenA(coords.exists(_.isEmpty))
         yield
-          import ctx.given
-
           // The effective instant to display; start of day while the default time loads
           val obsTime: Instant = defaultObsTime.toOption.getOrElse(obsTimeOrDefault(none))
 

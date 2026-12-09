@@ -55,14 +55,12 @@ object TimeCorrectionsForm:
 
   private val component = ScalaFnComponent[TimeCorrectionsForm]: props =>
     for
-      ctx      <- useContext(AppContext.ctx)
+      ctx      <- useGivenContext(AppContext)
       op       <- useStateView(TimeChargeCorrection.Op.Subtract)
       amount   <- useStateView(TimeSpan.Zero)
       comment  <- useStateView(none[NonEmptyString])
       applying <- useStateView(false)
     yield
-      import ctx.given
-
       val visit: Option[Visit.Id] =
         props.selectedVisit.get.filter(props.visitIds.contains).orElse(props.visitIds.headOption)
 

@@ -88,7 +88,7 @@ object ProgramNotesTile
         )
 
       for {
-        ctx        <- useContext(AppContext.ctx)
+        _          <- useGivenContext(AppContext)
         selectedId <- useStateView[Option[ProgramNote.Id]](none)
         busy       <- useStateView(IsActive(false))
         noteViews  <- useMemo(props.notes.get): _ =>
@@ -102,8 +102,6 @@ object ProgramNotesTile
                             else optId.set(none)
                           )
       } yield
-        import ctx.given
-
         def createProgramNote(title: NonEmptyString): IO[Unit] =
           createProgramNoteAction(props.programId, title)(props.notes)
             .flatMap: (id, _) =>

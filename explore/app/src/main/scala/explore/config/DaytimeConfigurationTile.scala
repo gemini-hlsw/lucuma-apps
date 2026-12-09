@@ -7,6 +7,7 @@ import cats.effect.IO
 import cats.syntax.all.*
 import clue.data.syntax.*
 import crystal.react.View
+import crystal.react.hooks.*
 import crystal.react.syntax.all.*
 import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.string.NonEmptyString
@@ -99,11 +100,9 @@ object DaytimeConfigurationTile
         some[ObservingMode].andThen(ObservingMode.daytimeCalibration)
 
       for
-        ctx      <- useContext(AppContext.ctx)
+        ctx      <- useGivenContext(AppContext)
         inFlight <- useRef(InFlight.Idle)
       yield
-        import ctx.given
-
         val subtitleView: View[Option[NonEmptyString]] =
           props.subtitle
             .undoableView(Iso.id[Option[NonEmptyString]].asLens)

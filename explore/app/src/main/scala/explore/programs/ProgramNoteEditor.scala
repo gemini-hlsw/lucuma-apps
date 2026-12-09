@@ -5,6 +5,7 @@ package explore.programs
 
 import cats.syntax.all.*
 import clue.data.syntax.*
+import crystal.react.hooks.*
 import eu.timepit.refined.cats.given
 import explore.common.Aligner
 import explore.components.MarkdownEditor
@@ -35,7 +36,7 @@ final case class ProgramNoteEditor(
 object ProgramNoteEditor
     extends ReactFnComponent[ProgramNoteEditor](props =>
       for {
-        ctx      <- useContext(AppContext.ctx)
+        ctx      <- useGivenContext(AppContext)
         inputRef <- useRefToVdom[dom.HTMLInputElement]
         _        <- useEffectWithDeps((props.note.get.id, inputRef)): (_, ref) =>
                       ref.get

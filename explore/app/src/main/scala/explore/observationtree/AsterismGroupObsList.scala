@@ -12,6 +12,7 @@ import explore.actions.ObservationInsertAction
 import explore.components.ActionButtons
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.AsterismGroup
 import explore.model.AsterismGroupList
 import explore.model.DismissedWarnings
@@ -28,6 +29,7 @@ import explore.model.TargetList
 import explore.model.TargetWithObs
 import explore.model.enums.AppTab
 import explore.model.syntax.all.*
+import explore.services.OdbAsterismApi
 import explore.services.OdbObservationApi
 import explore.services.OdbTargetApi
 import explore.targets.TargetAddDeleteActions
@@ -193,17 +195,14 @@ object AsterismGroupObsList:
 
   private def onDrop(
     props:   Props,
-    ctx:     AppContext[IO],
     obsId:   Observation.Id,
     destIds: ObsIdSet
-  ): Callback =
-    import ctx.given
-
+  )(using router: AppRouter)(using ToastCtx[IO], OdbAsterismApi[IO], Logger[IO]): Callback =
     def setObsSet(obsIds: ObsIdSet): Callback =
       // if focused is empty, we're looking at the target summary table and don't want to
       // switch to editing because of drag and drop
       if (props.focused.isEmpty) Callback.empty
-      else ctx.pushPage((AppTab.Targets, props.programId, Focused(obsIds.some)).some)
+      else router.pushPage((AppTab.Targets, props.programId, Focused(obsIds.some)).some)
 
     val draggedIds: ObsIdSet = props.draggedObsIds(obsId)
 
@@ -276,7 +275,7 @@ object AsterismGroupObsList:
 
   private val component = ScalaFnComponent[Props]: props =>
     for {
-      ctx               <- useContext(AppContext.ctx)
+      ctx               <- useGivenContext(AppContext)
       // The drop handler is registered once on mount, the ref gives it the current props.
       propsRef          <- useShadowRef(props)
       preview           <- useDragPreview[Observation.Id, ObsIdSet]:
@@ -286,7 +285,7 @@ object AsterismGroupObsList:
                              onDrop = payload =>
                                payload.location.current.dropTargets.headOption.foldMap: target =>
                                  propsRef.get.flatMap:
-                                   onDrop(_, ctx, payload.source.data.value, target.data.value)
+                                   onDrop(_, payload.source.data.value, target.data.value)
                              ,
                              dragOverUpdates = DragOverUpdates.OnDropTargetChange
                            )
@@ -296,7 +295,7 @@ object AsterismGroupObsList:
       duplicating       <- useStateView(none[(Observation, ObsIdSet)])
       _                 <- useEffectOnMount:
                              def replacePage(focused: Focused): Callback =
-                               ctx.replacePage((AppTab.Targets, props.programId, focused).some)
+                               ctx.router.replacePage((AppTab.Targets, props.programId, focused).some)
 
                              val obsMissing: Boolean =
                                props.focused.obsSet.nonEmpty && props.selectedAsterismGroup.isEmpty
@@ -327,8 +326,6 @@ object AsterismGroupObsList:
                                _ <- cleanupExpandedIds
                              yield ()
     } yield
-      import ctx.given
-
       val observations: ObservationList =
         props.programSummaries.get.observations
 
@@ -360,7 +357,7 @@ object AsterismGroupObsList:
         props.focused.obsSet.exists(_.contains(obsId))
 
       def setFocused(focused: Focused): Callback =
-        ctx.pushPage((AppTab.Targets, props.programId, focused).some)
+        ctx.router.pushPage((AppTab.Targets, props.programId, focused).some)
 
       def selectObsOrSummary(oObsId: Option[Observation.Id]): Callback =
         oObsId.fold(setFocused(Focused.None))(obsId => setFocused(Focused.singleObs(obsId)))
@@ -379,8 +376,7 @@ object AsterismGroupObsList:
           props.programSummaries.get.groups,
           focusClone =
             newObsId => props.expandedIds.mod(_ + groupObsIds.add(newObsId)) >> focusObs(newObsId),
-          onRemoved = props.expandedIds.mod(_ + groupObsIds) >> focusObs(obs.id),
-          ctx
+          onRemoved = props.expandedIds.mod(_ + groupObsIds) >> focusObs(obs.id)
         ).switching(addingTargetOrObs.async, AddingTargetOrObs(_)).runAsync
 
       val sequenceCopyDialog: VdomNode =
@@ -516,8 +512,7 @@ object AsterismGroupObsList:
             ),
             onCtrlClick = _ => handleCtrlClick(obs.id, obsIds),
             hasBlindOffset = obs.hasBlindOffset,
-            dragged = draggedIds.exists(_.contains(obs.id)),
-            ctx = ctx
+            dragged = draggedIds.exists(_.contains(obs.id))
           )(obs)
 
         // Drop handlers are registered once on mount, so the key covers everything they capture.
@@ -533,7 +528,7 @@ object AsterismGroupObsList:
           )(
             ^.draggable := false, // The anchor must not be natively draggable
             ^.cursor.pointer,
-            ^.href      := ctx.pageUrl((AppTab.Targets, props.programId, clickFocus).some),
+            ^.href      := ctx.router.pageUrl((AppTab.Targets, props.programId, clickFocus).some),
             ^.onClick ==> { (e: ReactEvent) =>
               e.preventDefaultCB *> e.stopPropagationCB *> setFocused(clickFocus)
             }
@@ -612,10 +607,11 @@ object AsterismGroupObsList:
           <.div(
             Button(
               severity = Button.Severity.Secondary,
-              onClick =
-                ctx.pushPage((AppTab.Targets, props.programId, props.focused.withoutObsSet).some) *>
-                  props.focusTargetId(None) *>
-                  props.selectSummaryTargets(props.focused.target.toList),
+              onClick = ctx.router.pushPage(
+                (AppTab.Targets, props.programId, props.focused.withoutObsSet).some
+              ) *>
+                props.focusTargetId(None) *>
+                props.selectSummaryTargets(props.focused.target.toList),
               clazz = ExploreStyles.ButtonSummary
             )(
               Icons.ListIcon.withClass(ExploreStyles.PaddedRightIcon),

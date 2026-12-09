@@ -6,6 +6,7 @@ package observe.ui.components
 import cats.syntax.all.*
 import crystal.*
 import crystal.react.*
+import crystal.react.hooks.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.SequenceType
@@ -64,11 +65,9 @@ private def renderCheck(check: UserPrompt.SeqCheck): VdomNode =
 object ChecksOverrideDialog
     extends ReactFnComponent[ChecksOverrideDialog](props =>
       for
-        ctx         <- useContext(AppContext.ctx)
+        _           <- useGivenContext(AppContext)
         sequenceApi <- useContext(SequenceApi.ctx)
       yield
-        import ctx.given
-
         val current: Option[UserPrompt.ChecksOverride] = props.prompts.get.headOption
 
         val dismiss: Callback = props.prompts.mod(_.drop(1))

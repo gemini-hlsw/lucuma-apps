@@ -155,7 +155,7 @@ object TargetSelectionPopup:
 
   private val component = ScalaFnComponent[Props]: props =>
     for
-      ctx            <- useContext(AppContext.ctx)
+      _              <- useGivenContext(AppContext)
       inputValue     <- useStateView(props.initialSearch.map(_.value).orEmpty)
       targetType     <- useStateView(props.initialTargetType)
       sources         = props.targetSources(targetType.get).getOrElse(props.defaultTargetSources)
@@ -181,7 +181,6 @@ object TargetSelectionPopup:
       cleanResults    = selectedTarget.set(none) >> results.set(SortedMap.empty)
       cleanState      = inputValue.set("") >> searching.set(SearchingState.Idle) >> cleanResults
       _              <- useEffectWithDeps(props.popupState.get.value): isOpen =>
-                          import ctx.given
                           cleanState >> props.initialSearch
                             .map: name =>
                               inputValue.set(name.value) >>
@@ -192,8 +191,6 @@ object TargetSelectionPopup:
                             .orEmpty
                             .when_(isOpen)
     yield
-      import ctx.given
-
       def searchName(targetType: TargetType, name: String): IO[Unit] =
         cleanResults.toAsync >>
           search(name, props.targetSources(targetType).get, results, selectedTarget, searching)

@@ -141,7 +141,7 @@ object ProposalPdfSummaryTile
       )
 
       for
-        ctx    <- useContext(AppContext.ctx)
+        ctx    <- useGivenContext(AppContext)
         client <- useMemo(props.authToken)(token => OdbRestClient[IO](ctx.odbRestURI, token))
         urlMap <- useStateView[UrlMap](Map.empty)
         cols   <- useMemo(())(_ => columns)
@@ -150,7 +150,6 @@ object ProposalPdfSummaryTile
         rows   <- useMemo((props.attachments.reuseByValue, splits)): (v, s) =>
                     ProposalSummaries.of(v.get, s.value)
         _      <- useEffectWithDeps(rows): summaries =>
-                    import ctx.given
                     val current = summaries.value.map(_.toMapKey).toSet
                     val added   = current.filterNot(urlMap.get.contains).toList
                     val reset   = urlMap.mod(m =>
@@ -173,8 +172,6 @@ object ProposalPdfSummaryTile
                     )
                   )
       yield
-        import ctx.given
-
         val generation = props.summaryGeneration.get
 
         // The ODB commits the job before answering, so the reply already says Pending.

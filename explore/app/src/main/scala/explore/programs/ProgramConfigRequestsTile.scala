@@ -6,6 +6,7 @@ package explore.programs
 import cats.Order.given
 import cats.syntax.all.*
 import crystal.react.View
+import crystal.react.hooks.*
 import crystal.react.syntax.all.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.Icons
@@ -117,7 +118,7 @@ object ProgramConfigRequestsTile:
 
     val component = ScalaFnComponent[Body](props =>
       for
-        ctx         <- useContext(AppContext.ctx)
+        _           <- useGivenContext(AppContext)
         columns     <- useMemo(()): _ =>
                          List(
                            rowColumn(ConfigRequestIdColumnId, _.request.id).withSize(90.toPx).sortable,
@@ -126,7 +127,7 @@ object ProgramConfigRequestsTile:
                            columnBuilder.configurationColumns(_.request.configuration) ++
                            List(
                              columnBuilder
-                               .obsListColumn(_.observations, props.programId, ctx),
+                               .obsListColumn(_.observations, props.programId),
                              rowColumn(StatusColumnId, _.request.status)
                                .withCell(c => stateIcon(c.value))
                                .withSize(80.toPx)
@@ -139,8 +140,6 @@ object ProgramConfigRequestsTile:
         tableState  <- useMemo(rowSelection.get): selected =>
                          PartialTableState(rowSelection = selected)
         table       <- useReactTableWithStateStore:
-                         import ctx.given
-
                          TableOptionsWithStateStore(
                            TableOptions(
                              columns,
@@ -196,92 +195,89 @@ object ProgramConfigRequestsTile:
   object Title
       extends ReactFnComponent[Title](props =>
         for
-          ctx              <- useContext(AppContext.ctx)
+          ctx              <- useGivenContext(AppContext)
           selectedRequests <-
             useMemo((props.tileState.selected.map(_.value), props.configRequests.get)):
               (selectedIds, requests) =>
                 selectedIds
                   .map(rowId => ConfigurationRequest.Id.parse(rowId).flatMap(requests.get))
                   .flattenOption
-        yield
-          import ctx.given
+        yield props.tileState.table.map: table =>
+          val selectedIds = selectedRequests.value.map(r => r.id)
 
-          props.tileState.table.map: table =>
-            val selectedIds = selectedRequests.value.map(r => r.id)
+          def changeStatus(status: ConfigurationRequestStatus): Callback =
+            selectedIds.traverse(id =>
+              props.configRequests
+                .mod(
+                  _.updatedWith(id)(_.map(ConfigurationRequest.status.replace(status)))
+                )
+            ) >>
+              ctx.odbApi
+                .updateConfigurationRequestStatus(selectedIds, status, none)
+                .runAsync
 
-            def changeStatus(status: ConfigurationRequestStatus): Callback =
-              selectedIds.traverse(id =>
-                props.configRequests
-                  .mod(
-                    _.updatedWith(id)(_.map(ConfigurationRequest.status.replace(status)))
-                  )
-              ) >>
-                ctx.odbApi
-                  .updateConfigurationRequestStatus(selectedIds, status, none)
-                  .runAsync
-
-            def changeStatusAndJustification(
-              status: ConfigurationRequestStatus
-            ): NonEmptyString => Callback = justification =>
-              selectedIds.traverse(id =>
-                props.configRequests
-                  .mod(
-                    _.updatedWith(id)(
-                      _.map(
-                        ConfigurationRequest.status
-                          .replace(status)
-                          .andThen(
-                            ConfigurationRequest.justification.replace(justification.some)
-                          )
-                      )
+          def changeStatusAndJustification(
+            status: ConfigurationRequestStatus
+          ): NonEmptyString => Callback = justification =>
+            selectedIds.traverse(id =>
+              props.configRequests
+                .mod(
+                  _.updatedWith(id)(
+                    _.map(
+                      ConfigurationRequest.status
+                        .replace(status)
+                        .andThen(
+                          ConfigurationRequest.justification.replace(justification.some)
+                        )
                     )
                   )
-              ) >>
-                ctx.odbApi
-                  .updateConfigurationRequestStatus(selectedIds, status, justification.some)
-                  .runAsync
-
-            def allAreThisStatus(status: ConfigurationRequestStatus) =
-              selectedRequests.value.nonEmpty && selectedRequests.forall(_.status === status)
-
-            <.div(ExploreStyles.TableSelectionToolbar)(
-              Button(
-                icon = Icons.CheckDouble,
-                label = "All",
-                onClick = table.toggleAllRowsSelected(true)
-              ).small.compact,
-              Button(
-                icon = Icons.SquareXMark,
-                label = "None",
-                onClick = table.toggleAllRowsSelected(false)
-              ).small.compact,
-              ConfigurationRequestJustificationFeedbackViewer(
-                requests = selectedRequests,
-                trigger = Button(
-                  icon = Icons.BookOpen,
-                  tooltip = "View Justification and Feedback",
-                  disabled = selectedRequests.length === 0
-                ).small.compact
-              ),
-              Option.unless(props.readonly):
-                React.Fragment(
-                  Button(
-                    icon = Icons.PaperPlaneTop.withFlip(Flip.Horizontal),
-                    label = "Withdraw",
-                    clazz = ExploreStyles.CompactNowrap,
-                    onClick = changeStatus(ConfigurationRequestStatus.Withdrawn),
-                    disabled = !allAreThisStatus(ConfigurationRequestStatus.Requested)
-                  ).small.compact,
-                  ConfigurationRequestEditorPopup(
-                    onSubmit = changeStatusAndJustification(ConfigurationRequestStatus.Requested),
-                    initialMessages = selectedRequests.value.map(_.justification.foldMap(_.value)),
-                    trigger = Button(
-                      icon = Icons.PaperPlaneTop,
-                      label = "Resubmit",
-                      clazz = ExploreStyles.CompactNowrap,
-                      disabled = !allAreThisStatus(ConfigurationRequestStatus.Withdrawn)
-                    ).small.compact
-                  )
                 )
-            )
+            ) >>
+              ctx.odbApi
+                .updateConfigurationRequestStatus(selectedIds, status, justification.some)
+                .runAsync
+
+          def allAreThisStatus(status: ConfigurationRequestStatus) =
+            selectedRequests.value.nonEmpty && selectedRequests.forall(_.status === status)
+
+          <.div(ExploreStyles.TableSelectionToolbar)(
+            Button(
+              icon = Icons.CheckDouble,
+              label = "All",
+              onClick = table.toggleAllRowsSelected(true)
+            ).small.compact,
+            Button(
+              icon = Icons.SquareXMark,
+              label = "None",
+              onClick = table.toggleAllRowsSelected(false)
+            ).small.compact,
+            ConfigurationRequestJustificationFeedbackViewer(
+              requests = selectedRequests,
+              trigger = Button(
+                icon = Icons.BookOpen,
+                tooltip = "View Justification and Feedback",
+                disabled = selectedRequests.length === 0
+              ).small.compact
+            ),
+            Option.unless(props.readonly):
+              React.Fragment(
+                Button(
+                  icon = Icons.PaperPlaneTop.withFlip(Flip.Horizontal),
+                  label = "Withdraw",
+                  clazz = ExploreStyles.CompactNowrap,
+                  onClick = changeStatus(ConfigurationRequestStatus.Withdrawn),
+                  disabled = !allAreThisStatus(ConfigurationRequestStatus.Requested)
+                ).small.compact,
+                ConfigurationRequestEditorPopup(
+                  onSubmit = changeStatusAndJustification(ConfigurationRequestStatus.Requested),
+                  initialMessages = selectedRequests.value.map(_.justification.foldMap(_.value)),
+                  trigger = Button(
+                    icon = Icons.PaperPlaneTop,
+                    label = "Resubmit",
+                    clazz = ExploreStyles.CompactNowrap,
+                    disabled = !allAreThisStatus(ConfigurationRequestStatus.Withdrawn)
+                  ).small.compact
+                )
+              )
+          )
       )

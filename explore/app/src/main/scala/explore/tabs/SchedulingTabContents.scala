@@ -58,13 +58,11 @@ object SchedulingTabContents extends TwoPanels:
   private val component =
     ScalaFnComponent[Props]: props =>
       for {
-        ctx                <- useContext(AppContext.ctx)
+        ctx                <- useGivenContext(AppContext)
         // shadowClipboardObs (a copy as state only if it has observations)
         shadowClipboardObs <- useState(none[ObsIdSet])
         // initialize shadowClipboard
         _                  <- useEffectWithDeps(props.programId): programId =>
-                                import ctx.given
-
                                 ExploreClipboard.get.flatMap:
                                   case LocalClipboard.CopiedObservations(pid, idSet) if pid === programId =>
                                     shadowClipboardObs.setStateAsync(idSet.some)
@@ -73,8 +71,6 @@ object SchedulingTabContents extends TwoPanels:
         // COPY Action Callback
         copyCallback       <- useCallbackWithDeps((props.focusedObsSet, props.programId)):
                                 (focusedObsSet, programId) =>
-                                  import ctx.given
-
                                   focusedObsSet
                                     .map: obsIdSet =>
                                       (ExploreClipboard
@@ -88,8 +84,6 @@ object SchedulingTabContents extends TwoPanels:
         pasteCallback      <-
           useCallbackWithDeps((props.observations, props.focusedObsSet, props.readonly)):
             (observations, selObsSet, readonly) =>
-              import ctx.given
-
               ExploreClipboard.get
                 .flatMap:
                   case LocalClipboard.CopiedObservations(pid, copiedObsIdSet)
@@ -126,7 +120,7 @@ object SchedulingTabContents extends TwoPanels:
                                     case CopyAlt1 | CopyAlt2   => copyCallback
                                     case PasteAlt1 | PasteAlt2 => pasteCallback
                                     case GoToSummary           =>
-                                      ctx.setPageVia(
+                                      ctx.router.setPageVia(
                                         (AppTab.Scheduling, props.programId, Focused.None).some,
                                         SetRouteVia.HistoryPush
                                       )
@@ -143,8 +137,6 @@ object SchedulingTabContents extends TwoPanels:
                                 focused.map(ObsIdSetEditInfo.fromObservationList(_, obsList))
         resize             <- useResizeDetector // Measure its size
       } yield
-        import ctx.given
-
         def findSchedulingGroup(
           obsIds: ObsIdSet,
           cgl:    SchedulingGroupList

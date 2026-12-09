@@ -64,6 +64,7 @@ import observe.ui.ObserveStyles
 import observe.ui.components.services.ObservationSyncer
 import observe.ui.components.services.ServerEventHandler
 import observe.ui.model.AppContext
+import observe.ui.model.AppRouter
 import observe.ui.model.ObsSummary
 import observe.ui.model.RootModel
 import observe.ui.model.RootModelData
@@ -225,7 +226,7 @@ object MainApp extends ServerEventHandler:
                     configApiStatus.async.mod,
                     page =>
                       ctxPotRef.getAsync.flatMap:
-                        _.foldMap(_.pushPage(page).toAsync)
+                        _.foldMap(_.router.pushPage(page).toAsync)
                     ,
                     isAudioActivated.getAsync,
                     toastRef
@@ -268,8 +269,10 @@ object MainApp extends ServerEventHandler:
                 version,
                 SSOClient(SSOConfig(clientConfig.ssoUri)),
                 traceMiddleware(fetchClient),
-                (tab: AppTab) => MainApp.routerCtl.urlFor(tab.getPage).value,
-                (tab: AppTab, via: SetRouteVia) => MainApp.routerCtl.set(tab.getPage, via),
+                AppRouter(
+                  (tab: AppTab) => MainApp.routerCtl.urlFor(tab.getPage).value,
+                  (tab: AppTab, via: SetRouteVia) => MainApp.routerCtl.set(tab.getPage, via)
+                ),
                 toastRef
               )).onError:
                 case t => Resource.eval(IO(t.printStackTrace()))
@@ -367,91 +370,93 @@ object MainApp extends ServerEventHandler:
              odbStatus.toPot.filter(_ === PersistentClientStatus.Connected)
             ).tupled
           ): (clientConfig, ctx, _) => // Query ready observations for the site (7)
-            import ctx.given
+            AppContext.withGivens(ctx):
+              Option
+                .unless(subscribed.value) {
+                  val readyObservations: ViewF[IO, Pot[List[ObsSummary]]] =
+                    rootModelData
+                      .zoom(RootModelData.obsList)
+                      .async
 
-            Option
-              .unless(subscribed.value) {
-                val readyObservations: ViewF[IO, Pot[List[ObsSummary]]] =
-                  rootModelData
-                    .zoom(RootModelData.obsList)
-                    .async
+                  val ListedWorkflowStates: Set[ObservationWorkflowState] =
+                    Set(
+                      ObservationWorkflowState.Ready,
+                      ObservationWorkflowState.Ongoing,
+                      ObservationWorkflowState.Completed
+                    )
 
-                val ListedWorkflowStates: Set[ObservationWorkflowState] =
-                  Set(
-                    ObservationWorkflowState.Ready,
-                    ObservationWorkflowState.Ongoing,
-                    ObservationWorkflowState.Completed
-                  )
-
-                Resource.pure(fs2.Stream.eval[IO, Unit](subscribed.setAsync(true))) >>
-                  Resource
-                    .eval((IO.realTime, Ref.of[IO, Set[Observation.Id]](Set.empty)).tupled)
-                    .flatMap: (now, listedIds) =>
-                      val localObservingNight: LocalObservingNight =
-                        LocalObservingNight
-                          .fromSiteAndInstant(clientConfig.site, Instant.ofEpochMilli(now.toMillis))
-
-                      // Listed observations always pass, they may be changing or leaving the list.
-                      def affectsList(
-                        obsId:         Observation.Id,
-                        instrument:    Option[Instrument],
-                        workflowState: Option[ObservationWorkflowState]
-                      ): IO[Boolean] =
-                        listedIds.get.map: ids =>
-                          ids.contains(obsId) ||
-                            (workflowState.exists(ListedWorkflowStates.contains) &&
-                              instrument.flatMap(_.site).forall(_ === clientConfig.site))
-
-                      val obsEditSignal: Resource[IO, fs2.Stream[IO, Unit]] =
-                        ObsQueriesGQL.ObservationEditSubscription
-                          .subscribe[IO]()
-                          .logGraphQLErrors: _ =>
-                            "Error received in ObsQueriesGQL.ObservationEditSubscription"
-                          .map:
-                            _.evalFilter: e =>
-                              affectsList(
-                                e.observationEdit.observationId,
-                                e.observationEdit.value.flatMap(_.instrument),
-                                e.observationEdit.value.flatMap(_.workflow).map(_.value.state)
-                              )
-                            .void
-
-                      // The list filters on the calculated workflow state, which changes after the edit.
-                      val obscalcSignal: Resource[IO, fs2.Stream[IO, Unit]] =
-                        ObsQueriesGQL.ObscalcUpdateSubscription
-                          .subscribe[IO]()
-                          .logGraphQLErrors: _ =>
-                            "Error received in ObsQueriesGQL.ObscalcUpdateSubscription"
-                          .map:
-                            _.evalFilter: e =>
-                              affectsList(
-                                e.obscalcUpdate.observationId,
-                                e.obscalcUpdate.value.flatMap(_.instrument),
-                                e.obscalcUpdate.value.flatMap(_.workflow).map(_.value.state)
-                              )
-                            .void
-
-                      drain(
-                        (offset: Option[Observation.Id]) =>
-                          ActiveObservationIdsQuery[IO]
-                            .query(
-                              clientConfig.site,
-                              localObservingNight.toLocalDate,
-                              offset.orUnassign
+                  Resource.pure(fs2.Stream.eval[IO, Unit](subscribed.setAsync(true))) >>
+                    Resource
+                      .eval((IO.realTime, Ref.of[IO, Set[Observation.Id]](Set.empty)).tupled)
+                      .flatMap: (now, listedIds) =>
+                        val localObservingNight: LocalObservingNight =
+                          LocalObservingNight
+                            .fromSiteAndInstant(clientConfig.site,
+                                                Instant.ofEpochMilli(now.toMillis)
                             )
-                            .raiseGraphQLErrors
-                            .map(_.observations),
-                        _.matches,
-                        _.hasMore,
-                        _.obsId
-                      )
-                        .flatMap: obs =>
-                          listedIds.set(obs.map(_.obsId).toSet) >> readyObservations.set(obs.ready)
-                        .recoverWith(t => readyObservations.set(Pot.error(t)))
-                        .void
-                        .reRunOnResourceSignals(obsEditSignal, obscalcSignal)
-              }
-              .orEmpty
+
+                        // Listed observations always pass, they may be changing or leaving the list.
+                        def affectsList(
+                          obsId:         Observation.Id,
+                          instrument:    Option[Instrument],
+                          workflowState: Option[ObservationWorkflowState]
+                        ): IO[Boolean] =
+                          listedIds.get.map: ids =>
+                            ids.contains(obsId) ||
+                              (workflowState.exists(ListedWorkflowStates.contains) &&
+                                instrument.flatMap(_.site).forall(_ === clientConfig.site))
+
+                        val obsEditSignal: Resource[IO, fs2.Stream[IO, Unit]] =
+                          ObsQueriesGQL.ObservationEditSubscription
+                            .subscribe[IO]()
+                            .logGraphQLErrors: _ =>
+                              "Error received in ObsQueriesGQL.ObservationEditSubscription"
+                            .map:
+                              _.evalFilter: e =>
+                                affectsList(
+                                  e.observationEdit.observationId,
+                                  e.observationEdit.value.flatMap(_.instrument),
+                                  e.observationEdit.value.flatMap(_.workflow).map(_.value.state)
+                                )
+                              .void
+
+                        // The list filters on the calculated workflow state, which changes after the edit.
+                        val obscalcSignal: Resource[IO, fs2.Stream[IO, Unit]] =
+                          ObsQueriesGQL.ObscalcUpdateSubscription
+                            .subscribe[IO]()
+                            .logGraphQLErrors: _ =>
+                              "Error received in ObsQueriesGQL.ObscalcUpdateSubscription"
+                            .map:
+                              _.evalFilter: e =>
+                                affectsList(
+                                  e.obscalcUpdate.observationId,
+                                  e.obscalcUpdate.value.flatMap(_.instrument),
+                                  e.obscalcUpdate.value.flatMap(_.workflow).map(_.value.state)
+                                )
+                              .void
+
+                        drain(
+                          (offset: Option[Observation.Id]) =>
+                            ActiveObservationIdsQuery[IO]
+                              .query(
+                                clientConfig.site,
+                                localObservingNight.toLocalDate,
+                                offset.orUnassign
+                              )
+                              .raiseGraphQLErrors
+                              .map(_.observations),
+                          _.matches,
+                          _.hasMore,
+                          _.obsId
+                        )
+                          .flatMap: obs =>
+                            listedIds
+                              .set(obs.map(_.obsId).toSet) >> readyObservations.set(obs.ready)
+                          .recoverWith(t => readyObservations.set(Pot.error(t)))
+                          .void
+                          .reRunOnResourceSignals(obsEditSignal, obscalcSignal)
+                }
+                .orEmpty
         permitPot        <-
           useEffectResultOnMount(Semaphore[IO](1).map(_.permit))
       yield
@@ -462,18 +467,17 @@ object MainApp extends ServerEventHandler:
            rootModelData.get.observer,
            permitPot.value.toOption
           ).mapN: (ctx, client, observer, permit) =>
-            import ctx.given
-
-            (
-              ConfigApiImpl(client = client, apiStatus = configApiStatus, latch = permit),
-              SequenceApiImpl(
-                client = client,
-                observer = observer,
-                requests = rootModelData.zoom(RootModelData.obsRequests)
-              ),
-              ODBQueryApiImpl(requests = rootModelData.zoom(RootModelData.obsRequests)),
-              DaytimeQueueApiImpl(client = client, observer = observer)
-            )
+            AppContext.withGivens(ctx):
+              (
+                ConfigApiImpl(client = client, apiStatus = configApiStatus, latch = permit),
+                SequenceApiImpl(
+                  client = client,
+                  observer = observer,
+                  requests = rootModelData.zoom(RootModelData.obsRequests)
+                ),
+                ODBQueryApiImpl(requests = rootModelData.zoom(RootModelData.obsRequests)),
+                DaytimeQueueApiImpl(client = client, observer = observer)
+              )
 
         def provideApiCtx(children: VdomNode*) =
           apisOpt.fold(React.Fragment(children*)):

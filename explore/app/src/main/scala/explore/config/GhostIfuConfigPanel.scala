@@ -69,7 +69,7 @@ final case class GhostIfuConfigPanel(
 object GhostIfuConfigPanel
     extends ReactFnComponent[GhostIfuConfigPanel](props =>
       for
-        ctx                                     <- useContext(AppContext.ctx)
+        ctx                                     <- useGivenContext(AppContext)
         given StreamingClient[IO, ObservationDB] = ctx.clients.odb
         editState                               <- useStateView(ConfigEditState.View)
         // Per-detector step estimates include the detector overheads (readout and write),

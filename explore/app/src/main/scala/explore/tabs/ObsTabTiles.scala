@@ -305,7 +305,7 @@ object ObsTabTiles:
   private val component =
     ScalaFnComponent[Props]: props =>
       for
-        ctx                  <- useContext(AppContext.ctx)
+        ctx                  <- useGivenContext(AppContext)
         agsState             <- useStateView[AgsState](AgsState.Idle)
         // the configuration the user has selected from the spectroscopy modes table, if any
         selectedConfig       <- useStateView(ConfigSelection.Empty)
@@ -332,7 +332,7 @@ object ObsTabTiles:
                                   props.site,
                                   props.observation.model.get.observationTime,
                                   props.observation.get.explicitBase
-                                )(ctx)
+                                )
         // Fetches wait for the default time; pure computations use start of day meanwhile.
         obsTimeOrNow: Instant = defaultObsTime.toOption.getOrElse(obsTimeOrDefault(none))
         targetViz             = props.targetVisualization(obsTimeOrNow)
@@ -342,7 +342,7 @@ object ObsTabTiles:
                                   defaultObsTime.toOption,
                                   targetViz.some,
                                   props.observation.get.explicitBase
-                                )(ctx)
+                                )
         // Store guide star selection in a view for fast local updates
         // This is not the ideal place for this but we need to share the selected guide star
         // across the configuration and target tile
@@ -351,8 +351,6 @@ object ObsTabTiles:
                                     RemoteGSSelection.apply
                                   )
                                 .map: gss =>
-                                  import ctx.given
-
                                   // A star picked by hand is stored in the backend and the local cache.
                                   // Only a pick that changes what is stored is written, so resolving the
                                   // stored selection, or one set elsewhere, never writes it back.
@@ -379,7 +377,7 @@ object ObsTabTiles:
                                               )
                                             case other => other
                                       (props.selectedGuideStar.set(stored.some) *>
-                                        odbApi
+                                        ctx.odbApi
                                           .setGuideTarget(props.obsId, stored.some)
                                           .handleErrorWith: t =>
                                             ctx.logger.error(t)("Error selecting the guide star") >>
@@ -392,11 +390,9 @@ object ObsTabTiles:
         // The only way the stored selection is cleared, at the user's request. Local state changes
         // first and is restored if the backend refuses, unless a star was picked in the meantime.
         revertGuideStar       = props.selectedGuideStar.get.fold(Callback.empty): selection =>
-                                  import ctx.given
-
                                   props.selectedGuideStar.set(none) >>
                                     guideStarSelection.set(GuideStarSelection.Default) >>
-                                    odbApi
+                                    ctx.odbApi
                                       .setGuideTarget(props.obsId, none)
                                       .handleErrorWith: t =>
                                         ctx.logger.error(t)("Error reverting to automatic guide star") >>
@@ -409,8 +405,7 @@ object ObsTabTiles:
         // Some of the fields of an observation are expensive and we can
         // load them on demand. For now it is only the guide star selection
         _                    <- useEffectWithDeps(props.obsId): obsId =>
-                                  import ctx.given
-                                  odbApi
+                                  ctx.odbApi
                                     .guideTargetSelection(obsId)
                                     .flatMap: selection =>
                                       (props.selectedGuideStar.set(selection) >>
@@ -420,8 +415,7 @@ object ObsTabTiles:
                                           )
                                         )).toAsync
         timeCharges          <- useEffectKeepResultWithDeps(props.obsId): obsId =>
-                                  import ctx.given
-                                  odbApi.observationTimeCharges(obsId)
+                                  ctx.odbApi.observationTimeCharges(obsId)
         // The mask design is only stored on the attachment, fetched on demand for MOS obs.
         maskDesignPot        <-
           useEffectKeepResultWithDeps(
@@ -431,8 +425,7 @@ object ObsTabTiles:
                .exists(props.observation.get.attachmentIds.contains)
             )
           ): (obsId, maskId, linked) =>
-            import ctx.given
-            maskId.flatTraverse(odbApi.maskDesign(obsId, _, linked))
+            maskId.flatTraverse(ctx.odbApi.maskDesign(obsId, _, linked))
         roleLayouts          <- useState(roleLayout(props.userPreferences.get, props.calibrationRole))
         _                    <- useEffectWithDeps(props.calibrationRole): role =>
                                   roleLayouts.setState(roleLayout(props.userPreferences.get, role))
@@ -473,8 +466,9 @@ object ObsTabTiles:
                                   defaultObsTime.toOption,
                                   positions,
                                   obsConf,
-                                  guideStarSelection
-                                )(ctx)
+                                  guideStarSelection,
+                                  ctx.workerClients
+                                )
         // Without a mode yet, the modes table offers Altair rows backed by a guide star of their own.
         altairParams         <- useAltairModesAgs(
                                   focusedTargets,
@@ -482,11 +476,10 @@ object ObsTabTiles:
                                   positions,
                                   obsConf,
                                   props.observation.get.scienceRequirements.scienceMode.left.toOption
-                                    .flatMap(_.wavelength)
-                                )(ctx)
+                                    .flatMap(_.wavelength),
+                                  ctx.workerClients.ags
+                                )
       yield
-        import ctx.given
-
         val (section, defaultLayout, layout) = roleLayouts.value
 
         val globalPreferences = props.userPreferences.zoom(UserPreferences.globalPreferences)
@@ -584,7 +577,7 @@ object ObsTabTiles:
           props.observation.model
             .zoom(Observation.observerNotes)
             .withOnMod: notes =>
-              odbApi.updateNotes(List(props.obsId), notes).runAsync
+              ctx.odbApi.updateNotes(List(props.obsId), notes).runAsync
 
         val notesTile = NotesTile(notesView, hidden = hideTiles)
 
@@ -773,7 +766,7 @@ object ObsTabTiles:
           via: SetRouteVia
         ): Callback =
           // Set the route base on the selected target
-          ctx.setPageVia(
+          ctx.router.setPageVia(
             (AppTab.Observations,
              props.programId,
              Focused(ObsIdSet.one(props.obsId).some, tid)
@@ -804,7 +797,7 @@ object ObsTabTiles:
           props.observation
             .undoableView(
               Observation.guiding,
-              guiding => odbApi.updateGuiding(List(props.obsId), guiding)
+              guiding => ctx.odbApi.updateGuiding(List(props.obsId), guiding)
             )
 
         // Edits of the Altair parameters keep the guide probe; still one undo step and mutation.

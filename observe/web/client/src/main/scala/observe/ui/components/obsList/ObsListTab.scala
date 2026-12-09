@@ -6,6 +6,7 @@ package observe.ui.components.obsList
 import cats.effect.IO
 import cats.syntax.all.given
 import crystal.react.*
+import crystal.react.hooks.*
 import japgolly.scalajs.react.*
 import lucuma.react.common.*
 import lucuma.react.primereact.Message
@@ -27,7 +28,7 @@ private def queuedObsIds(rootModel: RootModel): Set[Observation.Id] =
 object ObsListTab
     extends ReactFnComponent[ObsListTab](props =>
       for
-        ctx         <- useContext(AppContext.ctx)
+        ctx         <- useGivenContext(AppContext)
         sequenceApi <- useContext(observe.ui.services.SequenceApi.ctx)
         queueApi    <- useContext(DaytimeQueueApi.ctx)
         _           <- useEffectWithDeps(queuedObsIds(props.rootModel)): queued =>
@@ -42,8 +43,6 @@ object ObsListTab
                              )
                          Callback.when(added.nonEmpty)(toasts >> pendingAdds.mod(_ -- added))
       yield
-        import ctx.given
-
         val rootModelDataView: View[RootModelData] = props.rootModel.data
 
         val rootModelData: RootModelData = rootModelDataView.get
@@ -58,7 +57,7 @@ object ObsListTab
                   rootModelDataView.mod(_.withLoadPendingObservation(obsId)) >>
                     sequenceApi.loadObservation(obsId, obsRow.instrument).runAsync
 
-        val openQueue: Callback = ctx.pushPage(AppTab.DaytimeQueue)
+        val openQueue: Callback = ctx.router.pushPage(AppTab.DaytimeQueue)
 
         // Added from here, with no answer from the server yet.
         val pendingAdds: View[Set[Observation.Id]] =

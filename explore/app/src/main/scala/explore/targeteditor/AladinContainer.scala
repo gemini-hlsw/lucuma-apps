@@ -355,7 +355,7 @@ object AladinContainer extends AladinCommon {
   private val component =
     ScalaFnComponent[Props]: props =>
       for {
-        ctx                     <- useContext(AppContext.ctx)
+        ctx                     <- useGivenContext(AppContext)
         hoveredSlot             <- useStateView(none[SlotId])
         // Hold the last click position on a SignallingRef instead of react state
         clickSignal             <- useEffectResultOnMount(SignallingRef.of[IO, Option[Coordinates]](none))
@@ -409,7 +409,6 @@ object AladinContainer extends AladinCommon {
         _                       <- useEffectStreamResourceWithDeps(
                                      (props.obsTimeCoords.baseOrBlindCoords, props.interactiveRegions)
                                    ): (baseCoords, regions) =>
-                                     import ctx.given
                                      (baseCoords, props.mouseCoords).tupled.fold(
                                        Resource.pure(Stream.eval(hoveredSlot.set(none).to[IO]))
                                      ): (base, signal) =>
@@ -436,7 +435,6 @@ object AladinContainer extends AladinCommon {
                                       clickSignal.value.value.toOption.isDefined
                                      )
                                    ): (baseCoords, regions, _, _) =>
-                                     import ctx.given
                                      val clickAnywhere = props.clickAnywhere
                                      (baseCoords, clickSignal.value.value.toOption).tupled
                                        .fold(
@@ -596,7 +594,6 @@ object AladinContainer extends AladinCommon {
 
         // Record the last non-drag click
         val onAladinClick: AladinClick => Callback = c =>
-          import ctx.given
           clickSignal.value.value.toOption
             .foldMap(_.set(c.coordinates.some).runAsync)
             .unless_(c.isDragging)

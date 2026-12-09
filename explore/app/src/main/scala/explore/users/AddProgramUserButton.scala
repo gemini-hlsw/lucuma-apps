@@ -30,11 +30,9 @@ case class AddProgramUserButton(
 object AddProgramUserButton
     extends ReactFnComponent[AddProgramUserButton](props =>
       for {
-        ctx      <- useContext(AppContext.ctx)
+        ctx      <- useGivenContext(AppContext)
         isActive <- useStateView(IsActive(false))
       } yield
-        import ctx.given
-
         def addProgramUser: IO[Unit] =
           ctx.odbApi
             .addProgramUser(props.programId, props.role)

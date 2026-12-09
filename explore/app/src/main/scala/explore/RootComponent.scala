@@ -16,7 +16,6 @@ import japgolly.scalajs.react.extra.router.RouterWithProps
 import japgolly.scalajs.react.vdom.VdomNode
 import lucuma.react.common.*
 import lucuma.react.primereact.PrimeReactProvider
-import lucuma.react.primereact.hooks.all.*
 import lucuma.ui.syntax.all.*
 
 import scala.concurrent.duration.*
@@ -30,18 +29,14 @@ case class RootComponent(
 object RootComponent
     extends ReactFnComponent[RootComponent](props =>
       for
-        toastRef            <- useToastRef
         rootModel           <- useStateView(props.initialModel)
         programSummariesPot <- useThrottlingStateView(pending[ProgramSummaries], 5.seconds)
-      yield
-        import props.ctx.given
-
-        PrimeReactProvider()(
-          AppContext.ctx.provide(props.ctx.copy(toastRef = toastRef))(
-            HelpContext.Provider:
-              programSummariesPot.renderPot: programSummaries =>
-                props.router:
-                  RootModelViews(rootModel, programSummaries, props.ctx.undoEffectRunner)
-          )
+      yield PrimeReactProvider()(
+        AppContext.ctx.provide(props.ctx)(
+          HelpContext.Provider:
+            programSummariesPot.renderPot: programSummaries =>
+              props.router:
+                RootModelViews(rootModel, programSummaries, props.ctx.undoEffectRunner)
         )
+      )
     )

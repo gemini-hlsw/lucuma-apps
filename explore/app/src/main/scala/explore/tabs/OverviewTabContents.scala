@@ -89,11 +89,9 @@ case class OverviewTabContents(
 object OverviewTabContents
     extends ReactFnComponent[OverviewTabContents](props =>
       for {
-        ctx    <- useContext(AppContext.ctx)
+        ctx    <- useGivenContext(AppContext)
         resize <- useResizeDetector
       } yield
-        import ctx.given
-
         val defaultLayouts = ExploreGridLayouts.sectionLayout(GridLayoutSection.OverviewLayout)
 
         val archiveDuplicationFilters: View[Visible] =
@@ -108,7 +106,9 @@ object OverviewTabContents
         val dismissedWarningsView: View[DismissedWarnings] =
           props.detailsUndoSetter.model
             .zoom(ProgramDetails.dismissedWarnings)
-            .withOnMod(dw => odbApi.updateProgramDismissedWarnings(props.programId, dw).runAsync)
+            .withOnMod(dw =>
+              ctx.odbApi.updateProgramDismissedWarnings(props.programId, dw).runAsync
+            )
 
         val warningsAndErrorsTile = SimpleTile(
           OverviewTabTileIds.WarningsAndErrorsId.id,
@@ -166,7 +166,7 @@ object OverviewTabContents
                   WHERE = props.programId.toWhereProgram.assign,
                   SET = ProgramPropertiesInput()
                 ),
-                odbApi.updateProgram(_)
+                ctx.odbApi.updateProgram(_)
               ).zoom(ProgramDetails.description,
                      UpdateProgramsInput.SET.andThen(ProgramPropertiesInput.description).modify
               )

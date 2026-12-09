@@ -60,7 +60,7 @@ object HelpBody:
 
   private val component = ScalaFnComponent[Props]: props =>
     for
-      ctx     <- useContext(AppContext.ctx)
+      ctx     <- useGivenContext(AppContext)
       helpCtx <- useContext(HelpContext.ctx)
       state   <- useStateView(pending[String])
       _       <- useEffectOnMount:

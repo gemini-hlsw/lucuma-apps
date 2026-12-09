@@ -4,6 +4,7 @@
 package explore.tabs
 
 import cats.syntax.all.*
+import crystal.react.hooks.*
 import explore.Icons
 import explore.common.UserPreferencesQueries.TableStore
 import explore.components.ui.ExploreStyles
@@ -167,7 +168,7 @@ object TimeChargesTable:
 
   private val component = ScalaFnComponent[TimeChargesTable]: props =>
     for
-      ctx        <- useContext(AppContext.ctx)
+      _          <- useGivenContext(AppContext)
       charges    <- useMemo(props.visits)(_.map(TimeCharges.fromVisits))
       sorting    <- useState(DefaultSorting)
       lines      <- useMemo((charges.value, sorting.value)):
@@ -177,8 +178,6 @@ object TimeChargesTable:
                       case _                                 => Nil
       tableState <- useMemo(sorting.value)(s => PartialTableState(sorting = s))
       table      <- useReactTableWithStateStore:
-                      import ctx.given
-
                       TableOptionsWithStateStore(
                         TableOptions(
                           Columns,

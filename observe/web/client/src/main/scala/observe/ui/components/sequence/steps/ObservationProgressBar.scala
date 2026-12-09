@@ -21,7 +21,6 @@ import observe.model.SequenceStatus
 import observe.model.StepProgress
 import observe.model.dhs.ImageFileId
 import observe.ui.ObserveStyles
-import observe.ui.model.AppContext
 
 import scala.concurrent.duration.*
 
@@ -61,7 +60,6 @@ object ObservationProgressBar
       val UpdateTimeSpan: TimeSpan     = TimeSpan.unsafeFromMicroseconds(UpdatePeriodMicros)
 
       for
-        ctx             <- useContext(AppContext.ctx)
         remainingShown  <- useState(props.exposureTime)
         // If less than remainingShown, we keep the shown value until this one catches up
         remainingActual <- useRef(props.exposureTime)
@@ -69,8 +67,6 @@ object ObservationProgressBar
         maxTime         <- useRef(props.exposureTime)
         _               <- // Smoothing effect
           useEffectStreamWithDeps(props.isStatic): isStatic =>
-            import ctx.given
-
             Option
               .unless(isStatic):
                 fs2.Stream

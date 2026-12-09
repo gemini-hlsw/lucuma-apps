@@ -65,7 +65,7 @@ final case class ElevationPlotTile(
 object ElevationPlotTile
     extends TileComponent[ElevationPlotTile]((props, _) =>
       for
-        ctx     <- useContext(AppContext.ctx)
+        _       <- useGivenContext(AppContext)
         // Plot options, will be read from the user preferences
         options <- useStateView:
                      ObjectPlotOptions
@@ -100,167 +100,164 @@ object ElevationPlotTile
                      if selectedTargets > 1 && options.get.range === PlotRange.Semester then
                        options.mod(ObjectPlotOptions.range.replace(PlotRange.Night))
                      else Callback.empty
-      yield
-        import ctx.given
+      yield TileContents:
+        props.userId
+          .map { userId =>
+            val plotOptions: View[ObjectPlotOptions] = options.withOnMod: opts =>
+              ElevationPlotPreference
+                .updatePlotPreferences[IO](
+                  userId,
+                  opts.range,
+                  opts.timeDisplay,
+                  opts.showScheduling.value,
+                  Visible(opts.visiblePlots.contains_(SeriesType.Elevation)),
+                  Visible(opts.visiblePlots.contains_(SeriesType.ParallacticAngle)),
+                  Visible(opts.visiblePlots.contains_(SeriesType.SkyBrightness)),
+                  Visible(opts.visiblePlots.contains_(SeriesType.LunarElevation))
+                )
+                .runAsync
 
-        TileContents:
-          props.userId
-            .map { userId =>
-              val plotOptions: View[ObjectPlotOptions] = options.withOnMod: opts =>
-                ElevationPlotPreference
-                  .updatePlotPreferences[IO](
-                    userId,
-                    opts.range,
-                    opts.timeDisplay,
-                    opts.showScheduling.value,
-                    Visible(opts.visiblePlots.contains_(SeriesType.Elevation)),
-                    Visible(opts.visiblePlots.contains_(SeriesType.ParallacticAngle)),
-                    Visible(opts.visiblePlots.contains_(SeriesType.SkyBrightness)),
-                    Visible(opts.visiblePlots.contains_(SeriesType.LunarElevation))
-                  )
-                  .runAsync
+            val opt: ObjectPlotOptions = plotOptions.get
 
-              val opt: ObjectPlotOptions = plotOptions.get
+            val siteView: View[Site]               = plotOptions.zoom(ObjectPlotOptions.site)
+            val rangeView: View[PlotRange]         = plotOptions.zoom(ObjectPlotOptions.range)
+            val dateView: View[LocalDate]          = plotOptions.zoom(ObjectPlotOptions.date)
+            val semesterView: View[Semester]       = plotOptions.zoom(ObjectPlotOptions.semester)
+            val timeDisplayView: View[TimeDisplay] =
+              plotOptions.zoom(ObjectPlotOptions.timeDisplay)
 
-              val siteView: View[Site]               = plotOptions.zoom(ObjectPlotOptions.site)
-              val rangeView: View[PlotRange]         = plotOptions.zoom(ObjectPlotOptions.range)
-              val dateView: View[LocalDate]          = plotOptions.zoom(ObjectPlotOptions.date)
-              val semesterView: View[Semester]       = plotOptions.zoom(ObjectPlotOptions.semester)
-              val timeDisplayView: View[TimeDisplay] =
-                plotOptions.zoom(ObjectPlotOptions.timeDisplay)
+            val visiblePlotsView: View[List[SeriesType]]          =
+              plotOptions.zoom(ObjectPlotOptions.visiblePlots)
+            val showSchedulingView: View[ElevationPlotScheduling] =
+              plotOptions.zoom(ObjectPlotOptions.showScheduling)
 
-              val visiblePlotsView: View[List[SeriesType]]          =
-                plotOptions.zoom(ObjectPlotOptions.visiblePlots)
-              val showSchedulingView: View[ElevationPlotScheduling] =
-                plotOptions.zoom(ObjectPlotOptions.showScheduling)
+            def windowsToIntervals(windows: List[TimingWindow]): IntervalSeq[Instant] =
+              windows
+                .map(_.toIntervalSeq(opt.interval))
+                .fold(IntervalSeq.empty[Instant])(_ | _)
 
-              def windowsToIntervals(windows: List[TimingWindow]): IntervalSeq[Instant] =
-                windows
-                  .map(_.toIntervalSeq(opt.interval))
-                  .fold(IntervalSeq.empty[Instant])(_ | _)
+            val windowsIntervalsParts =
+              props.timingWindows
+                .partition(_.inclusion === TimingWindowInclusion.Include)
+                .toList
+                .map(windowsToIntervals)
 
-              val windowsIntervalsParts =
-                props.timingWindows
-                  .partition(_.inclusion === TimingWindowInclusion.Include)
-                  .toList
-                  .map(windowsToIntervals)
+            val windowsNetIncludeIntervals: IntervalSeq[Instant] =
+              // Intersection of "Include" intervals with the complement of "Exclude" intervals
+              windowsIntervalsParts(0) & ~windowsIntervalsParts(1)
 
-              val windowsNetIncludeIntervals: IntervalSeq[Instant] =
-                // Intersection of "Include" intervals with the complement of "Exclude" intervals
-                windowsIntervalsParts(0) & ~windowsIntervalsParts(1)
+            val windowsNetExcludeIntervals: List[BoundedInterval[Instant]] =
+              (props.timingWindows, showSchedulingView.get) match
+                case (Nil, _)                         => Nil // No exclusions if no windows are defined.
+                case (_, ElevationPlotScheduling.Off) => Nil
+                case (_, _)                           =>
+                  (IntervalSeq(opt.interval) & ~windowsNetIncludeIntervals).intervals.toList
+                    .map(BoundedInterval.fromInterval)
+                    .flattenOption
 
-              val windowsNetExcludeIntervals: List[BoundedInterval[Instant]] =
-                (props.timingWindows, showSchedulingView.get) match
-                  case (Nil, _)                         => Nil // No exclusions if no windows are defined.
-                  case (_, ElevationPlotScheduling.Off) => Nil
-                  case (_, _)                           =>
-                    (IntervalSeq(opt.interval) & ~windowsNetIncludeIntervals).intervals.toList
-                      .map(BoundedInterval.fromInterval)
-                      .flattenOption
-
-              React.Fragment(
-                HelpIcon("target/main/elevation-plot.md".refined, ExploreStyles.HelpIconFloating),
-                <.div(ExploreStyles.ElevationPlot)(
+            React.Fragment(
+              HelpIcon("target/main/elevation-plot.md".refined, ExploreStyles.HelpIconFloating),
+              <.div(ExploreStyles.ElevationPlot)(
+                opt.range match
+                  case PlotRange.Night | PlotRange.FullDay =>
+                    NightPlot(
+                      props.plotData,
+                      windowsNetExcludeIntervals,
+                      props.obsTime,
+                      props.obsDuration,
+                      plotOptions,
+                      props.emptyMessage,
+                      props.hideLabels
+                    )
+                  case PlotRange.Semester                  =>
+                    props.plotData.value.headOption.map { case (_, data) =>
+                      SemesterPlot(
+                        plotOptions.get,
+                        data.targets,
+                        windowsNetExcludeIntervals
+                      )
+                    }
+              ),
+              <.div(ExploreStyles.ElevationPlotControls)(
+                SelectButtonEnumView(
+                  "elevation-plot-site".refined,
+                  siteView,
+                  buttonClass = LucumaPrimeStyles.Tiny |+| LucumaPrimeStyles.VeryCompact
+                ),
+                <.div(ExploreStyles.ElevationPlotDatePickerControls)(
+                  Button(
+                    onClick = opt.range match
+                      case PlotRange.Night | PlotRange.FullDay => dateView.mod(_.minusDays(1))
+                      // if we've run out of valid semesters, don't move
+                      case PlotRange.Semester                  => semesterView.mod(s => s.prev.getOrElse(s))
+                    ,
+                    clazz = ExploreStyles.ElevationPlotDateButton,
+                    text = false,
+                    icon = Icons.ChevronLeftLight
+                  ).tiny.compact,
                   opt.range match
                     case PlotRange.Night | PlotRange.FullDay =>
-                      NightPlot(
-                        props.plotData,
-                        windowsNetExcludeIntervals,
-                        props.obsTime,
-                        props.obsDuration,
-                        plotOptions,
-                        props.emptyMessage,
-                        props.hideLabels
+                      val today =
+                        ObservingNight
+                          .fromSiteAndInstant(opt.site, Instant.now)
+                          .toLocalDate
+                      DatePickerLocalDate(
+                        dateView,
+                        withTodayButton = dateView.set(today).some,
+                        className = ExploreStyles.ElevationPlotDateInput
                       )
                     case PlotRange.Semester                  =>
-                      props.plotData.value.headOption.map { case (_, data) =>
-                        SemesterPlot(
-                          plotOptions.get,
-                          data.targets,
-                          windowsNetExcludeIntervals
-                        )
-                      }
-                ),
-                <.div(ExploreStyles.ElevationPlotControls)(
-                  SelectButtonEnumView(
-                    "elevation-plot-site".refined,
-                    siteView,
-                    buttonClass = LucumaPrimeStyles.Tiny |+| LucumaPrimeStyles.VeryCompact
-                  ),
-                  <.div(ExploreStyles.ElevationPlotDatePickerControls)(
-                    Button(
-                      onClick = opt.range match
-                        case PlotRange.Night | PlotRange.FullDay => dateView.mod(_.minusDays(1))
-                        // if we've run out of valid semesters, don't move
-                        case PlotRange.Semester                  => semesterView.mod(s => s.prev.getOrElse(s))
-                      ,
-                      clazz = ExploreStyles.ElevationPlotDateButton,
-                      text = false,
-                      icon = Icons.ChevronLeftLight
-                    ).tiny.compact,
-                    opt.range match
-                      case PlotRange.Night | PlotRange.FullDay =>
-                        val today =
-                          ObservingNight
-                            .fromSiteAndInstant(opt.site, Instant.now)
-                            .toLocalDate
-                        DatePickerLocalDate(
-                          dateView,
-                          withTodayButton = dateView.set(today).some,
-                          className = ExploreStyles.ElevationPlotDateInput
-                        )
-                      case PlotRange.Semester                  =>
-                        FormInputText(
-                          id = "semester".refined,
-                          value = opt.semester.longName,
-                          inputClass = ExploreStyles.ElevationPlotDateInput
-                        )(^.readOnly := true)
-                    ,
-                    Button(
-                      onClick = opt.range match
-                        case PlotRange.Night | PlotRange.FullDay => dateView.mod(_.plusDays(1))
-                        // if we've run out of valid semesters, don't move
-                        case PlotRange.Semester                  => semesterView.mod(s => s.next.getOrElse(s))
-                      ,
-                      clazz = ExploreStyles.ElevationPlotDateButton,
-                      text = false,
-                      icon = TableIcons.ChevronRight
-                    ).tiny.compact
-                  ),
-                  SelectButtonEnumView(
-                    "elevation-plot-range".refined,
-                    rangeView,
-                    buttonClass = LucumaPrimeStyles.Tiny |+| LucumaPrimeStyles.VeryCompact,
-                    filterPred =
-                      value => value =!= PlotRange.Semester || props.plotData.value.size === 1
-                  ),
-                  SelectButtonMultipleEnumView(
-                    "elevation-plot-visible-series".refined,
-                    visiblePlotsView,
-                    buttonClass = LucumaPrimeStyles.Tiny |+| LucumaPrimeStyles.VeryCompact,
-                    itemClass = (seriesType: SeriesType) => Css(s"series-${seriesType.cssClass}")
-                  ).when: // Only show series selector if it's a night or full dy
-                    rangeView.get === PlotRange.Night || rangeView.get === PlotRange.FullDay
+                      FormInputText(
+                        id = "semester".refined,
+                        value = opt.semester.longName,
+                        inputClass = ExploreStyles.ElevationPlotDateInput
+                      )(^.readOnly := true)
                   ,
-                  SelectButtonEnumView(
-                    "elevation-plot-time".refined,
-                    timeDisplayView,
-                    buttonClass = LucumaPrimeStyles.Tiny |+| LucumaPrimeStyles.VeryCompact
-                  ).when(rangeView.get =!= PlotRange.Semester),
-                  ToggleButton(
-                    onLabel = "Scheduling",
-                    offLabel = "Scheduling",
-                    checked = showSchedulingView.when(_.value),
-                    onChange =
-                      showSchedulingView.set.compose(ElevationPlotScheduling.Value.reverseGet),
-                    clazz = LucumaPrimeStyles.Tiny |+| LucumaPrimeStyles.VeryCompact
-                  )
+                  Button(
+                    onClick = opt.range match
+                      case PlotRange.Night | PlotRange.FullDay => dateView.mod(_.plusDays(1))
+                      // if we've run out of valid semesters, don't move
+                      case PlotRange.Semester                  => semesterView.mod(s => s.next.getOrElse(s))
+                    ,
+                    clazz = ExploreStyles.ElevationPlotDateButton,
+                    text = false,
+                    icon = TableIcons.ChevronRight
+                  ).tiny.compact
+                ),
+                SelectButtonEnumView(
+                  "elevation-plot-range".refined,
+                  rangeView,
+                  buttonClass = LucumaPrimeStyles.Tiny |+| LucumaPrimeStyles.VeryCompact,
+                  filterPred =
+                    value => value =!= PlotRange.Semester || props.plotData.value.size === 1
+                ),
+                SelectButtonMultipleEnumView(
+                  "elevation-plot-visible-series".refined,
+                  visiblePlotsView,
+                  buttonClass = LucumaPrimeStyles.Tiny |+| LucumaPrimeStyles.VeryCompact,
+                  itemClass = (seriesType: SeriesType) => Css(s"series-${seriesType.cssClass}")
+                ).when: // Only show series selector if it's a night or full dy
+                  rangeView.get === PlotRange.Night || rangeView.get === PlotRange.FullDay
+                ,
+                SelectButtonEnumView(
+                  "elevation-plot-time".refined,
+                  timeDisplayView,
+                  buttonClass = LucumaPrimeStyles.Tiny |+| LucumaPrimeStyles.VeryCompact
+                ).when(rangeView.get =!= PlotRange.Semester),
+                ToggleButton(
+                  onLabel = "Scheduling",
+                  offLabel = "Scheduling",
+                  checked = showSchedulingView.when(_.value),
+                  onChange =
+                    showSchedulingView.set.compose(ElevationPlotScheduling.Value.reverseGet),
+                  clazz = LucumaPrimeStyles.Tiny |+| LucumaPrimeStyles.VeryCompact
                 )
               )
-            }
-            .getOrElse:
-              <.div(
-                ExploreStyles.FullHeightWidth |+| LucumaStyles.HVCenter |+| ExploreStyles.EmptyTreeContent,
-                <.div("Select a target")
-              )
+            )
+          }
+          .getOrElse:
+            <.div(
+              ExploreStyles.FullHeightWidth |+| LucumaStyles.HVCenter |+| ExploreStyles.EmptyTreeContent,
+              <.div("Select a target")
+            )
     )

@@ -7,6 +7,7 @@ import cats.Order.*
 import cats.effect.IO
 import cats.syntax.all.*
 import crystal.react.*
+import crystal.react.hooks.*
 import crystal.react.reuse.*
 import explore.*
 import explore.common.UserPreferencesQueries.TableStore
@@ -104,12 +105,10 @@ object ProgramTable:
 
   private val component = ScalaFnComponent[Props](props =>
     for {
-      ctx            <- useContext(AppContext.ctx)
+      _              <- useGivenContext(AppContext)
       virtualizerRef <- useRef(none[HTMLTableVirtualizer])
       cols           <-
         useMemo(()): _ =>
-          import ctx.given
-
           List(
             ColDef(
               ActionsColumnId,
@@ -228,8 +227,6 @@ object ProgramTable:
           )
       rows           <- useMemo(props.programInfos)(identity)
       table          <- useReactTableWithStateStore:
-                          import ctx.given
-
                           TableOptionsWithStateStore(
                             TableOptions(
                               cols,

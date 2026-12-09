@@ -267,7 +267,7 @@ object ItcImagingTile
         )
 
       for {
-        ctx           <- useContext(AppContext.ctx)
+        _             <- useGivenContext(AppContext)
         tileState     <- useStateView(ItcTileState.Empty)
         imagingQuerier =
           ItcImagingQuerier(
@@ -280,8 +280,6 @@ object ItcImagingTile
         // Update calculationResults for the selected configs
         _             <- useEffectWithDeps((imagingQuerier, props.awaitingAltairGuideStar)):
                            (querier, awaiting) =>
-                             import ctx.given
-
                              val pending: IO[Unit] =
                                tileState
                                  .zoom(ItcTileState.calculationResults)

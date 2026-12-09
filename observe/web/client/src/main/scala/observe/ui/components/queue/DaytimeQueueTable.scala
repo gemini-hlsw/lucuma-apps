@@ -351,13 +351,11 @@ object DaytimeQueueTable
           )
 
       for
-        ctx         <- useContext(AppContext.ctx)
+        ctx         <- useGivenContext(AppContext)
         queueApi    <- useContext(DaytimeQueueApi.ctx)
         sequenceApi <- useContext(SequenceApi.ctx)
         table       <-
           useReactTable:
-            import ctx.given
-
             TableOptions(
               columns,
               Reusable.implicitly(props.rows),
@@ -380,8 +378,8 @@ object DaytimeQueueTable
                 linkToExploreObs = obsIdOrRef =>
                   props.linkToExploreObs.map(_.value(obsIdOrRef)).getOrElse(EmptyVdom),
                 loadedObsIds = props.loadedObsIds,
-                instrumentTabUrl = instrument => ctx.pageUrl(AppTab.LoadedObs(instrument)),
-                openInstrumentTab = instrument => ctx.pushPage(AppTab.LoadedObs(instrument))
+                instrumentTabUrl = instrument => ctx.router.pageUrl(AppTab.LoadedObs(instrument)),
+                openInstrumentTab = instrument => ctx.router.pushPage(AppTab.LoadedObs(instrument))
               )
             )
         // The drag handlers are registered once, so they read the current rows through a ref.

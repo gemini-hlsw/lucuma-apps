@@ -146,9 +146,7 @@ object AladinCell extends ModelOptics with AladinCommon:
     options:         View[Pot[AsterismVisualOptions]],
     userPreferences: View[UserPreferences],
     currentIds:      CallbackTo[NonEmptyList[Target.Id]]
-  )(ctx: AppContext[IO]):
-    import ctx.given
-
+  )(using Logger[IO], FetchClient[IO, UserPreferencesDB]):
     private val ready: ViewOpt[AsterismVisualOptions] =
       options.zoom(Pot.readyPrism[AsterismVisualOptions])
 
@@ -202,7 +200,7 @@ object AladinCell extends ModelOptics with AladinCommon:
 
   private val component = ScalaFnComponent[Props]: props =>
     for {
-      ctx            <- useContext(AppContext.ctx)
+      _              <- useGivenContext(AppContext)
       // Pending sky-position changes for optimistic updates, keyed by slot:
       optimisticSky  <- useStateView(SortedMap.empty[SlotId, Option[Coordinates]])
       // set of slots we currently have a position for.
@@ -225,8 +223,6 @@ object AladinCell extends ModelOptics with AladinCommon:
                             .fold(pending[AsterismVisualOptions])(_.ready)
                         )
       _              <- useEffectWithDeps((props.uid, props.obsTargets.ids)): (uid, tids) =>
-                          import ctx.given
-
                           val key = UserPreferences.AsterismKey.fromTargetIds(tids)
 
                           def applyOptions(o: AsterismVisualOptions): Callback =
@@ -253,7 +249,6 @@ object AladinCell extends ModelOptics with AladinCommon:
       // Hold the mouse position on a SignallingRef instead of react state to avoid a re-rending loop.
       mouseSignal    <- useEffectResultOnMount(SignallingRef.of[IO, Option[Coordinates]](none))
       setMouseCoords <- useCallbackWithDeps(mouseSignal.value.value.toOption.isDefined): _ =>
-                          import ctx.given
                           (coords: Option[Coordinates]) =>
                             mouseSignal.value.value.toOption.foldMap(_.set(coords).runAsync)
       _              <- useEffectWithDeps(
@@ -269,8 +264,6 @@ object AladinCell extends ModelOptics with AladinCommon:
       _              <- useEffectWithDeps(props.obsTargets.ids)(targetIds.set)
       menuRef        <- usePopupMenuRef
     } yield
-      import ctx.given
-
       val globalPreferences = props.userPreferences.zoom(UserPreferences.globalPreferences)
 
       val fullScreenView =
@@ -283,7 +276,7 @@ object AladinCell extends ModelOptics with AladinCommon:
         setMouseCoords.map(set => (c: Coordinates) => set(c.some))
 
       def saver(ids: NonEmptyList[Target.Id]): OptionsSaver =
-        OptionsSaver(props.uid, ids, options, props.userPreferences, targetIds.get)(ctx)
+        OptionsSaver(props.uid, ids, options, props.userPreferences, targetIds.get)
 
       val fovSetter =
         (newFov: Fov) => targetIds.get.flatMap(saver(_).mod(fovLens.replace(newFov), fovChanged))

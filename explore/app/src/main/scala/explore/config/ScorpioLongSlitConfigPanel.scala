@@ -17,7 +17,6 @@ import explore.Icons
 import explore.common.Aligner
 import explore.components.ui.ExploreStyles
 import explore.config.offsets.SlitTelescopeConfigsEditor
-import explore.model.AppContext
 import explore.model.ExposureTimeRules
 import explore.model.ScorpioBlockTimeline
 import explore.model.enums.ExposureTimeModeType
@@ -55,9 +54,7 @@ final case class ScorpioLongSlitConfigPanel(
 
 object ScorpioLongSlitConfigPanel
     extends ReactFnComponent[ScorpioLongSlitConfigPanel](props =>
-      for
-        ctx       <- useContext(AppContext.ctx)
-        editState <- useStateView(ConfigEditState.View)
+      for editState <- useStateView(ConfigEditState.View)
       yield
 
         val readonly: Boolean = !props.permissions.isFullEdit

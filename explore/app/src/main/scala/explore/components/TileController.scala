@@ -174,7 +174,7 @@ object TileController:
     ScalaFnComponent[Props]: props =>
       val tileFlags: TileFlags = TileFlags.of(props.tiles)
       for
-        ctx            <- useContext(AppContext.ctx)
+        _              <- useGivenContext(AppContext)
         // Get the breakpoint from the layout
         breakpoint     <- useState(
                             getBreakpointFromWidth(
@@ -216,8 +216,6 @@ object TileController:
                               .unless_(gesturing.get)
         storeThrottler <- useMemo(())(_ => Throttler.unsafe[IO](1.second))
       yield
-        import ctx.given
-
         def setSizeState(id: Tile.TileId) = (st: TileSizeState) =>
           viewportPx.flatMap: vp =>
             currentLayout

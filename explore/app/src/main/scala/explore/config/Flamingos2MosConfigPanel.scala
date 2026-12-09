@@ -56,12 +56,10 @@ final case class Flamingos2MosConfigPanel(
 object Flamingos2MosConfigPanel
     extends ReactFnComponent[Flamingos2MosConfigPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         modeData  <- useModeData(props.confMatrix, props.observingMode.get)
         editState <- useStateView(ConfigEditState.View)
       yield
-        import ctx.given
-
         val disableAdvancedEdit      =
           editState.get =!= ConfigEditState.AdvancedEdit || !props.permissions.isFullEdit
         val disableSimpleEdit        =

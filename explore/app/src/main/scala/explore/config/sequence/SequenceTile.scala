@@ -95,7 +95,7 @@ object SequenceTile
       import SequenceTileHelper.*
 
       for
-        ctx               <- useContext(AppContext.ctx)
+        ctx               <- useGivenContext(AppContext)
         liveSequence      <- useLiveSequence(
                                props.obsId,
                                props.asterismIds.toList,

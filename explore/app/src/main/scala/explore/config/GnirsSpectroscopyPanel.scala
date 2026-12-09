@@ -115,11 +115,10 @@ abstract class GnirsSpectroscopyPanelBuilder[
 ]:
   val component = ScalaFnComponent[Props]: props =>
     for
-      ctx       <- useContext(AppContext.ctx)
+      _         <- useGivenContext(AppContext)
       modeData  <- useModeData(props.confMatrix, props.mode)
       editState <- useStateView(ConfigEditState.View)
     yield
-      import ctx.given
       val disableAdvancedEdit: Boolean         =
         editState.get =!= ConfigEditState.AdvancedEdit || !props.permissions.isFullEdit
       val disableSimpleEdit: Boolean           =

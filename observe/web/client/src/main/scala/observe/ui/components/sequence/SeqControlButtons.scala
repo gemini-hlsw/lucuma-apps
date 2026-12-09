@@ -6,6 +6,7 @@ package observe.ui.components.sequence
 import cats.syntax.all.*
 import crystal.*
 import crystal.react.*
+import crystal.react.hooks.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.SequenceType
@@ -59,84 +60,81 @@ object SeqControlButtons
         TooltipOptions(position = Tooltip.Position.Top, showDelay = 100, showOnDisabled = true)
 
       for
-        ctx         <- useContext(AppContext.ctx)
+        _           <- useGivenContext(AppContext)
         sequenceApi <- useContext(SequenceApi.ctx)
-      yield
-        import ctx.given
-
-        <.div(ObserveStyles.SeqControlButtons)(
-          Button(
-            clazz = ObserveStyles.PlayButton |+| ObserveStyles.ObsSummaryButton,
-            loading = props.isRefreshing,
-            icon = Icons.Play.withSize(IconSize.LG),
-            loadingIcon = LucumaIcons.CircleNotch.withSize(IconSize.LG).withSpin(),
-            tooltip =
-              if props.isSequenceEditing then "Accept or cancel the sequence edits before starting"
-              else "Start/Resume sequence",
-            tooltipOptions = tooltipOptions,
-            onClick = props.refreshing.toOption.foldMap(_.set(true)) >>
-              sequenceApi.startSequence(props.obsId).runAsync,
-            disabled = props.isRefreshing || !props.hasPendingSteps || props.isSequenceEditing
-          ).when(!props.isRunning),
-          Button(
-            clazz = ObserveStyles.SequenceHoldButton |+| ObserveStyles.ObsSummaryButton,
-            icon = Icons.PlayPause.withSize(IconSize.LG),
-            tooltip = "Hold sequence after current step",
-            tooltipOptions = tooltipOptions,
-            onClick = sequenceApi.requestSequenceHold(props.obsId).runAsync,
-            disabled = props.isSequenceHoldInFlight || props.isWaitingUserPrompt ||
-              props.isRewindRequested
-          ).when(props.isRunning && !props.isSequenceHoldRequested),
-          Button(
-            clazz = ObserveStyles.CancelSequenceHoldButton |+| ObserveStyles.ObsSummaryButton,
-            icon = Icons.CancelSequenceHold.withSize(IconSize.LG),
-            tooltip = "Cancel sequence hold",
-            tooltipOptions = tooltipOptions,
-            onClick = sequenceApi.cancelSequenceHoldRequest(props.obsId).runAsync,
-            disabled = props.isCancelSequenceHoldInFlight || props.isWaitingUserPrompt
-          ).when(props.isRunning && props.isSequenceHoldRequested),
-          Button(
-            clazz = ObserveStyles.RewindButton |+| ObserveStyles.ObsSummaryButton,
-            icon = Icons.BackwardStep.withSize(IconSize.LG),
-            tooltip = "Rewind current step: stop before the exposure. Run configures again.",
-            tooltipOptions = tooltipOptions,
-            onClick = sequenceApi.rewindStep(props.obsId).runAsync,
-            disabled = !props.isRunning || props.isObserveStarted || props.isRewindInFlight ||
-              props.isWaitingUserPrompt
-          ).when(!props.isRewindRequested),
-          Button(
-            clazz = ObserveStyles.CancelRewindButton |+| ObserveStyles.ObsSummaryButton,
-            icon = Icons.CancelRewind.withSize(IconSize.LG),
-            tooltip = "Cancel rewind request",
-            tooltipOptions = tooltipOptions,
-            onClick = sequenceApi.cancelRewindRequest(props.obsId).runAsync,
-            disabled = props.isCancelRewindInFlight || props.isWaitingUserPrompt
-          ).when(props.isRewindRequested),
-          Button(
-            clazz = ObserveStyles.SkipAcquisitionButton |+| ObserveStyles.ObsSummaryButton,
-            icon = Icons.Forward.withSize(IconSize.LG),
-            tooltip = "Skip acquisition",
-            tooltipOptions = tooltipOptions,
-            onClick = sequenceApi.skipAcquisition(props.obsId).runAsync,
-            disabled = !props.isIdleOrError || props.isRefreshing ||
-              props.isSkipAcquisitionInFlight || props.isSequenceEditing
-          ).when(props.hasAcquisition && props.sequenceType === SequenceType.Acquisition),
-          Button(
-            clazz = ObserveStyles.ResetAcquisitionButton |+| ObserveStyles.ObsSummaryButton,
-            icon = Icons.Backward.withSize(IconSize.LG),
-            tooltip = "Reacquire",
-            tooltipOptions = tooltipOptions,
-            onClick = sequenceApi.resetAcquisition(props.obsId).runAsync,
-            disabled = !props.isIdleOrError || props.isRefreshing ||
-              props.isResetAcquisitionInFlight || props.isSequenceEditing
-          ).when(props.hasAcquisition && props.sequenceType === SequenceType.Science),
-          Button(
-            clazz = ObserveStyles.UnloadButton |+| ObserveStyles.ObsSummaryButton,
-            icon = Icons.Eject.withSize(IconSize.LG),
-            tooltip = "Unload observation",
-            tooltipOptions = tooltipOptions,
-            onClick = sequenceApi.unloadObservation(props.obsId).runAsync,
-            disabled = !props.canUnload || props.isRefreshing || props.isSequenceEditing
-          )
+      yield <.div(ObserveStyles.SeqControlButtons)(
+        Button(
+          clazz = ObserveStyles.PlayButton |+| ObserveStyles.ObsSummaryButton,
+          loading = props.isRefreshing,
+          icon = Icons.Play.withSize(IconSize.LG),
+          loadingIcon = LucumaIcons.CircleNotch.withSize(IconSize.LG).withSpin(),
+          tooltip =
+            if props.isSequenceEditing then "Accept or cancel the sequence edits before starting"
+            else "Start/Resume sequence",
+          tooltipOptions = tooltipOptions,
+          onClick = props.refreshing.toOption.foldMap(_.set(true)) >>
+            sequenceApi.startSequence(props.obsId).runAsync,
+          disabled = props.isRefreshing || !props.hasPendingSteps || props.isSequenceEditing
+        ).when(!props.isRunning),
+        Button(
+          clazz = ObserveStyles.SequenceHoldButton |+| ObserveStyles.ObsSummaryButton,
+          icon = Icons.PlayPause.withSize(IconSize.LG),
+          tooltip = "Hold sequence after current step",
+          tooltipOptions = tooltipOptions,
+          onClick = sequenceApi.requestSequenceHold(props.obsId).runAsync,
+          disabled = props.isSequenceHoldInFlight || props.isWaitingUserPrompt ||
+            props.isRewindRequested
+        ).when(props.isRunning && !props.isSequenceHoldRequested),
+        Button(
+          clazz = ObserveStyles.CancelSequenceHoldButton |+| ObserveStyles.ObsSummaryButton,
+          icon = Icons.CancelSequenceHold.withSize(IconSize.LG),
+          tooltip = "Cancel sequence hold",
+          tooltipOptions = tooltipOptions,
+          onClick = sequenceApi.cancelSequenceHoldRequest(props.obsId).runAsync,
+          disabled = props.isCancelSequenceHoldInFlight || props.isWaitingUserPrompt
+        ).when(props.isRunning && props.isSequenceHoldRequested),
+        Button(
+          clazz = ObserveStyles.RewindButton |+| ObserveStyles.ObsSummaryButton,
+          icon = Icons.BackwardStep.withSize(IconSize.LG),
+          tooltip = "Rewind current step: stop before the exposure. Run configures again.",
+          tooltipOptions = tooltipOptions,
+          onClick = sequenceApi.rewindStep(props.obsId).runAsync,
+          disabled = !props.isRunning || props.isObserveStarted || props.isRewindInFlight ||
+            props.isWaitingUserPrompt
+        ).when(!props.isRewindRequested),
+        Button(
+          clazz = ObserveStyles.CancelRewindButton |+| ObserveStyles.ObsSummaryButton,
+          icon = Icons.CancelRewind.withSize(IconSize.LG),
+          tooltip = "Cancel rewind request",
+          tooltipOptions = tooltipOptions,
+          onClick = sequenceApi.cancelRewindRequest(props.obsId).runAsync,
+          disabled = props.isCancelRewindInFlight || props.isWaitingUserPrompt
+        ).when(props.isRewindRequested),
+        Button(
+          clazz = ObserveStyles.SkipAcquisitionButton |+| ObserveStyles.ObsSummaryButton,
+          icon = Icons.Forward.withSize(IconSize.LG),
+          tooltip = "Skip acquisition",
+          tooltipOptions = tooltipOptions,
+          onClick = sequenceApi.skipAcquisition(props.obsId).runAsync,
+          disabled = !props.isIdleOrError || props.isRefreshing ||
+            props.isSkipAcquisitionInFlight || props.isSequenceEditing
+        ).when(props.hasAcquisition && props.sequenceType === SequenceType.Acquisition),
+        Button(
+          clazz = ObserveStyles.ResetAcquisitionButton |+| ObserveStyles.ObsSummaryButton,
+          icon = Icons.Backward.withSize(IconSize.LG),
+          tooltip = "Reacquire",
+          tooltipOptions = tooltipOptions,
+          onClick = sequenceApi.resetAcquisition(props.obsId).runAsync,
+          disabled = !props.isIdleOrError || props.isRefreshing ||
+            props.isResetAcquisitionInFlight || props.isSequenceEditing
+        ).when(props.hasAcquisition && props.sequenceType === SequenceType.Science),
+        Button(
+          clazz = ObserveStyles.UnloadButton |+| ObserveStyles.ObsSummaryButton,
+          icon = Icons.Eject.withSize(IconSize.LG),
+          tooltip = "Unload observation",
+          tooltipOptions = tooltipOptions,
+          onClick = sequenceApi.unloadObservation(props.obsId).runAsync,
+          disabled = !props.canUnload || props.isRefreshing || props.isSequenceEditing
         )
+      )
     )

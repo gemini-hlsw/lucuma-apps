@@ -24,15 +24,13 @@ case class ObsReferenceResolver(obsRef: ObservationReference)
 object ObsReferenceResolver
     extends ReactFnComponent[ObsReferenceResolver](props =>
       for
-        ctx    <- useContext(AppContext.ctx)
+        ctx    <- useGivenContext(AppContext)
         result <- useEffectResultOnMount:
-                    import ctx.given
-
                     ctx.odbApi
                       .resolveObservationReference(props.obsRef)
                       .flatMap:
                         _.map: (programId, obsId) =>
-                          ctx
+                          ctx.router
                             .pushPage:
                               (AppTab.Observations, programId, Focused.singleObs(obsId)).some
                             .to[IO]
@@ -40,6 +38,6 @@ object ObsReferenceResolver
                           ToastCtx[IO].showToast(
                             s"Observation reference ${props.obsRef.label} does not exist.",
                             Severity.Error
-                          ) >> ctx.pushPage(none).to[IO]
+                          ) >> ctx.router.pushPage(none).to[IO]
       yield result.value.renderPot(_ => EmptyVdom)
     )

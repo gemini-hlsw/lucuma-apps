@@ -31,9 +31,11 @@ import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.VdomNode
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.catalog.clients.SimbadClient
 import lucuma.core.enums.TargetDisposition
 import lucuma.core.model.Program
 import lucuma.core.model.Target
+import lucuma.horizons.HorizonsClient
 import lucuma.react.common.Css
 import lucuma.react.common.ReactFnComponent
 import lucuma.react.common.ReactFnProps
@@ -173,7 +175,6 @@ object AddTargetButton
 
       // Build the reusable menu content.
       def menuItems(
-        ctx:               AppContext[IO],
         onSelected:        View[TargetWithOptId => Callback],
         sources:           View[NonEmptyMap[TargetType, NonEmptyList[TargetSource[IO]]]],
         popupState:        View[PopupState],
@@ -182,10 +183,14 @@ object AddTargetButton
         addSkyInfo:        Option[AddSkyInfo],
         addBaseInfo:       Option[AddBaseInfo],
         hasTargets:        Boolean,
-        hasScienceTargets: Boolean
+        hasScienceTargets: Boolean,
+        simbadClient:      SimbadClient[IO],
+        horizonsClient:    HorizonsClient[IO]
+      )(using
+        targetApi:         OdbTargetApi[IO] & OdbAsterismApi[IO],
+        odbApi:            OdbObservationApi[IO],
+        logger:            Logger[IO]
       ): MenuContent =
-        import ctx.given
-
         def insertTargetCB(targetWithOptId: TargetWithOptId): Callback =
           insertTarget(props.programId,
                        props.obsIds,
@@ -213,7 +218,7 @@ object AddTargetButton
           obsId:       Observation.Id,
           blindOffset: View[BlindOffset]
         ): Callback =
-          (ctx.odbApi
+          (odbApi
             .initializeAutomaticBlindOffset(obsId) >>
             updateBlindOffset(
               blindOffset,
@@ -232,15 +237,15 @@ object AddTargetButton
         val simbad =
           NonEmptyMap.one(
             TargetType.Sidereal,
-            NonEmptyList.one(TargetSource.FromSimbad[IO](ctx.simbadClient))
+            NonEmptyList.one(TargetSource.FromSimbad[IO](simbadClient))
           )
 
         val all =
           NonEmptyMap.of(
             TargetType.Sidereal    ->
-              NonEmptyList.of(programSource, TargetSource.FromSimbad[IO](ctx.simbadClient)),
+              NonEmptyList.of(programSource, TargetSource.FromSimbad[IO](simbadClient)),
             TargetType.Nonsidereal ->
-              NonEmptyList.of(programSource, TargetSource.FromHorizons[IO](ctx.horizonsClient))
+              NonEmptyList.of(programSource, TargetSource.FromHorizons[IO](horizonsClient))
           )
 
         val blindOffsetActions: List[Action] =
@@ -342,7 +347,7 @@ object AddTargetButton
         )
 
       for
-        ctx              <- useContext(AppContext.ctx)
+        ctx              <- useGivenContext(AppContext)
         popupState       <- useStateView(PopupState.Closed)
         onSelected       <- useStateView((_: TargetWithOptId) => Callback.empty)
         sources          <- useStateView:
@@ -369,16 +374,18 @@ object AddTargetButton
                                props.addBaseInfo.map(_.menuKey)
                               )
                             ): (hasTargets, hasScienceTargets, _, _, _) =>
-                              menuItems(ctx,
-                                        onSelected,
-                                        sources,
-                                        popupState,
-                                        actionButtons,
-                                        blindOffsetInfo,
-                                        props.addSkyInfo,
-                                        props.addBaseInfo,
-                                        hasTargets,
-                                        hasScienceTargets
+                              menuItems(
+                                onSelected,
+                                sources,
+                                popupState,
+                                actionButtons,
+                                blindOffsetInfo,
+                                props.addSkyInfo,
+                                props.addBaseInfo,
+                                hasTargets,
+                                hasScienceTargets,
+                                ctx.simbadClient,
+                                ctx.horizonsClient
                               )
       yield
 

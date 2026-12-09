@@ -375,14 +375,12 @@ private object SpectroscopyModesTable extends ModesTableCommon:
   private val component =
     ScalaFnComponent[Props]: props =>
       for {
-        ctx            <- useContext(AppContext.ctx)
+        _              <- useGivenContext(AppContext)
         itcResults     <- useStateView(ItcResultsCache.Empty)
         itcProgress    <- useStateView(none[Progress])
         rows           <- useRows(props, itcResults, props.aoFilter)
         cols           <- useColumns(props.exposureTimeMode.map(_.modeType), props.units)
         table          <- useReactTableWithStateStore:
-                            import ctx.given
-
                             TableOptionsWithStateStore(
                               TableOptions(
                                 cols,

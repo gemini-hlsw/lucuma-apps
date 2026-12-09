@@ -4,13 +4,14 @@
 package explore.validations
 
 import cats.data.NonEmptySet
-import cats.effect.IO
 import cats.syntax.all.*
+import crystal.react.hooks.*
 import explore.Icons
 import explore.common.UserPreferencesQueries.TableStore
 import explore.components.*
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.Focused
 import explore.model.Group
 import explore.model.GroupList
@@ -100,12 +101,12 @@ object GroupWarningsTile
       def column[V](id: ColumnId, accessor: GroupWarningRow => V): ColDef.TypeFor[V] =
         ColDef(id, r => accessor(r.value), columnNames(id))
 
-      def columns(programId: Program.Id, ctx: AppContext[IO]): List[ColDef.Type] = {
+      def columns(programId: Program.Id)(using router: AppRouter): List[ColDef.Type] = {
         def groupUrl(groupId: Group.Id): String =
-          ctx.pageUrl((AppTab.Observations, programId, Focused.group(groupId)).some)
+          router.pageUrl((AppTab.Observations, programId, Focused.group(groupId)).some)
 
         def goToGroup(groupId: Group.Id): Callback =
-          ctx.pushPage((AppTab.Observations, programId, Focused.group(groupId)).some)
+          router.pushPage((AppTab.Observations, programId, Focused.group(groupId)).some)
 
         def toggleAll(row: Row[Expandable[GroupWarningRow], Nothing, ?, Nothing]): Callback =
           row.toggleExpanded() *> row.subRows.traverse(r => toggleAll(r)).void
@@ -142,9 +143,9 @@ object GroupWarningsTile
       }
 
       for {
-        ctx    <- useContext(AppContext.ctx)
+        _      <- useGivenContext(AppContext)
         cols   <- useMemo(()): _ =>
-                    columns(props.programId, ctx)
+                    columns(props.programId)
         rows   <- useMemo((props.groups, props.groupWarnings.toList)): (groups, warnings) =>
                     warnings
                       .map: gw =>
@@ -160,8 +161,6 @@ object GroupWarningsTile
                             )
                       .flattenOption
         table  <- useReactTableWithStateStore:
-                    import ctx.given
-
                     TableOptionsWithStateStore(
                       TableOptions(
                         cols,

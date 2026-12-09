@@ -8,7 +8,7 @@ import cats.syntax.all.*
 import crystal.*
 import crystal.react.hooks.*
 import crystal.react.syntax.pot.given
-import explore.model.AppContext
+import explore.events.HorizonsMessage
 import explore.model.ErrorMsgOr
 import explore.model.ObservationTargets
 import explore.model.ObservationTargetsCoordinatesAt
@@ -21,6 +21,7 @@ import lucuma.core.math.Coordinates
 import lucuma.core.model.Tracking
 import lucuma.schemas.model.TargetVisualization
 import lucuma.ui.reusability.given
+import workers.WorkerClient
 
 import java.time.Instant
 
@@ -45,9 +46,9 @@ object UseTrackingMap:
     obsTime:      Option[Instant],
     targetViz:    Option[TargetVisualization],
     explicitBase: Option[Coordinates]
-  )(ctx: AppContext[IO]): HookResult[ObsPositions] =
+  )(using WorkerClient[IO, HorizonsMessage.Request]): HookResult[ObsPositions] =
     for
-      trackingMap  <- useTrackingMap(targets, site, obsTime)(ctx)
+      trackingMap  <- useTrackingMap(targets, site, obsTime)
       baseTracking <- useAsterismTracking(targets, trackingMap)
       coords       <- useObsTargetsCoords(targets, obsTime, trackingMap, targetViz, explicitBase)
     yield ObsPositions(trackingMap, baseTracking.value, coords.value)
@@ -62,9 +63,9 @@ object UseTrackingMap:
     targets: Option[ObservationTargets],
     site:    Option[Site],
     obsTime: Option[Instant]
-  )(ctx: AppContext[IO]): HookResult[Pot[ErrorMsgOr[RegionOrTrackingMap]]] =
-    import ctx.given
-
+  )(using
+    WorkerClient[IO, HorizonsMessage.Request]
+  ): HookResult[Pot[ErrorMsgOr[RegionOrTrackingMap]]] =
     useEffectKeepResultWithDeps((targets, site, obsTime)): (targets, site, obsTime) =>
       obsTime.traverse: at =>
         // A ToO has nothing to track.

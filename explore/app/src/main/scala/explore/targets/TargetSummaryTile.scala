@@ -4,7 +4,6 @@
 package explore.targets
 
 import cats.Order.*
-import cats.effect.IO
 import cats.syntax.all.*
 import crystal.react.*
 import crystal.react.hooks.*
@@ -13,6 +12,7 @@ import explore.common.UserPreferencesQueries.TableStore
 import explore.components.*
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.Constants
 import explore.model.Focused
 import explore.model.ObsTabTileIds
@@ -123,13 +123,14 @@ object TargetSummaryTile
         ColDef(id, row => accessor(row), ColNames(id))
 
       def columns(
-        ctx:                    AppContext[IO],
         programId:              Program.Id,
         targetObservations:     Map[Target.Id, SortedSet[Observation.Id]],
         calibrationOnlyTargets: Set[Target.Id],
         focusTargetId:          Option[Target.Id] => Callback,
         selectObservation:      (Observation.Id, Target.Id) => Callback
-      ) =
+      )(using
+        router:                 AppRouter
+      ): List[ColumnDef[TargetWithId, ?, Nothing, Nothing, Nothing, ?, ?]] =
         List(
           ColDef(
             IdColumnId,
@@ -137,7 +138,7 @@ object TargetSummaryTile
             "id",
             cell =>
               <.a(
-                ^.href := ctx.pageUrl(
+                ^.href := router.pageUrl(
                   (AppTab.Targets, programId, Focused.target(cell.value)).some
                 ),
                 ^.onClick ==> (e =>
@@ -176,7 +177,7 @@ object TargetSummaryTile
                   obsIds
                     .map(obsId =>
                       <.a(
-                        ^.href := ctx.pageUrl(
+                        ^.href := router.pageUrl(
                           (AppTab.Targets, programId, Focused.singleObs(obsId, tid.some)).some
                         ),
                         ^.onClick ==> (e =>
@@ -206,13 +207,12 @@ object TargetSummaryTile
         )
 
       for
-        ctx              <- useContext(AppContext.ctx)
+        _                <- useGivenContext(AppContext)
         filesToImport    <- useStateView(List.empty[DOMFile])
         disposition      <- useStateView(TargetDisposition.Science.some)
         columnVisibility <- useStateView(TargetColumns.DefaultVisibility)
         cols             <- useMemo(props.calibrationOnlyTargets): calibrationOnlyTargets =>
                               columns(
-                                ctx,
                                 props.programId,
                                 props.targetObservations,
                                 calibrationOnlyTargets,
@@ -233,8 +233,6 @@ object TargetSummaryTile
                                   rowSelection = rowSelection
                                 )
         table            <- useReactTableWithStateStore:
-                              import ctx.given
-
                               TableOptionsWithStateStore(
                                 TableOptions(
                                   cols,

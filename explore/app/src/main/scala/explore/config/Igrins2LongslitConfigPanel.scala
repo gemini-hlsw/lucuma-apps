@@ -63,12 +63,10 @@ final case class Igrins2LongslitConfigPanel(
 object Igrins2LongslitConfigPanel
     extends ReactFnComponent[Igrins2LongslitConfigPanel](props =>
       for {
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         modeData  <- useModeData(props.confMatrix, props.observingMode.get)
         editState <- useStateView(ConfigEditState.View)
       } yield
-        import ctx.given
-
         val disableEdit =
           editState.get =!= ConfigEditState.SimpleEdit && !props.permissions.isFullEdit
 

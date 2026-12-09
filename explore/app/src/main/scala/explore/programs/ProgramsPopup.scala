@@ -14,6 +14,7 @@ import explore.Icons
 import explore.common.UserPreferencesQueries.GlobalUserPreferences
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.Focused
 import explore.model.GlobalPreferences
 import explore.model.ProgramInfo
@@ -65,13 +66,12 @@ object ProgramsPopup:
 
   private def selectProgram(
     onClose:    Option[Callback],
-    undoStacks: View[UndoStacks[IO, ProgramSummaries]],
-    ctx:        AppContext[IO]
-  )(programId: Program.Id): Callback =
+    undoStacks: View[UndoStacks[IO, ProgramSummaries]]
+  )(programId: Program.Id)(using router: AppRouter): Callback =
     onClose.orEmpty >>
       undoStacks.set(UndoStacks.empty[IO, ProgramSummaries]) >>
-      (if (onClose.isEmpty) ctx.replacePage((AppTab.Observations, programId, Focused.None).some)
-       else ctx.pushPage((AppTab.Observations, programId, Focused.None).some))
+      (if (onClose.isEmpty) router.replacePage((AppTab.Observations, programId, Focused.None).some)
+       else router.pushPage((AppTab.Observations, programId, Focused.None).some))
 
   private def addProgram(
     programsMod:     Endo[ProgramInfoList] => Callback,
@@ -86,14 +86,12 @@ object ProgramsPopup:
 
   private val component = ScalaFnComponent[Props]: props =>
     for {
-      ctx          <- useContext(AppContext.ctx)
+      _            <- useGivenContext(AppContext)
       isOpen       <- useStateView(IsOpen(true))
       isAdding     <- useStateView(IsAdding(false))    // Adding new program
       showDeleted  <- useStateView(ShowDeleted(false)) // Show deleted
       newProgramId <- useStateView(none[Program.Id])   // Recently added program
     } yield
-      import ctx.given
-
       val showFilters: View[Visible] =
         props.globalPreferences
           .zoom(GlobalPreferences.programsTableFilters)
@@ -121,7 +119,7 @@ object ProgramsPopup:
         props.programInfos.toOptionView
 
       val doSelectProgram: Program.Id => Callback =
-        selectProgram(props.onClose, props.undoStacks, ctx)
+        programId => selectProgram(props.onClose, props.undoStacks)(programId)
 
       val programInfoViewListOpt: Option[List[View[ProgramInfo]]] =
         programInfosViewOpt.map:
