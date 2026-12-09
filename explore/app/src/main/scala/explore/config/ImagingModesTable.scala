@@ -241,7 +241,7 @@ object ImagingModesTable extends ModesTableCommon:
 
   private val component = ScalaFnComponent[ImagingModesTable]: props =>
     for {
-      ctx              <- useContext(AppContext.ctx)
+      _                <- useGivenContext(AppContext)
       itcResults       <- useStateView(ItcResultsCache.Empty)
       itcProgress      <- useStateView(none[Progress])
       dec               = props.baseCoordinates.map(_.dec)
@@ -331,8 +331,6 @@ object ImagingModesTable extends ModesTableCommon:
                               case Some(ExposureTimeModeType.TimeAndCount)         =>
                                 columns(u).filterNot(_.id.value === TimeColumnId.value)
       table            <- useReactTableWithStateStore:
-                            import ctx.given
-
                             TableOptionsWithStateStore(
                               TableOptions(
                                 cols,

@@ -51,7 +51,7 @@ case class AlienVisitorConfigPanel(
 object AlienVisitorConfigPanel
     extends ReactFnComponent[AlienVisitorConfigPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         editState <- useStateView(ConfigEditState.View)
       yield
 

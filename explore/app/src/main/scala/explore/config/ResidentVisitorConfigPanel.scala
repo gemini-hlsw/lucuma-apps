@@ -50,7 +50,7 @@ case class ResidentVisitorConfigPanel(
 object ResidentVisitorConfigPanel
     extends ReactFnComponent[ResidentVisitorConfigPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         editState <- useStateView(ConfigEditState.View)
       yield
 

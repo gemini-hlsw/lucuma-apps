@@ -50,7 +50,7 @@ case class SourceProfileEditor(
 object SourceProfileEditor
     extends ReactFnComponent[SourceProfileEditor](props =>
       for
-        ctx                <- useContext(AppContext.ctx)
+        _                  <- useGivenContext(AppContext)
         brightnessExpanded <- useStateView(IsExpanded(true))
       yield
 

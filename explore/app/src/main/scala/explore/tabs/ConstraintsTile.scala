@@ -5,6 +5,7 @@ package explore.tabs
 
 import cats.effect.IO
 import cats.syntax.all.*
+import crystal.react.hooks.*
 import crystal.react.syntax.effect.*
 import explore.components.*
 import explore.components.ui.ExploreStyles
@@ -58,19 +59,16 @@ object ConstraintsTile
               .toList
           )
         )
-      for ctx <- useContext(AppContext.ctx)
-      yield
-        import ctx.given
-
-        TileContents(
-          title = makeConstraintsSelector,
-          body = ConstraintsPanel(
-            ObsIdSet.one(props.obsId),
-            props.obsIQLikelihood,
-            props.obsConditionsLikelihood,
-            props.centralWavelength,
-            props.constraintSet,
-            props.readonly
-          )
+      for _ <- useGivenContext(AppContext)
+      yield TileContents(
+        title = makeConstraintsSelector,
+        body = ConstraintsPanel(
+          ObsIdSet.one(props.obsId),
+          props.obsIQLikelihood,
+          props.obsConditionsLikelihood,
+          props.centralWavelength,
+          props.constraintSet,
+          props.readonly
         )
+      )
     )

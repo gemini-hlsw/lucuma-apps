@@ -4,9 +4,8 @@
 package explore.programs
 
 import cats.Order.given
-import cats.effect.IO
 import cats.syntax.all.*
-import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.Observation
 import explore.model.TargetList
 import explore.render.schedulingModeBadge
@@ -78,9 +77,8 @@ case class ConfigurationTableColumnBuilder[D, TM, CM, TF](colDef: ColumnDef.Appl
 
   def obsListColumn(
     accessor:  D => List[Observation],
-    programId: Program.Id,
-    ctx:       AppContext[IO]
-  ) =
+    programId: Program.Id
+  )(using router: AppRouter): colDef.TypeFor[List[Observation]] =
     colDef(ObservationsColumnId, accessor, ColumnNames(ObservationsColumnId))
       .withCell(c =>
         <.span(
@@ -88,8 +86,8 @@ case class ConfigurationTableColumnBuilder[D, TM, CM, TF](colDef: ColumnDef.Appl
             .sortBy(_.id)
             .map(obs =>
               if (obs.isInactive)
-                ctx.obsIdRoutingLink(programId, obs.id, contents = <.s(obs.id.show).some)
-              else ctx.obsIdRoutingLink(programId, obs.id)
+                router.obsIdRoutingLink(programId, obs.id, contents = <.s(obs.id.show).some)
+              else router.obsIdRoutingLink(programId, obs.id)
             )
             .mkReactFragment(", ")
         )

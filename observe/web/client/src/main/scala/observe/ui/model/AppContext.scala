@@ -7,11 +7,10 @@ import cats.effect.IO
 import cats.effect.kernel.Async
 import cats.syntax.all.*
 import clue.websocket.CloseParams
+import crystal.react.hooks.GivenContext
 import eu.timepit.refined.types.string.NonEmptyString
 import io.circe.Json
-import japgolly.scalajs.react.Callback
 import japgolly.scalajs.react.React
-import japgolly.scalajs.react.extra.router.SetRouteVia
 import japgolly.scalajs.react.feature.Context
 import lucuma.core.enums.ExecutionEnvironment
 import lucuma.react.primereact.ToastRef
@@ -22,7 +21,6 @@ import lucuma.ui.otel.TracedWsClient
 import lucuma.ui.primereact.ToastCtx
 import lucuma.ui.sso.SSOClient
 import observe.ui.BuildInfo
-import observe.ui.model.enums.AppTab
 import org.http4s.client.Client
 import org.typelevel.log4cats.Logger
 import org.typelevel.otel4s.trace.Tracer
@@ -33,8 +31,7 @@ case class AppContext[F[_]](
   version:        NonEmptyString,
   ssoClient:      SSOClient[F],
   otelHttpClient: Client[F],
-  pageUrl:        AppTab => String,
-  setPageVia:     (AppTab, SetRouteVia) => Callback,
+  router:         AppRouter,
   toastRef:       ToastRef
 )(using
   val F:          Async[F],
@@ -42,7 +39,7 @@ case class AppContext[F[_]](
   val odbClient:  TracedWsClient[F, ObservationDB],
   val T:          Tracer[F]
 ):
-  given ToastCtx[F] = new ToastCtx[F](toastRef)
+  given toastCtx: ToastCtx[F] = new ToastCtx[F](toastRef)
 
   def initODBClient(payload: F[Map[String, Json]]): F[Unit] =
     odbClient.connect(payload).void
@@ -50,12 +47,13 @@ case class AppContext[F[_]](
   val closeODBClient: F[Unit] =
     odbClient.disconnect(CloseParams(code = 1000))
 
-  def pushPage(appTab: AppTab): Callback = setPageVia(appTab, SetRouteVia.HistoryPush)
-
-  def replacePage(appTab: AppTab): Callback = setPageVia(appTab, SetRouteVia.HistoryReplace)
-
-object AppContext:
+object AppContext extends GivenContext[AppContext[IO]]:
   val ctx: Context[AppContext[IO]] = React.createContext(null) // No default value
+
+  type Givens =
+    (Async[IO], Logger[IO], TracedWsClient[IO, ObservationDB], Tracer[IO], ToastCtx[IO], AppRouter)
+
+  def givens(c: AppContext[IO]): Givens = (c.F, c.logger, c.odbClient, c.T, c.toastCtx, c.router)
 
   val gitHash = BuildInfo.gitHeadCommit
 

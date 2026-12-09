@@ -879,7 +879,7 @@ object ProposalDetailsBody:
 
   private val component = ScalaFnComponent[Props](props =>
     for {
-      ctx        <- useContext(AppContext.ctx)
+      _          <- useGivenContext(AppContext)
       totalHours <- useStateView:
                       // we need `Hours` for editing
                       props.proposal.proposalType

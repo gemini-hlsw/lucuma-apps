@@ -147,7 +147,7 @@ object ConstraintGroupObsList:
 
   private val component = ScalaFnComponent[Props]: props =>
     for
-      ctx         <- useContext(AppContext.ctx)
+      ctx         <- useGivenContext(AppContext)
       // The drop handler is registered once on mount, the ref gives it the current props.
       propsRef    <- useShadowRef(props)
       preview     <- useDragPreview[Observation.Id, ObsIdSet]:
@@ -155,7 +155,6 @@ object ConstraintGroupObsList:
       dndScope    <- useDragAndDropScope[Observation.Id, ObsIdSet](
                        onGenerateDragPreview = preview.onGenerateDragPreview,
                        onDrop = payload =>
-                         import ctx.given
                          payload.location.current.dropTargets.headOption.foldMap: target =>
                            propsRef.get.flatMap:
                              onDrop(_, payload.source.data.value, target.data.value)
@@ -178,7 +177,7 @@ object ConstraintGroupObsList:
                        // Unfocus the group with observations doesn't exist
                        val unfocus =
                          if (props.focusedObsSet.nonEmpty && selectedGroupObsIds.isEmpty)
-                           ctx.replacePage((AppTab.Constraints, props.programId, Focused.None).some)
+                           ctx.router.replacePage((AppTab.Constraints, props.programId, Focused.None).some)
                          else Callback.empty
 
                        val expandSelected = selectedGroupObsIds.foldMap(obsIds => expandedIds.mod(_ + obsIds))
@@ -192,8 +191,6 @@ object ConstraintGroupObsList:
                          _ <- cleanupExpandedIds
                        yield ()
     yield
-      import ctx.given
-
       val constraintGroups: List[(ObsIdSet, ConstraintSet)] =
         props.constraintGroups.toList.sortBy(_._2.summaryString)
 
@@ -212,7 +209,7 @@ object ConstraintGroupObsList:
         props.focusedObsSet.exists(_.contains(obsId))
 
       def setObsSet(obsIdSet: Option[ObsIdSet]): Callback =
-        ctx.pushPage((AppTab.Constraints, props.programId, Focused(obsIdSet)).some)
+        ctx.router.pushPage((AppTab.Constraints, props.programId, Focused(obsIdSet)).some)
 
       def setObs(obsId: Observation.Id): Callback =
         setObsSet(ObsIdSet.one(obsId).some)
@@ -228,8 +225,7 @@ object ConstraintGroupObsList:
           props.groups,
           focusClone =
             newObsId => props.expandedIds.mod(_ + groupObsIds.add(newObsId)) >> setObs(newObsId),
-          onRemoved = props.expandedIds.mod(_ + groupObsIds) >> setObs(obs.id),
-          ctx
+          onRemoved = props.expandedIds.mod(_ + groupObsIds) >> setObs(obs.id)
         ).runAsync
 
       val sequenceCopyDialog: VdomNode =
@@ -300,8 +296,7 @@ object ConstraintGroupObsList:
             ),
             onCtrlClick = id => handleCtrlClick(id, obsIds),
             hasBlindOffset = obs.hasBlindOffset,
-            dragged = draggedIds.exists(_.contains(obs.id)),
-            ctx = ctx
+            dragged = draggedIds.exists(_.contains(obs.id))
           )(obs)
 
         // Drop handlers are registered once on mount, so the key covers everything they capture.

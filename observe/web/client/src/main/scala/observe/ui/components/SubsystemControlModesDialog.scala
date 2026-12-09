@@ -46,15 +46,13 @@ case class SubsystemControlModesDialog(
 object SubsystemControlModesDialog
     extends ReactFnComponent[SubsystemControlModesDialog](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        ctx       <- useGivenContext(AppContext)
         configApi <- useContext(ConfigApi.ctx)
         edited    <- useStateView(props.clientConfig.savedSubsystemControlModes)
         // Reset the local copy whenever the saved configuration changes.
         _         <- useEffectWithDeps(props.clientConfig.savedSubsystemControlModes): saved =>
                        edited.set(saved)
       yield
-        import ctx.given
-
         val config: ClientConfig                                                            = props.clientConfig
         val site: Site                                                                      = config.site
         val fields: List[SubsystemControlModes.Field]                                       =

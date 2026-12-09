@@ -6,6 +6,7 @@ package explore.proposal
 import cats.effect.IO
 import cats.syntax.all.*
 import crystal.react.*
+import crystal.react.hooks.*
 import explore.*
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
@@ -76,7 +77,7 @@ object ProposalTabContents:
 
   private val component = ScalaFnComponent[Props]: props =>
     for {
-      ctx    <- useContext(AppContext.ctx)
+      ctx    <- useGivenContext(AppContext)
       errors <-
         useMemo(
           (props.programDetails.get.name,
@@ -113,8 +114,6 @@ object ProposalTabContents:
                 .some
             else none
     } yield
-      import ctx.given
-
       val undoCtx: UndoContext[ProgramDetails] =
         UndoContext(props.undoStacks, props.programDetails, ctx.undoEffectRunner)
 

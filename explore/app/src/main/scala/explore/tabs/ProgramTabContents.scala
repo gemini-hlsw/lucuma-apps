@@ -66,7 +66,7 @@ case class ProgramTabContents(
 object ProgramTabContents
     extends ReactFnComponent[ProgramTabContents](props =>
       for {
-        ctx    <- useContext(AppContext.ctx)
+        _      <- useGivenContext(AppContext)
         resize <- useResizeDetector
       } yield props.userVault.map: userVault =>
         val userId: Option[User.Id] = userVault.user.id.some

@@ -5,6 +5,7 @@ package observe.ui.components.queue
 
 import cats.syntax.all.*
 import crystal.react.*
+import crystal.react.hooks.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.syntax.display.*
@@ -56,11 +57,9 @@ object DaytimeQueueToolbar
           case QueueDispatchState.Halted  => Tag.Severity.Warning.some
 
       for
-        ctx      <- useContext(AppContext.ctx)
+        ctx      <- useGivenContext(AppContext)
         queueApi <- useContext(DaytimeQueueApi.ctx)
       yield
-        import ctx.given
-
         val queue: DaytimeQueue = props.queue
         val hasRunning: Boolean = DaytimeQueueRows.hasRunning(queue)
 

@@ -6,7 +6,9 @@ package explore.targeteditor
 import cats.data.NonEmptyList
 import cats.effect.IO
 import cats.syntax.all.*
+import clue.FetchClient
 import crystal.react.*
+import crystal.react.hooks.*
 import eu.timepit.refined.*
 import eu.timepit.refined.auto.*
 import explore.Icons
@@ -31,6 +33,8 @@ import lucuma.ui.primereact.given
 import lucuma.ui.syntax.all.given
 import monocle.Lens
 import org.scalajs.dom.HTMLElement
+import org.typelevel.log4cats.Logger
+import queries.schemas.UserPreferencesDB
 
 import scala.scalajs.LinkingInfo
 
@@ -57,10 +61,8 @@ object AladinPreferencesMenu extends ModelOptics with AladinCommon:
   // Build a list of menu items to make them Reusable
   private def menuItems(
     props: Props,
-    ctx:   AppContext[IO],
     root:  Reusable[Option[HTMLElement]]
-  ): List[MenuItem] =
-    import ctx.given
+  )(using FetchClient[IO, UserPreferencesDB], Logger[IO]): List[MenuItem] =
 
     def prefsSetter(
       saturation: Option[Int] = None,
@@ -290,11 +292,11 @@ object AladinPreferencesMenu extends ModelOptics with AladinCommon:
   private val component =
     ScalaFnComponent[Props]: props =>
       for
-        ctx   <- useContext(AppContext.ctx)
+        _     <- useGivenContext(AppContext)
         root  <- useMemo(())(_ => domRoot)
         // Memoize the menu model for TieredMenu
         items <-
           useMemo((props.globalPreferences.get, props.targetPreferences.get, props.isStaffOrAdmin)):
-            (_, _, _) => menuItems(props, ctx, root)
+            (_, _, _) => menuItems(props, root)
       yield PopupTieredMenu(model = items, clazz = ExploreStyles.AladinSettingsMenu)
         .withRef(props.menuRef.ref)

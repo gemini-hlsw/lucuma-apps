@@ -68,7 +68,7 @@ case class GnirsImagingConfigPanel(
 object GnirsImagingConfigPanel
     extends ReactFnComponent[GnirsImagingConfigPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         editState <- useStateView(ConfigEditState.View)
       yield
 

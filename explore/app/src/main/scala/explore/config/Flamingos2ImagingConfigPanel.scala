@@ -55,7 +55,7 @@ case class Flamingos2ImagingConfigPanel(
 object Flamingos2ImagingConfigPanel
     extends ReactFnComponent[Flamingos2ImagingConfigPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         editState <- useStateView(ConfigEditState.View)
       yield
         import Flamingos2Givens.given

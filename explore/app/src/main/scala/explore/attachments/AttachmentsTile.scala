@@ -18,6 +18,7 @@ import explore.Icons
 import explore.components.*
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.Attachment
 import explore.model.AttachmentList
 import explore.model.Focused
@@ -30,6 +31,7 @@ import explore.model.display.given
 import explore.model.enums.AppTab
 import explore.model.syntax.all.*
 import explore.observationtree.focusObs
+import explore.services.OdbProgramApi
 import explore.syntax.ui.*
 import explore.utils.*
 import fs2.dom
@@ -194,9 +196,16 @@ object AttachmentsTile
           )
           .show
 
-      def columns(ctx: AppContext[IO], props: AttachmentsTile, action: View[Action]) = {
-        import ctx.given
-
+      def columns(
+        props:  AttachmentsTile,
+        action: View[Action]
+      )(using
+        router: AppRouter,
+        odbApi: OdbProgramApi[IO]
+      )(using
+        ToastCtx[IO],
+        Logger[IO]
+      ): List[ColumnDef[View[Attachment], ?, TableMeta, Nothing, Nothing, ?, ?]] = {
         def column[V](
           id:       ColumnId,
           accessor: Attachment => V
@@ -204,16 +213,16 @@ object AttachmentsTile
           ColDef(id, v => accessor(v.get), columnNames(id))
 
         def goToObs(obsId: Observation.Id): Callback =
-          focusObs(props.programId, obsId.some, ctx)
+          focusObs(props.programId, obsId.some)
 
         def obsUrl(obsId: Observation.Id): String =
-          ctx.pageUrl((AppTab.Observations, props.programId, Focused.singleObs(obsId)).some)
+          router.pageUrl((AppTab.Observations, props.programId, Focused.singleObs(obsId)).some)
 
         def goToTarget(targetId: Target.Id): Callback =
-          ctx.pushPage((AppTab.Targets, props.programId, Focused.target(targetId)).some)
+          router.pushPage((AppTab.Targets, props.programId, Focused.target(targetId)).some)
 
         def targetUrl(targetId: Target.Id): String =
-          ctx.pageUrl((AppTab.Targets, props.programId, Focused.target(targetId)).some)
+          router.pageUrl((AppTab.Targets, props.programId, Focused.target(targetId)).some)
 
         List(
           column(ActionsColumnId, identity)
@@ -364,7 +373,7 @@ object AttachmentsTile
           ColDef(
             DescriptionColumnId,
             _.withOnMod(oa =>
-              ctx.odbApi
+              odbApi
                 .updateAttachmentDescription(oa.id, oa.description)
                 .runAsync
             ).zoom(Attachment.description),
@@ -394,7 +403,7 @@ object AttachmentsTile
                   id = NonEmptyString.unsafeFrom(s"checked-${cell.value.get.id}"),
                   value = cell.value
                     .withOnMod(oa =>
-                      ctx.odbApi
+                      odbApi
                         .updateAttachmentChecked(oa.id, oa.checked)
                         .runAsync
                     )
@@ -407,7 +416,7 @@ object AttachmentsTile
       }
 
       for {
-        ctx           <- useContext(AppContext.ctx)
+        ctx           <- useGivenContext(AppContext)
         action        <- useStateView(Action.None)
         client        <- useMemo(props.userVault.token): token =>
                            OdbRestClient[IO](ctx.odbRestURI, token)
@@ -424,7 +433,7 @@ object AttachmentsTile
                            if (excluded.contains(newAttType.get))
                              newAttType.set(Enumerated[AttachmentType].without(excluded).head)
                            else Callback.empty
-        columns       <- useMemo(())(_ => columns(ctx, props, action))
+        columns       <- useMemo(())(_ => columns(props, action))
         rows          <- useMemo((props.showObsAttachments, props.attachments.reuseByValue)):
                            (showObsAttachments, attachments) =>
                              val included = AttachmentsTileHelpers.includedPurposes(showObsAttachments)
@@ -463,8 +472,6 @@ object AttachmentsTile
                            )
 
       } yield {
-        import ctx.given
-
         val title =
           if (props.readonly) EmptyVdom
           else

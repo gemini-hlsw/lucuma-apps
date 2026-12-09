@@ -9,7 +9,7 @@ import clue.data.syntax.*
 import crystal.react.*
 import eu.timepit.refined.types.numeric.NonNegShort
 import explore.ObsGroupHelper
-import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.Attachment
 import explore.model.Focused
 import explore.model.Group
@@ -18,6 +18,7 @@ import explore.model.Observation
 import explore.model.ObservationList
 import explore.model.ObservationsAndGroups
 import explore.model.enums.AppTab
+import explore.services.OdbGroupApi
 import explore.services.OdbObservationApi
 import japgolly.scalajs.react.*
 import lucuma.core.enums.CloneSequenceMode
@@ -31,21 +32,20 @@ import lucuma.ui.syntax.effect.*
 import lucuma.ui.syntax.toast.*
 import lucuma.ui.undo.AsyncAction
 import lucuma.ui.undo.UndoSetter
+import org.typelevel.log4cats.Logger
 
-def focusObs[F[_]](
+def focusObs(
   programId: Program.Id,
-  obsId:     Option[Observation.Id],
-  ctx:       AppContext[F]
-): Callback =
-  ctx.pushPage:
+  obsId:     Option[Observation.Id]
+)(using router: AppRouter): Callback =
+  router.pushPage:
     (AppTab.Observations, programId, obsId.fold(Focused.None)(Focused.singleObs(_))).some
 
-def focusGroup[F[_]](
+def focusGroup(
   programId: Program.Id,
-  groupId:   Option[Group.Id],
-  ctx:       AppContext[F]
-): Callback =
-  ctx.pushPage:
+  groupId:   Option[Group.Id]
+)(using router: AppRouter): Callback =
+  router.pushPage:
     (AppTab.Observations, programId, groupId.fold(Focused.None)(Focused.group(_))).some
 
 /** The name of the group if it has one, otherwise the short form of its id. */
@@ -56,17 +56,14 @@ def cloneObs(
   obsIds:       List[Observation.Id],
   newGroupId:   Option[Group.Id],
   observations: UndoSetter[ObservationList],
-  ctx:          AppContext[IO],
   sequenceCopy: CloneSequenceMode = CloneSequenceMode.None
-): IO[Unit] =
-  import ctx.given
-
+)(using AppRouter, ToastCtx[IO], OdbObservationApi[IO]): IO[Unit] =
   ObsActions
     .cloneObservations(
       obsIds,
       newGroupId,
       sequenceCopy,
-      focusObs = obsId => focusObs(programId, obsId.some, ctx),
+      focusObs = obsId => focusObs(programId, obsId.some),
       postMessage = ToastCtx[IO].showToast(_)
     )(observations)
     .void
@@ -93,11 +90,8 @@ def duplicateObs(
   observations: UndoSetter[ObservationList],
   groups:       GroupList,
   focusClone:   Observation.Id => Callback,
-  onRemoved:    Callback,
-  ctx:          AppContext[IO]
-): IO[Unit] =
-  import ctx.given
-
+  onRemoved:    Callback
+)(using ToastCtx[IO], OdbObservationApi[IO]): IO[Unit] =
   ObsActions
     .cloneObservations(
       List(obs.id),
@@ -128,29 +122,24 @@ def insertObs(
   programId:    Program.Id,
   parentId:     Option[Group.Id],
   observations: UndoSetter[ObservationList],
-  adding:       View[AddingObservation],
-  ctx:          AppContext[IO]
-): IO[Unit] =
-  import ctx.given
+  adding:       View[AddingObservation]
+)(using AppRouter, ToastCtx[IO], Logger[IO], OdbObservationApi[IO]): IO[Unit] =
   insertWith(ObsActions.insertObservation(programId, parentId, _, _), "Creating observation")(
     programId,
     observations,
-    adding,
-    ctx
+    adding
   )
 
 def insertDaytimeCalibration(
   programId:    Program.Id,
   parentId:     Option[Group.Id],
   observations: UndoSetter[ObservationList],
-  adding:       View[AddingObservation],
-  ctx:          AppContext[IO]
-): IO[Unit] =
-  import ctx.given
+  adding:       View[AddingObservation]
+)(using AppRouter, ToastCtx[IO], Logger[IO], OdbObservationApi[IO]): IO[Unit] =
   insertWith(
     ObsActions.insertDaytimeCalibration(programId, parentId, Instrument.GmosNorth, _, _),
     "Creating daytime calibration"
-  )(programId, observations, adding, ctx)
+  )(programId, observations, adding)
 
 private def insertWith(
   action:       (
@@ -161,12 +150,9 @@ private def insertWith(
 )(
   programId:    Program.Id,
   observations: UndoSetter[ObservationList],
-  adding:       View[AddingObservation],
-  ctx:          AppContext[IO]
-): IO[Unit] =
-  import ctx.given
-
-  action(obsId => focusObs(programId, obsId.some, ctx), ToastCtx[IO].showToast(_))(
+  adding:       View[AddingObservation]
+)(using AppRouter, ToastCtx[IO], Logger[IO]): IO[Unit] =
+  action(obsId => focusObs(programId, obsId.some), ToastCtx[IO].showToast(_))(
     observations
   ).void
     .switching(adding.as(AddingObservation.Value).async)
@@ -176,16 +162,13 @@ def insertGroup(
   programId: Program.Id,
   parentId:  Option[Group.Id],
   groups:    UndoSetter[GroupList],
-  adding:    View[AddingObservation],
-  ctx:       AppContext[IO]
-): IO[Unit] =
-  import ctx.given
-
-  ctx.odbApi
+  adding:    View[AddingObservation]
+)(using router: AppRouter, odbApi: OdbGroupApi[IO])(using Logger[IO]): IO[Unit] =
+  odbApi
     .createGroup(programId, parentId)
     .flatMap: group =>
       ObsActions
-        .groupExistence(group.id, g => focusGroup(programId, g.some, ctx))
+        .groupExistence(group.id, g => focusGroup(programId, g.some))
         .set(groups)(group.some)
         .toAsync
     .void
@@ -200,17 +183,14 @@ def duplicateGroup(
   group:                 Group,
   sequenceCopy:          CloneSequenceMode,
   observationsAndGroups: UndoSetter[ObservationsAndGroups],
-  adding:                View[AddingObservation],
-  ctx:                   AppContext[IO]
-): IO[Unit] =
-  import ctx.given
-
+  adding:                View[AddingObservation]
+)(using AppRouter, ToastCtx[IO], Logger[IO], OdbGroupApi[IO]): IO[Unit] =
   ObsActions
     .cloneGroup(
       group.id,
       NonNegShort.unsafeFrom((group.parentIndex.value + 1).toShort),
       sequenceCopy,
-      focusGroup = gid => focusGroup(programId, gid.some, ctx),
+      focusGroup = gid => focusGroup(programId, gid.some),
       postMessage = ToastCtx[IO].showToast(_)
     )(observationsAndGroups)
     .void

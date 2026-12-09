@@ -98,20 +98,19 @@ object ObsTabContents extends TwoPanels:
         case Right(group) => flattenScreenOrder(children, group.id.some)
 
   private def navigateObs(
-    ctx:            AppContext[IO],
     programId:      Program.Id,
     focusedObsId:   Option[Observation.Id],
     groupsChildren: Map[Option[Group.Id], List[Either[Observation, Group]]],
     offset:         Int
-  ): Callback =
+  )(using AppRouter): Callback =
     val obsKeys = flattenScreenOrder(groupsChildren, none)
     focusedObsId match
       case Some(currentId) =>
         val idx = obsKeys.indexOf(currentId)
-        obsKeys.lift(idx + offset).foldMap(id => focusObs(programId, id.some, ctx))
+        obsKeys.lift(idx + offset).foldMap(id => focusObs(programId, id.some))
       case None            =>
         (if (offset > 0) obsKeys.headOption else obsKeys.lastOption)
-          .foldMap(id => focusObs(programId, id.some, ctx))
+          .foldMap(id => focusObs(programId, id.some))
 
   private given Reusability[Map[Option[Group.Id], List[Either[Observation, Group]]]] =
     Reusability.map
@@ -119,7 +118,7 @@ object ObsTabContents extends TwoPanels:
   private val component =
     ScalaFnComponent[Props]: props =>
       for {
-        ctx                    <- useContext(AppContext.ctx)
+        ctx                    <- useGivenContext(AppContext)
         twoPanelState          <- useStateView[SelectedPanel](SelectedPanel.Uninitialized)
         _                      <- useEffectWithDeps(props.focusedObsId): focusedObs =>
                                     (focusedObs, twoPanelState.get) match
@@ -129,8 +128,6 @@ object ObsTabContents extends TwoPanels:
         resize                 <- useResizeDetector
         shadowClipboardObs     <- useState(none[ObsIdSet])
         _                      <- useEffectWithDeps(props.programId): programId =>
-                                    import ctx.given
-
                                     ExploreClipboard.get.flatMap:
                                       case LocalClipboard.CopiedObservations(pid, idSet) if pid === programId =>
                                         shadowClipboardObs.setStateAsync(idSet.some)
@@ -141,8 +138,6 @@ object ObsTabContents extends TwoPanels:
           props.focusedObsId.map(ObsIdSet.one(_)).orElse(ObsIdSet.fromList(selectedObsIds.get))
         copyCallback           <- useCallbackWithDeps((selectedOrFocusedObsIds, props.programId)):
                                     (selectedOrFocusedObsIds, programId) =>
-                                      import ctx.given
-
                                       selectedOrFocusedObsIds
                                         .map: obsIdSet =>
                                           val msg =
@@ -156,8 +151,6 @@ object ObsTabContents extends TwoPanels:
         pasteCallback          <- useCallbackWithDeps(
                                     (props.observations.get, props.resolvedActiveGroupId, props.readonly)
                                   ): (_, resolvedActiveGroupId, readonly) =>
-                                    import ctx.given
-
                                     ExploreClipboard.get
                                       .flatMap:
                                         case LocalClipboard.CopiedObservations(pid, obsIdSet)
@@ -166,8 +159,7 @@ object ObsTabContents extends TwoPanels:
                                             props.programId,
                                             obsIdSet.idSet.toList,
                                             resolvedActiveGroupId,
-                                            props.observations,
-                                            ctx
+                                            props.observations
                                           ).withToastDuring(
                                             s"Duplicating obs ${obsIdSet.idSet.mkString_(", ")}"
                                           )
@@ -187,16 +179,16 @@ object ObsTabContents extends TwoPanels:
                                       case PasteAlt1 | PasteAlt2 => pasteCallback
 
                                       case GoToSummary =>
-                                        ctx.setPageVia(
+                                        ctx.router.setPageVia(
                                           (AppTab.Observations, props.programId, Focused.None).some,
                                           SetRouteVia.HistoryPush
                                         )
 
                                       case Down =>
-                                        navigateObs(ctx, props.programId, focusedObsId, groupsChildren, 1)
+                                        navigateObs(props.programId, focusedObsId, groupsChildren, 1)
 
                                       case Up =>
-                                        navigateObs(ctx, props.programId, focusedObsId, groupsChildren, -1)
+                                        navigateObs(props.programId, focusedObsId, groupsChildren, -1)
                                     }
                                     UseHotkeysProps(
                                       ((GoToSummary :: Up :: Down :: Nil) ::: (CopyKeys ::: PasteKeys)).toHotKeys,
@@ -211,7 +203,6 @@ object ObsTabContents extends TwoPanels:
           props.globalPreferences
             .zoom(GlobalPreferences.showObsTree)
             .withOnMod: v =>
-              import ctx.given
               props.vault.userId.foldMap: userId =>
                 GlobalUserPreferences.storeShowObsTreePreference[IO](userId, v).runAsync
 
@@ -256,13 +247,12 @@ object ObsTabContents extends TwoPanels:
             )
 
         val backButton: VdomNode =
-          makeBackButton(props.programId, AppTab.Observations, twoPanelState, ctx)
+          makeBackButton(props.programId, AppTab.Observations, twoPanelState)
 
         val filtersView =
           props.globalPreferences
             .zoom(GlobalPreferences.observationTableFilters)
             .withOnMod: v =>
-              import ctx.given
               GlobalUserPreferences
                 .storeTableFilterPreferences[IO](
                   props.vault.userId.get,
@@ -389,7 +379,6 @@ object ObsTabContents extends TwoPanels:
         // Persisted only once the drag ends: a mid-drag write would echo back through the
         // preferences subscription and snap the panel to a stale width.
         val storeTreeWidth: Int => Callback = width =>
-          import ctx.given
           props.vault.userId.foldMap: userId =>
             GlobalUserPreferences.storeObsTreeWidthPreference[IO](userId, width).runAsync
 

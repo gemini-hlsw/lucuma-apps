@@ -60,13 +60,11 @@ object SemesterPlot:
   private val component =
     ScalaFnComponent[Props]: props =>
       for
-        ctx      <- useContext(AppContext.ctx)
+        _        <- useGivenContext(AppContext)
         chartOpt <- useState(none[Chart_])
         tracking <-
           useEffectKeepResultWithDeps((props.targets, props.options.site, props.options.semester)):
             (targets, site, semester) =>
-              import ctx.given
-
               targets
                 .traverse: target =>
                   getRegionOrTrackingForSemester(target, site, semester, 2)
@@ -92,8 +90,6 @@ object SemesterPlot:
               (props.options.semester, props.options.site, Reusable.always(chart), tr)
           ):
             _.map { (semester, site, chart, tr) =>
-              import ctx.given
-
               val series = chart.series(0)
               val xAxis  = chart.xAxis(0)
               PlotClient[IO]

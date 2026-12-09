@@ -60,13 +60,11 @@ final case class Flamingos2LongslitConfigPanel(
 object Flamingos2LongslitConfigPanel
     extends ReactFnComponent[Flamingos2LongslitConfigPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         modeData  <-
           useModeData(props.confMatrix, props.observingMode.get)
         editState <- useStateView(ConfigEditState.View)
       yield
-        import ctx.given
-
         val disableAdvancedEdit      =
           editState.get =!= ConfigEditState.AdvancedEdit || !props.permissions.isFullEdit
         val disableSimpleEdit        =

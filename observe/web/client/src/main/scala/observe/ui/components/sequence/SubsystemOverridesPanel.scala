@@ -4,6 +4,7 @@
 package observe.ui.components.sequence
 
 import crystal.react.*
+import crystal.react.hooks.*
 import eu.timepit.refined.types.string.NonEmptyString
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
@@ -37,11 +38,9 @@ case class SubsystemOverridesPanel(
 object SubsystemOverridesPanel
     extends ReactFnComponent[SubsystemOverridesPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        ctx       <- useGivenContext(AppContext)
         configApi <- useContext(ConfigApi.ctx)
       yield
-        import ctx.given
-
         def renderToggle(
           label:       NonEmptyString,
           enabled:     View[Boolean],

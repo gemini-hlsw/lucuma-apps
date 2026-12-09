@@ -8,6 +8,7 @@ import cats.data.NonEmptySet
 import cats.derived.*
 import cats.syntax.all.*
 import crystal.react.View
+import crystal.react.hooks.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.EditableLabel
 import explore.Icons
@@ -204,7 +205,7 @@ object ObsBadge:
 
   private val component = ScalaFnComponent[Props]: props =>
     for
-      ctx     <- useContext(AppContext.ctx)
+      ctx     <- useGivenContext(AppContext)
       menuRef <- usePopupMenuRef
     yield
       val obs    = props.obs
@@ -372,7 +373,7 @@ object ObsBadge:
           clazz = ExploreStyles.ObsBadgeAssociatedObs |+|
             ExploreStyles.ObsBadgeSelectedAssociatedObs.when_(selected),
           onClickE = linkOverride(
-            focusObs(props.programId, childObs.id.some, ctx)
+            focusObs(props.programId, childObs.id.some)
           )
         ).withMods(
           stateTag(currentState),

@@ -81,7 +81,7 @@ object ProposalSubmissionBar
           .runAsync
 
       for {
-        ctx              <- useContext(AppContext.ctx)
+        _                <- useGivenContext(AppContext)
         isUpdatingStatus <- useStateView(IsUpdatingStatus(false))
         nowPot           <- useStreamOnMount:
                               Stream
@@ -90,8 +90,6 @@ object ProposalSubmissionBar
                                   IO.realTime.map: finiteDuration =>
                                     Timestamp.ofEpochMilli(finiteDuration.toMillis)
       } yield
-        import ctx.given
-
         val updateStatus: ProposalStatus => Callback =
           doUpdateStatus(
             props.programId,

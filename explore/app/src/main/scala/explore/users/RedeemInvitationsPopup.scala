@@ -49,7 +49,7 @@ object RedeemInvitationsPopup:
 
   private val Component = ScalaFnComponent[RedeemInvitationsPopup]: props =>
     for {
-      ctx        <- useContext(AppContext.ctx)
+      ctx        <- useGivenContext(AppContext)
       isOpen     <- useState(IsOpen(true))
       active     <- useStateView[IsActive](IsActive(false))
       process    <- useStateView(RedeemInviteProcess.Idle)
@@ -59,8 +59,6 @@ object RedeemInvitationsPopup:
       result     <- useStateView(none[RedeemInvitationResult])
       warnings   <- useStateView(none[NonEmptyList[String]])
     } yield
-      import ctx.given
-
       val onHide = props.onClose.map(oc => isOpen.setState(IsOpen(false)) >> oc)
 
       // tolerate leading and trailing spaces from copy/paste
@@ -108,7 +106,9 @@ object RedeemInvitationsPopup:
           Button(
             icon = Icons.ArrowUp,
             onClick = isOpen.setState(IsOpen(false)) *>
-              ctx.setPageVia((AppTab.Program, r.pid, Focused.None).some, SetRouteVia.HistoryPush),
+              ctx.router.setPageVia((AppTab.Program, r.pid, Focused.None).some,
+                                    SetRouteVia.HistoryPush
+              ),
             label = s"Open program ${r.pid}"
           ).compact
         ),

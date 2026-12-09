@@ -29,6 +29,7 @@ import lucuma.schemas.model.AGSWavelength
 import lucuma.schemas.model.BasicConfiguration
 import lucuma.ui.reusability.given
 import lucuma.ui.visualization.agsParams
+import org.typelevel.log4cats.Logger
 import workers.WorkerClient
 
 import java.time.Instant
@@ -91,7 +92,7 @@ object UseAgsCalculation:
     angles:         NonEmptyList[Angle],
     processResults: Option[AgsResult] => IO[Unit],
     agsClient:      WorkerClient[IO, AgsMessage.Request]
-  )(ctx: AppContext[IO]): IO[Unit] =
+  )(using Logger[IO]): IO[Unit] =
     obsCoords.baseCoords.map { baseCoords =>
       val params = props.observingMode.flatMap(
         _.agsParams(PortDisposition.Side, props.guideProbe, props.altairMode)
@@ -122,7 +123,7 @@ object UseAgsCalculation:
             .requestSingle(req)
             .flatMap(processResults)
             .handleErrorWith(t =>
-              ctx.logger.error(t)(s"Error on ags calculation ${t.getMessage()}")
+              Logger[IO].error(t)(s"Error on ags calculation ${t.getMessage()}")
             )
         .getOrElse(IO.unit)
     }.orEmpty
@@ -134,10 +135,9 @@ object UseAgsCalculation:
     hasConstraint:      Boolean,
     agsState:           Option[View[AgsState]],
     guideStarSelection: View[GuideStarSelection],
-    needsAGS:           Boolean
-  )(ctx: AppContext[IO]): HookResult[AgsCalculationResults] =
-    import ctx.given
-
+    needsAGS:           Boolean,
+    workerClients:      WorkerClients[IO]
+  )(using Logger[IO]): HookResult[AgsCalculationResults] =
     for {
       constrainedResults   <- useSerialState(Pot.pending[List[AgsAnalysis.Usable]])
       unconstrainedResults <- useSerialState(Pot.pending[List[AgsAnalysis.Usable]])
@@ -166,9 +166,7 @@ object UseAgsCalculation:
 
                                   val query = agsState.map: state =>
                                     val process = state.set(AgsState.Calculating).toAsync *>
-                                      runAgsQuery(props, obsCoords, angles, processResults, ctx.workerClients.ags)(
-                                        ctx
-                                      )
+                                      runAgsQuery(props, obsCoords, angles, processResults, workerClients.ags)
                                     process.guarantee(state.async.set(AgsState.Idle))
 
                                   // A manual pick is checked again too, since the change may make it unusable.
@@ -196,8 +194,8 @@ object UseAgsCalculation:
                                           unconstrainedPF.setState(l.patrolFields)
                                       .getOrEmpty
                                         .toAsync,
-                                    ctx.workerClients.agsUnconstrained
-                                  )(ctx)
+                                    workerClients.agsUnconstrained
+                                  )
 
                                 case _ =>
                                   unconstrainedResults

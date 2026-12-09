@@ -5,6 +5,7 @@ package explore.constraints
 
 import cats.syntax.all.*
 import crystal.react.View
+import crystal.react.hooks.*
 import eu.timepit.refined.cats.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.common.ConstraintsQueries.*
@@ -89,15 +90,13 @@ object ConstraintsPanel:
 
   private val component = ScalaFnComponent[Props]: props =>
     for {
-      ctx                   <- useContext(AppContext.ctx)
+      _                     <- useGivenContext(AppContext)
       elevationRangeOptions <-
         useState(ElevationRangeOptions.fromElevationRange(props.constraintSet.elevationRange))
       _                     <- useEffectWithDeps(props.constraintSet.elevationRange)(elevationRange =>
                                  elevationRangeOptions.modState(_.toElevationRange(elevationRange))
                                )
     } yield {
-      import ctx.given
-
       val undoViewSet = UndoView(props.obsIds, props.undoCtx)
 
       val erView =

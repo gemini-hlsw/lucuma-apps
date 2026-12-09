@@ -27,6 +27,8 @@ import lucuma.core.model.Tracking
 import lucuma.react.primereact.hooks.useDebounce
 import lucuma.schemas.model.syntax.minimizeEphemeris
 import lucuma.ui.reusability.given
+import org.typelevel.log4cats.Logger
+import workers.WorkerClient
 
 import java.time.Instant
 import scala.concurrent.duration.*
@@ -66,8 +68,12 @@ object UseAgs:
     obsTime:            Option[Instant],
     positions:          ObsPositions,
     obsConf:            ObsConfiguration,
-    guideStarSelection: View[GuideStarSelection]
-  )(ctx: AppContext[IO]): HookResult[AgsData] =
+    guideStarSelection: View[GuideStarSelection],
+    workerClients:      WorkerClients[IO]
+  )(using
+    Logger[IO],
+    WorkerClient[IO, CatalogMessage.Request]
+  ): HookResult[AgsData] =
     for
       candidates       <-
         useEffectResultWithDeps(
@@ -79,8 +85,6 @@ object UseAgs:
            obsConf.needGuideStar
           )
         ): (discretizedObsTime, oTracking, explicitBase, obsModeType, guideProbe, needsAGS) =>
-          import ctx.given
-
           // Prefer the explicit base override as the catalog search center
           val searchTracking: Option[Tracking] =
             explicitBase.map(Tracking.constant).orElse(oTracking)
@@ -136,8 +140,6 @@ object UseAgs:
                                 selection.catalogName.isDefined &&
                                   !cands.exists(c => selection.selects(c.id))
       extraStar        <- useEffectResultWithDeps(extraStarId): selection =>
-                            import ctx.given
-
                             selection
                               .flatMap(_.gaiaSourceId)
                               .fold(none[GuideStarCandidate].asRight[String].pure[IO]): id =>
@@ -223,8 +225,9 @@ object UseAgs:
                             obsConf.posAngleConstraint.isDefined,
                             obsConf.agsState,
                             guideStarSelection,
-                            obsConf.needGuideStar
-                          )(ctx)
+                            obsConf.needGuideStar,
+                            workerClients
+                          )
       // In case the selection changes remotely
       _                <- useEffectWithDeps((obsConf.remoteGSSelection, results.constrained)):
                             (selection, resultsPot) =>

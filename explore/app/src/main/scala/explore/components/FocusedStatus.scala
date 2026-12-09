@@ -4,6 +4,7 @@
 package explore.components
 
 import cats.syntax.all.*
+import crystal.react.hooks.*
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
 import explore.model.Focused
@@ -23,14 +24,12 @@ object FocusedStatus:
   private type Props = FocusedStatus
 
   private val component =
-    ScalaFnComponent
-      .withHooks[Props]
-      .useContext(AppContext.ctx)
-      .render: (props, ctx) =>
+    ScalaFnComponent[Props]: props =>
+      for ctx <- useGivenContext(AppContext)
+      yield <.div(
+        ExploreStyles.FocusedInfo,
         <.div(
-          ExploreStyles.FocusedInfo,
-          <.div(
-            s"Target: ${props.focused.target.foldMap(_.show)}, obs: ${props.focused.obsSet.foldMap(_.show)}"
-          ),
-          <.div(ctx.pageUrl((props.tab, props.programId, props.focused).some))
-        )
+          s"Target: ${props.focused.target.foldMap(_.show)}, obs: ${props.focused.obsSet.foldMap(_.show)}"
+        ),
+        <.div(ctx.router.pageUrl((props.tab, props.programId, props.focused).some))
+      )

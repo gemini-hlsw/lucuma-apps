@@ -5,12 +5,11 @@ package explore.observationtree
 
 import cats.Order
 import cats.Order.given
-import cats.effect.IO
 import cats.syntax.all.*
 import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
 import explore.components.ui.ExploreStyles
-import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.Focused
 import explore.model.Group
 import explore.model.Observation
@@ -91,7 +90,9 @@ object ObsSummaryColumns:
       SEDColumnId -> Visibility.Hidden
     )
 
-  def columns(pid: Program.Id, ctx: AppContext[IO]) =
+  def columns(pid: Program.Id)(using
+    router: AppRouter
+  ): List[ColumnDef[Expandable[ObsSummaryRow], ?, Nothing, WithFilterMethod, String, ?, ?]] =
     // For columns that only have data in the base observation row.
     def obsColumn[V](id: ColumnId, accessor: ObsRow => V): ColDef.TypeFor[Option[V]] =
       ColDef(id, v => v.value.fold(_ => none, accessor(_).some), ColumnNames(id))
@@ -127,16 +128,16 @@ object ObsSummaryColumns:
       ColDef(id, v => v.value.fold(expandedAccessor, accessor), ColumnNames(id))
 
     def constraintUrl(constraintId: Observation.Id): String =
-      ctx.pageUrl((AppTab.Constraints, pid, Focused.singleObs(constraintId)).some)
+      router.pageUrl((AppTab.Constraints, pid, Focused.singleObs(constraintId)).some)
 
     def goToConstraint(constraintId: Observation.Id): Callback =
-      ctx.pushPage(
+      router.pushPage(
         (AppTab.Constraints, pid, Focused.singleObs(constraintId)).some
       )
 
     def targetLink(obsId: Observation.Id, tWId: TargetWithId): VdomNode =
       val text = tWId.target.name.value
-      ctx.routingLink(
+      router.routingLink(
         (AppTab.Observations, pid, Focused.singleObs(obsId, tWId.id.some)).some,
         text
       )
@@ -144,7 +145,7 @@ object ObsSummaryColumns:
     // Displays the link to the observation. If the observation has a reference, the
     // contents are the reference index, otherwise the observation id is shown.
     def obsLink(obs: Observation): VdomNode =
-      ctx.obsIdRoutingLink(
+      router.obsIdRoutingLink(
         pid,
         obs.id,
         contents = obs.reference.map(o =>
@@ -155,7 +156,7 @@ object ObsSummaryColumns:
 
     def groupLink(group: Group): VdomNode =
       val text = group.name.map(_.toString).getOrElse(group.id.toString)
-      ctx.routingLink(
+      router.routingLink(
         (AppTab.Observations, pid, Focused.group(group.id)).some,
         text
       )

@@ -25,18 +25,18 @@ case class ProposalReferenceResolver(proposalRef: ProposalReference)
 object ProposalReferenceResolver
     extends ReactFnComponent[ProposalReferenceResolver](props =>
       for
-        ctx    <- useContext(AppContext.ctx)
-        result <- useEffectResultOnMount:
-                    import ctx.given
-                    ctx.odbApi
-                      .resolveProposalReference(props.proposalRef)
-                      .flatMap:
-                        _.map: programId =>
-                          ctx.pushPage((AppTab.Proposal, programId, Focused.None).some).to[IO]
-                        .getOrElse:
-                          ToastCtx[IO].showToast(
-                            s"Proposal reference ${props.proposalRef.label} does not exist",
-                            Severity.Error
-                          ) >> ctx.pushPage(none).to[IO]
+        ctx    <- useGivenContext(AppContext)
+        result <-
+          useEffectResultOnMount:
+            ctx.odbApi
+              .resolveProposalReference(props.proposalRef)
+              .flatMap:
+                _.map: programId =>
+                  ctx.router.pushPage((AppTab.Proposal, programId, Focused.None).some).to[IO]
+                .getOrElse:
+                  ToastCtx[IO].showToast(
+                    s"Proposal reference ${props.proposalRef.label} does not exist",
+                    Severity.Error
+                  ) >> ctx.router.pushPage(none).to[IO]
       yield result.value.renderPot(_ => EmptyVdom)
     )

@@ -140,90 +140,77 @@ object UserPreferencesContent:
       _            <- newKey.set(NewKey(newKeyResult.createApiKey.some)).toAsync
     } yield ()).switching(active.async, IsActive(_))
 
-  private val component = ScalaFnComponent
-    .withHooks[Props]
-    .useContext(AppContext.ctx)
-    .useStateView[IsActive](IsActive(false))
-    .useEffectKeepResultWithDepsBy((_, _, isActive) => isActive.get): (props, ctx, _) =>
-      _ =>
-        import ctx.given
-        UserQuery[IO].query(modParams = props.vault.addAuthorizationHeaderTo).raiseGraphQLErrors
-    .useStateView(NewKey(none)) // id fo the new role id to create
-    .useMemoBy((_, _, _, _, _) => ()): (props, ctx, isActive, _, newKey) => // Columns
-      _ =>
-        import ctx.given
+  private val component =
+    ScalaFnComponent[Props]: props =>
+      for
+        ctx                <- useGivenContext(AppContext)
+        active             <- useStateView[IsActive](IsActive(false))
+        user               <-
+          useEffectKeepResultWithDeps(active.get): _ =>
+            UserQuery[IO].query(modParams = props.vault.addAuthorizationHeaderTo).raiseGraphQLErrors
+        // id fo the new role id to create
+        newKey             <- useStateView(NewKey(none))
+        // Columns
+        cols               <- useMemo(()): _ =>
+                                List(
+                                  ColDef(
+                                    IdColumnId,
+                                    _.id,
+                                    "Id",
+                                    _.value.toString
+                                  ).sortable,
+                                  ColDef(
+                                    RoleColumnId,
+                                    _.role.`type`,
+                                    "Role",
+                                    _.value.toString
+                                  ).sortable,
+                                  ColDef(
+                                    ActionsColumnId,
+                                    identity[ApiKey],
+                                    "Delete",
+                                    cell = { cell =>
+                                      val keyId = cell.value.id
 
-        List(
-          ColDef(
-            IdColumnId,
-            _.id,
-            "Id",
-            _.value.toString
-          ).sortable,
-          ColDef(
-            RoleColumnId,
-            _.role.`type`,
-            "Role",
-            _.value.toString
-          ).sortable,
-          ColDef(
-            ActionsColumnId,
-            identity[ApiKey],
-            "Delete",
-            cell = { cell =>
-              val keyId = cell.value.id
+                                      val action = for {
+                                        _ <-
+                                          DeleteApiKey[IO].execute(keyId,
+                                                                   modParams =
+                                                                     props.vault.addAuthorizationHeaderTo
+                                          )
+                                        _ <- newKey.set(NewKey(none)).toAsync
+                                      } yield ()
 
-              val action = for {
-                _ <-
-                  DeleteApiKey[IO].execute(keyId, modParams = props.vault.addAuthorizationHeaderTo)
-                _ <- newKey.set(NewKey(none)).toAsync
-              } yield ()
+                                      val deleteKey = deleteConfirmation(
+                                        s"This action will delete the key with id: $keyId. This action cannot be reversed.",
+                                        "Key delete",
+                                        "Yes, delete",
+                                        action,
+                                        active
+                                      )
 
-              val deleteKey = deleteConfirmation(
-                s"This action will delete the key with id: $keyId. This action cannot be reversed.",
-                "Key delete",
-                "Yes, delete",
-                action,
-                isActive
-              )
-
-              <.div(
-                ExploreStyles.ApiKeyDelete,
-                Button(
-                  icon = Icons.Trash,
-                  severity = Button.Severity.Secondary,
-                  onClick = deleteKey,
-                  tooltip = s"Delete key $keyId"
-                ).mini.compact
-              )
-            },
-            size = 35.toPx
-          )
-        )
-    // Rows
-    .useMemoBy((_, _, _, user, _, _) => user.value.toOption.foldMap(_.user.apiKeys)):
-      (_, _, _, _, _, _) => apiKeys => apiKeys.sortBy(_.id)
-    .useReactTableBy: (_, _, _, _, _, cols, rows) =>
-      TableOptions(cols, rows, enableSorting = true, enableColumnResizing = false)
-    .useStateView(RoleType.Pi)
-    .useState(IsCleaningTheCache(false))
-    .useStateView(IsDeletingLayouts(false))
-    .render:
-      (
-        props,
-        ctx,
-        active,
-        user,
-        newKey,
-        _,
-        _,
-        table,
-        newRoleType,
-        isCleaningTheCache,
-        isDeletingLayouts
-      ) =>
-        import ctx.given
-
+                                      <.div(
+                                        ExploreStyles.ApiKeyDelete,
+                                        Button(
+                                          icon = Icons.Trash,
+                                          severity = Button.Severity.Secondary,
+                                          onClick = deleteKey,
+                                          tooltip = s"Delete key $keyId"
+                                        ).mini.compact
+                                      )
+                                    },
+                                    size = 35.toPx
+                                  )
+                                )
+        // Rows
+        rows               <- useMemo(user.value.toOption.foldMap(_.user.apiKeys)): apiKeys =>
+                                apiKeys.sortBy(_.id)
+        table              <- useReactTable:
+                                TableOptions(cols, rows, enableSorting = true, enableColumnResizing = false)
+        newRoleType        <- useStateView(RoleType.Pi)
+        isCleaningTheCache <- useState(IsCleaningTheCache(false))
+        isDeletingLayouts  <- useStateView(IsDeletingLayouts(false))
+      yield
         val layoutsPopup = ToastCtx[IO].showToast(
           MessageItem(
             content = <.div(

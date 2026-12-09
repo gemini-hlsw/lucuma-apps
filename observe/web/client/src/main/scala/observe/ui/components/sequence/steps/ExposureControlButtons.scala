@@ -4,6 +4,7 @@
 package observe.ui.components.sequence.steps
 
 import crystal.react.*
+import crystal.react.hooks.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.Instrument
@@ -52,11 +53,9 @@ case class ExposureControlButtons(
 object ExposureControlButtons
     extends ReactFnComponent[ExposureControlButtons](props =>
       for
-        ctx         <- useContext(AppContext.ctx)
+        ctx         <- useGivenContext(AppContext)
         sequenceApi <- useContext(SequenceApi.ctx)
       yield
-        import ctx.given
-
         // val pauseGracefullyIcon: VdomNode =
         //   props.nsPendingObserveCmd match
         //     case Some(NodAndShuffleStep.PendingObserveCmd.PauseGracefully) => requestedIcon(Icons.Pause)

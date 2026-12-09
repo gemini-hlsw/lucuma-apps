@@ -10,6 +10,7 @@ import clue.data.Input
 import clue.data.Unassign
 import clue.data.syntax.*
 import crystal.react.*
+import crystal.react.hooks.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.Icons
 import explore.common.Aligner
@@ -37,6 +38,7 @@ import explore.model.ProposalType.GeminiProposalType.FastTurnaround
 import explore.model.enums.GridLayoutSection
 import explore.model.layout.LayoutsMap
 import explore.model.reusability.given
+import explore.services.OdbApi
 import explore.users.AddProgramUserButton
 import explore.users.ProgramUsersTable
 import japgolly.scalajs.react.*
@@ -148,10 +150,10 @@ object ProposalEditor
       def remoteTimeRequestUpdate(
         scienceSubtype:  ScienceSubtype,
         exchangePartner: Option[ExchangePartner]
-      )(using ctx: AppContext[IO]): IO[Unit] =
+      )(using odbApi: OdbApi[IO]): IO[Unit] =
         timeRequestInput(scienceSubtype, Unassign, exchangePartner.orUnassign)
           .foldMap(gemini =>
-            ctx.odbApi
+            odbApi
               .updateProposal:
                 UpdateProposalInput(
                   programId = props.programId.assign,
@@ -161,7 +163,7 @@ object ProposalEditor
           )
 
       for
-        ctx             <- useContext(AppContext.ctx)
+        ctx             <- useGivenContext(AppContext)
         abstractCounter <-
           useState(props.undoCtx.get.description.map(_.value).foldMap(_.wordCount))
         _               <- useEffectWithDeps(props.undoCtx.get.description.map(_.value)) {
@@ -173,8 +175,6 @@ object ProposalEditor
         // consequence of another edit, so it doesn't participate in undo/redo.
         _               <- useEffectWithDeps((props.piExchangePartner, props.proposalExchangePartner)):
                              (desired, current) =>
-                               import ctx.given
-
                                // `current` is empty for the proposal types that cannot
                                // have an exchange partner at all.
                                current
@@ -190,326 +190,315 @@ object ProposalEditor
                                        .mod(
                                          GeminiProposalType.withExchangePartner(desired)
                                        ) >>
-                                       remoteTimeRequestUpdate(gemini.scienceSubtype, desired)(using
-                                         ctx
-                                       ).runAsyncAndForget
+                                       remoteTimeRequestUpdate(gemini.scienceSubtype, desired).runAsyncAndForget
         // Keep the partner leads in line with the team, as the ODB does by itself whenever an
         // investigator is added, removed, re-affiliated or made PI.  Only the local copy changes:
         // this is a consequence of another edit, so it neither goes to the ODB nor joins undo/redo.
         _               <- useEffectWithDeps(props.users.get): users =>
                              props.proposal.model.mod(_.withPartnerLeads(users))
         resize          <- useResizeDetector
-      yield
-        import ctx.given
+      yield props.userVault.map: userVault =>
+        val detailsAligner: Aligner[ProgramDetails, ProgramPropertiesInput] =
+          Aligner(
+            props.undoCtx,
+            UpdateProgramsInput(
+              WHERE = props.programId.toWhereProgram.assign,
+              SET = ProgramPropertiesInput()
+            ),
+            ctx.odbApi.updateProgram(_)
+          ).zoom(Iso.id[ProgramDetails].asLens, UpdateProgramsInput.SET.modify)
 
-        props.userVault.map: userVault =>
-          val detailsAligner: Aligner[ProgramDetails, ProgramPropertiesInput] =
-            Aligner(
-              props.undoCtx,
-              UpdateProgramsInput(
-                WHERE = props.programId.toWhereProgram.assign,
-                SET = ProgramPropertiesInput()
-              ),
-              ctx.odbApi.updateProgram(_)
-            ).zoom(Iso.id[ProgramDetails].asLens, UpdateProgramsInput.SET.modify)
+        val proposalAligner: Aligner[Proposal, ProposalPropertiesInput] =
+          Aligner(
+            props.proposal,
+            UpdateProposalInput(
+              programId = props.programId.assign,
+              SET = ProposalPropertiesInput()
+            ),
+            ctx.odbApi.updateProposal(_)
+          ).zoom(Iso.id[Proposal].asLens, UpdateProposalInput.SET.modify)
 
-          val proposalAligner: Aligner[Proposal, ProposalPropertiesInput] =
-            Aligner(
-              props.proposal,
+        val abstractAligner: Aligner[Option[NonEmptyString], Input[NonEmptyString]] =
+          detailsAligner.zoom(ProgramDetails.description, ProgramPropertiesInput.description.modify)
+
+        val abstractView: View[Option[NonEmptyString]] = abstractAligner
+          .view(_.orUnassign)
+
+        val defaultLayouts = ExploreGridLayouts.sectionLayout(GridLayoutSection.ProposalLayout)
+
+        // the FT reviewer and mentor assigments don't participate in undo/redo
+        val fastTurnaroundView: Option[View[FastTurnaround]] =
+          props.proposal.model
+            .zoom(Proposal.proposalType)
+            .toOptionView
+            .flatMap(
+              _.zoom(
+                ProposalType.geminiProposalType.andThen(GeminiProposalType.fastTurnaround)
+              ).toOptionView
+            )
+
+        val classicalView: ViewOpt[GeminiProposalType.Classical] =
+          props.proposal.model
+            .zoom(
+              Proposal.proposalType.some
+                .andThen(ProposalType.geminiProposalType)
+                .andThen(GeminiProposalType.classical)
+            )
+
+        def reviewerMentorRemoteUpdate(
+          reviewer: Input[ProgramUser.Id],
+          mentor:   Input[ProgramUser.Id]
+        ): Callback =
+          ctx.odbApi
+            .updateProposal:
               UpdateProposalInput(
                 programId = props.programId.assign,
-                SET = ProposalPropertiesInput()
-              ),
-              ctx.odbApi.updateProposal(_)
-            ).zoom(Iso.id[Proposal].asLens, UpdateProposalInput.SET.modify)
-
-          val abstractAligner: Aligner[Option[NonEmptyString], Input[NonEmptyString]] =
-            detailsAligner.zoom(ProgramDetails.description,
-                                ProgramPropertiesInput.description.modify
-            )
-
-          val abstractView: View[Option[NonEmptyString]] = abstractAligner
-            .view(_.orUnassign)
-
-          val defaultLayouts = ExploreGridLayouts.sectionLayout(GridLayoutSection.ProposalLayout)
-
-          // the FT reviewer and mentor assigments don't participate in undo/redo
-          val fastTurnaroundView: Option[View[FastTurnaround]] =
-            props.proposal.model
-              .zoom(Proposal.proposalType)
-              .toOptionView
-              .flatMap(
-                _.zoom(
-                  ProposalType.geminiProposalType.andThen(GeminiProposalType.fastTurnaround)
-                ).toOptionView
-              )
-
-          val classicalView: ViewOpt[GeminiProposalType.Classical] =
-            props.proposal.model
-              .zoom(
-                Proposal.proposalType.some
-                  .andThen(ProposalType.geminiProposalType)
-                  .andThen(GeminiProposalType.classical)
-              )
-
-          def reviewerMentorRemoteUpdate(
-            reviewer: Input[ProgramUser.Id],
-            mentor:   Input[ProgramUser.Id]
-          ): Callback =
-            ctx.odbApi
-              .updateProposal:
-                UpdateProposalInput(
-                  programId = props.programId.assign,
-                  SET = ProposalPropertiesInput(
-                    gemini = GeminiProposalTypeInput
-                      .FastTurnaround:
-                        FastTurnaroundInput(reviewerId = reviewer, mentorId = mentor)
-                      .assign
-                  )
+                SET = ProposalPropertiesInput(
+                  gemini = GeminiProposalTypeInput
+                    .FastTurnaround:
+                      FastTurnaroundInput(reviewerId = reviewer, mentorId = mentor)
+                    .assign
                 )
-              .void
-              .runAsyncAndForget
+              )
+            .void
+            .runAsyncAndForget
 
-          def setFastTurnaroundReviewerOnly(reviewer: Option[ProgramUser]): Callback =
-            fastTurnaroundView.foldMap: v =>
-              v.zoom(FastTurnaround.reviewerId).set(reviewer.map(_.id)) >>
-                reviewerMentorRemoteUpdate(reviewer.map(_.id).orUnassign, Input.ignore)
+        def setFastTurnaroundReviewerOnly(reviewer: Option[ProgramUser]): Callback =
+          fastTurnaroundView.foldMap: v =>
+            v.zoom(FastTurnaround.reviewerId).set(reviewer.map(_.id)) >>
+              reviewerMentorRemoteUpdate(reviewer.map(_.id).orUnassign, Input.ignore)
 
-          def setFastTurnaroundMentorOnly(mentor: Option[ProgramUser]): Callback =
-            fastTurnaroundView.foldMap: v =>
+        def setFastTurnaroundMentorOnly(mentor: Option[ProgramUser]): Callback =
+          fastTurnaroundView.foldMap: v =>
+            v.zoom(FastTurnaround.mentorId).set(mentor.map(_.id)) >>
+              reviewerMentorRemoteUpdate(Input.ignore, mentor.map(_.id).orUnassign)
+
+        def setFastTurnaroundReviewerAndMentor(
+          reviewer: Option[ProgramUser],
+          mentor:   Option[ProgramUser]
+        ): Callback =
+          fastTurnaroundView.foldMap: v =>
+            v.zoom(FastTurnaround.reviewerId).set(reviewer.map(_.id)) >>
               v.zoom(FastTurnaround.mentorId).set(mentor.map(_.id)) >>
-                reviewerMentorRemoteUpdate(Input.ignore, mentor.map(_.id).orUnassign)
+              reviewerMentorRemoteUpdate(reviewer.map(_.id).orUnassign, mentor.map(_.id).orUnassign)
 
-          def setFastTurnaroundReviewerAndMentor(
-            reviewer: Option[ProgramUser],
-            mentor:   Option[ProgramUser]
-          ): Callback =
-            fastTurnaroundView.foldMap: v =>
-              v.zoom(FastTurnaround.reviewerId).set(reviewer.map(_.id)) >>
-                v.zoom(FastTurnaround.mentorId).set(mentor.map(_.id)) >>
-                reviewerMentorRemoteUpdate(reviewer.map(_.id).orUnassign,
-                                           mentor.map(_.id).orUnassign
-                )
+        // clears mentor if reviewer has a PhD
+        def setFastTurnaroundReviewer(reviewer: Option[ProgramUser]): Callback =
+          // clear the mentor if the reviewer has a PhD
+          if (reviewer.exists(_.hasPhd))
+            setFastTurnaroundReviewerAndMentor(reviewer, none)
+          else setFastTurnaroundReviewerOnly(reviewer)
 
-          // clears mentor if reviewer has a PhD
-          def setFastTurnaroundReviewer(reviewer: Option[ProgramUser]): Callback =
-            // clear the mentor if the reviewer has a PhD
-            if (reviewer.exists(_.hasPhd))
-              setFastTurnaroundReviewerAndMentor(reviewer, none)
-            else setFastTurnaroundReviewerOnly(reviewer)
+        // handle updates on the user table
+        def onUsersMod(users: List[ProgramUser]): Callback =
+          val updateFt: FastTurnaround => FastTurnaround = ft =>
+            val reviewer = ft.reviewerId.flatMap(i => users.find(_.id == i))
+            val mentor   = ft.mentorId.flatMap(i => users.find(_.id == i))
 
-          // handle updates on the user table
-          def onUsersMod(users: List[ProgramUser]): Callback =
-            val updateFt: FastTurnaround => FastTurnaround = ft =>
-              val reviewer = ft.reviewerId.flatMap(i => users.find(_.id == i))
-              val mentor   = ft.mentorId.flatMap(i => users.find(_.id == i))
+            val newReviewerId = (ft.reviewerId, reviewer) match
+              case (Some(_), None) =>
+                // reviewer was deleted, so we want set it to the PI
+                props.pi.map(_.id)
+              case _               => ft.reviewerId
 
-              val newReviewerId = (ft.reviewerId, reviewer) match
-                case (Some(_), None) =>
-                  // reviewer was deleted, so we want set it to the PI
-                  props.pi.map(_.id)
-                case _               => ft.reviewerId
+            val newMentorId =
+              if (reviewer.orElse(props.pi).exists(_.hasPhd))
+                none
+              else
+                (ft.mentorId, mentor) match
+                  case (Some(_), None)                  =>
+                    // mentor was deleted
+                    none
+                  case (Some(id), Some(m)) if !m.hasPhd =>
+                    // The mentor has probably been downgraded from a PhD, so remove them
+                    none
+                  case _                                => ft.mentorId
 
-              val newMentorId =
-                if (reviewer.orElse(props.pi).exists(_.hasPhd))
-                  none
+            val afterReviewer =
+              if (ft.reviewerId === newReviewerId) ft
+              else FastTurnaround.reviewerId.replace(newReviewerId)(ft)
+            if (ft.mentorId === newMentorId) afterReviewer
+            else FastTurnaround.mentorId.replace(newMentorId)(afterReviewer)
+
+          fastTurnaroundView.foldMap: v =>
+            v.modCB(
+              updateFt,
+              (oldFt: FastTurnaround, newFt: FastTurnaround) =>
+                if (oldFt.reviewerId === newFt.reviewerId && oldFt.mentorId === newFt.mentorId)
+                  Callback.empty
                 else
-                  (ft.mentorId, mentor) match
-                    case (Some(_), None)                  =>
-                      // mentor was deleted
-                      none
-                    case (Some(id), Some(m)) if !m.hasPhd =>
-                      // The mentor has probably been downgraded from a PhD, so remove them
-                      none
-                    case _                                => ft.mentorId
-
-              val afterReviewer =
-                if (ft.reviewerId === newReviewerId) ft
-                else FastTurnaround.reviewerId.replace(newReviewerId)(ft)
-              if (ft.mentorId === newMentorId) afterReviewer
-              else FastTurnaround.mentorId.replace(newMentorId)(afterReviewer)
-
-            fastTurnaroundView.foldMap: v =>
-              v.modCB(
-                updateFt,
-                (oldFt: FastTurnaround, newFt: FastTurnaround) =>
-                  if (oldFt.reviewerId === newFt.reviewerId && oldFt.mentorId === newFt.mentorId)
-                    Callback.empty
-                  else
-                    reviewerMentorRemoteUpdate(newFt.reviewerId.orUnassign,
-                                               newFt.mentorId.orUnassign
-                    )
-              )
-
-          val detailsTile =
-            SimpleTile(
-              ProposalTabTileIds.DetailsId.id,
-              "Details",
-              autoHeight = true,
-              autoHeightMinRows = 4
-            )(tileSize =>
-              TileContents(
-                title = ProposalDetailsTitle(
-                  props.undoCtx,
-                  tileSize,
-                  props.proposalOrUserIsReadonly
-                ),
-                body = ProposalDetailsBody(
-                  detailsAligner,
-                  proposalAligner,
-                  props.cfps,
-                  props.users.get,
-                  setFastTurnaroundReviewer,
-                  setFastTurnaroundMentorOnly,
-                  props.proposalOrUserIsReadonly,
-                  props.aeonInstruments,
-                  props.maxTooActivation
-                )
-              )
+                  reviewerMentorRemoteUpdate(newFt.reviewerId.orUnassign, newFt.mentorId.orUnassign)
             )
 
-          // The partner leads, for a proposal whose time is split among partners.
-          val partnerLeads: Option[Set[ProgramUser.Id]] =
-            props.proposal.get.proposalType
-              .map(ProposalType.anyPartnerSplits.get)
-              .filter(_.nonEmpty)
-              .map(PartnerSplit.leads(_).values.toSet)
-
-          val usersTile =
-            SimpleTile(
-              ProposalTabTileIds.UsersId.id,
-              "Investigators",
-              autoHeight = true,
-              autoHeightMinRows = 4
-            )(_ =>
-              TileContents(
-                title = <.div(
-                  ExploreStyles.AddProgramUserButton,
-                  Option
-                    .unless[VdomNode](props.proposalOrUserIsReadonly):
-                      AddProgramUserButton(props.programId, ProgramUserRole.CoiRO, props.users)
-                    .orEmpty,
-                  HelpIcon("proposal/main/investigators.md".refined)
-                ),
-                body = ProgramUsersTable(
-                  props.users.withOnMod(onUsersMod),
-                  ProgramUsersTable.Mode.CoIs(
-                    userVault,
-                    props.proposalIsReadonly,
-                    props.userIsReadonlyCoi,
-                    classicalView.get.isDefined
-                  ),
-                  partnerLeads
-                )
-              )
-            )
-
-          val absTitle: VdomNode =
-            if (abstractCounter.value < 1) "Abstract"
-            else if (abstractCounter.value >= HardWordLimit)
-              React.Fragment(
-                "Abstract ",
-                <.span(ExploreStyles.AbstractTitleTooLong, s"($HardWordLimit or more words)")
-              )
-            else if (abstractCounter.value >= BaseWordLimit)
-              React.Fragment(
-                "Abstract ",
-                <.span(ExploreStyles.AbstractTitleTooLong, s"(${abstractCounter.value} words)")
-              )
-            else s"Abstract (${abstractCounter.value} words)"
-
-          val abstractTile =
-            SimpleTile(
-              ProposalTabTileIds.AbstractId.id,
-              absTitle,
-              bodyClass = ExploreStyles.ProposalAbstract
-            )(_ =>
-              TileContents:
-                FormInputTextAreaView(
-                  id = "abstract".refined,
-                  value = abstractView.as(OptionNonEmptyStringIso),
-                  onTextChange = t => abstractCounter.setState(t.wordCount).rateLimitMs(1000).void
-                )(
-                  ^.disabled := props.proposalOrUserIsReadonly,
-                  ^.cls      := ExploreStyles.WarningInput
-                    .when_(abstractView.get.isEmpty && !props.proposalOrUserIsReadonly)
-                    .htmlClass
-                )
-            )
-
-          val attachmentsTile =
-            SimpleTile(
-              ProposalTabTileIds.AttachmentsId.id,
-              "Attachments",
-              autoHeight = true,
-              autoHeightMinRows = 4,
-              tileClass = ExploreStyles.ProposalAttachmentsTile
-            )(_ =>
-              TileContents(
-                title = // put it in a span so it doesn't take up the full width
-                  <.span(
-                    <.a(
-                      ^.href   := Constants.P1TemplatesUrl,
-                      ^.target := "_blank",
-                      Icons.ArrowUpRightFromSquare,
-                      PrimeStyles.Component,
-                      PrimeStyles.Button,
-                      PrimeStyles.ButtonIconOnly,
-                      LucumaPrimeStyles.Tiny,
-                      LucumaPrimeStyles.Compact,
-                      PrimeStyles.ButtonSecondary
-                    ).withTooltip("Download templates")
-                  ),
-                body = props.authToken.map(token =>
-                  ProposalAttachmentsTable(
-                    props.programId,
-                    token,
-                    props.attachments,
-                    props.proposal.get.proposalType,
-                    props.proposalOrUserIsReadonly
-                  )
-                )
-              )
-            )
-
-          val pdfSummaryTile: Option[Tile[?]] =
-            props.authToken.map(token =>
-              ProposalPdfSummaryTile(
-                props.programId,
-                token,
-                props.attachments,
-                props.summaryGeneration,
-                props.proposal.get.proposalType,
+        val detailsTile =
+          SimpleTile(
+            ProposalTabTileIds.DetailsId.id,
+            "Details",
+            autoHeight = true,
+            autoHeightMinRows = 4
+          )(tileSize =>
+            TileContents(
+              title = ProposalDetailsTitle(
+                props.undoCtx,
+                tileSize,
                 props.proposalOrUserIsReadonly
+              ),
+              body = ProposalDetailsBody(
+                detailsAligner,
+                proposalAligner,
+                props.cfps,
+                props.users.get,
+                setFastTurnaroundReviewer,
+                setFastTurnaroundMentorOnly,
+                props.proposalOrUserIsReadonly,
+                props.aeonInstruments,
+                props.maxTooActivation
               )
             )
+          )
 
-          val errorsTile: Option[Tile[?]] =
-            props.errors.map(ProposalErrorsTile(_))
+        // The partner leads, for a proposal whose time is split among partners.
+        val partnerLeads: Option[Set[ProgramUser.Id]] =
+          props.proposal.get.proposalType
+            .map(ProposalType.anyPartnerSplits.get)
+            .filter(_.nonEmpty)
+            .map(PartnerSplit.leads(_).values.toSet)
 
-          // TAC feedback can only exist once the proposal has been submitted.
-          val tacFeedbackTile: Option[Tile[?]] =
-            Option.when(props.undoCtx.get.proposalStatus >= ProposalStatus.Submitted)(
-              ProposalTacFeedbackTile(props.undoCtx.get.tacFeedback)
+        val usersTile =
+          SimpleTile(
+            ProposalTabTileIds.UsersId.id,
+            "Investigators",
+            autoHeight = true,
+            autoHeightMinRows = 4
+          )(_ =>
+            TileContents(
+              title = <.div(
+                ExploreStyles.AddProgramUserButton,
+                Option
+                  .unless[VdomNode](props.proposalOrUserIsReadonly):
+                    AddProgramUserButton(props.programId, ProgramUserRole.CoiRO, props.users)
+                  .orEmpty,
+                HelpIcon("proposal/main/investigators.md".refined)
+              ),
+              body = ProgramUsersTable(
+                props.users.withOnMod(onUsersMod),
+                ProgramUsersTable.Mode.CoIs(
+                  userVault,
+                  props.proposalIsReadonly,
+                  props.userIsReadonlyCoi,
+                  classicalView.get.isDefined
+                ),
+                partnerLeads
+              )
             )
+          )
 
-          <.div(ExploreStyles.MultiPanelTile)(
-            TileController(
-              props.optUserId,
-              resize.width.getOrElse(0),
-              defaultLayouts,
-              props.layout,
-              List(
-                detailsTile.some,
-                usersTile.some,
-                abstractTile.some,
-                attachmentsTile.some,
-                errorsTile,
-                pdfSummaryTile,
-                tacFeedbackTile
-              ).flattenOption,
-              GridLayoutSection.ProposalLayout,
-              storeLayout = true
+        val absTitle: VdomNode =
+          if (abstractCounter.value < 1) "Abstract"
+          else if (abstractCounter.value >= HardWordLimit)
+            React.Fragment(
+              "Abstract ",
+              <.span(ExploreStyles.AbstractTitleTooLong, s"($HardWordLimit or more words)")
             )
-          ).withRef(resize.ref)
+          else if (abstractCounter.value >= BaseWordLimit)
+            React.Fragment(
+              "Abstract ",
+              <.span(ExploreStyles.AbstractTitleTooLong, s"(${abstractCounter.value} words)")
+            )
+          else s"Abstract (${abstractCounter.value} words)"
+
+        val abstractTile =
+          SimpleTile(
+            ProposalTabTileIds.AbstractId.id,
+            absTitle,
+            bodyClass = ExploreStyles.ProposalAbstract
+          )(_ =>
+            TileContents:
+              FormInputTextAreaView(
+                id = "abstract".refined,
+                value = abstractView.as(OptionNonEmptyStringIso),
+                onTextChange = t => abstractCounter.setState(t.wordCount).rateLimitMs(1000).void
+              )(
+                ^.disabled := props.proposalOrUserIsReadonly,
+                ^.cls      := ExploreStyles.WarningInput
+                  .when_(abstractView.get.isEmpty && !props.proposalOrUserIsReadonly)
+                  .htmlClass
+              )
+          )
+
+        val attachmentsTile =
+          SimpleTile(
+            ProposalTabTileIds.AttachmentsId.id,
+            "Attachments",
+            autoHeight = true,
+            autoHeightMinRows = 4,
+            tileClass = ExploreStyles.ProposalAttachmentsTile
+          )(_ =>
+            TileContents(
+              title = // put it in a span so it doesn't take up the full width
+                <.span(
+                  <.a(
+                    ^.href   := Constants.P1TemplatesUrl,
+                    ^.target := "_blank",
+                    Icons.ArrowUpRightFromSquare,
+                    PrimeStyles.Component,
+                    PrimeStyles.Button,
+                    PrimeStyles.ButtonIconOnly,
+                    LucumaPrimeStyles.Tiny,
+                    LucumaPrimeStyles.Compact,
+                    PrimeStyles.ButtonSecondary
+                  ).withTooltip("Download templates")
+                ),
+              body = props.authToken.map(token =>
+                ProposalAttachmentsTable(
+                  props.programId,
+                  token,
+                  props.attachments,
+                  props.proposal.get.proposalType,
+                  props.proposalOrUserIsReadonly
+                )
+              )
+            )
+          )
+
+        val pdfSummaryTile: Option[Tile[?]] =
+          props.authToken.map(token =>
+            ProposalPdfSummaryTile(
+              props.programId,
+              token,
+              props.attachments,
+              props.summaryGeneration,
+              props.proposal.get.proposalType,
+              props.proposalOrUserIsReadonly
+            )
+          )
+
+        val errorsTile: Option[Tile[?]] =
+          props.errors.map(ProposalErrorsTile(_))
+
+        // TAC feedback can only exist once the proposal has been submitted.
+        val tacFeedbackTile: Option[Tile[?]] =
+          Option.when(props.undoCtx.get.proposalStatus >= ProposalStatus.Submitted)(
+            ProposalTacFeedbackTile(props.undoCtx.get.tacFeedback)
+          )
+
+        <.div(ExploreStyles.MultiPanelTile)(
+          TileController(
+            props.optUserId,
+            resize.width.getOrElse(0),
+            defaultLayouts,
+            props.layout,
+            List(
+              detailsTile.some,
+              usersTile.some,
+              abstractTile.some,
+              attachmentsTile.some,
+              errorsTile,
+              pdfSummaryTile,
+              tacFeedbackTile
+            ).flattenOption,
+            GridLayoutSection.ProposalLayout,
+            storeLayout = true
+          )
+        ).withRef(resize.ref)
     )

@@ -5,13 +5,16 @@ package explore
 
 import cats.effect.IO
 import cats.syntax.all.*
+import clue.FetchClient
 import crystal.react.*
 import crystal.react.hooks.*
+import eu.timepit.refined.types.string.NonEmptyString
 import explore.common.UserPreferencesQueries
 import explore.components.ConnectionsStatus
 import explore.components.ui.ExploreStyles
 import explore.events.ExploreEvent
 import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.Focused
 import explore.model.GlobalPreferences
 import explore.model.ProgramInfoList
@@ -23,6 +26,7 @@ import explore.programs.ProgramsPopup
 import explore.users.RedeemInvitationsPopup
 import explore.users.UserPreferencesPopup
 import explore.utils.testId
+import fs2.dom.BroadcastChannel
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.ExecutionEnvironment
@@ -48,12 +52,15 @@ import lucuma.ui.layout.LayoutStyles
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.LucumaPrimeStyles
 import lucuma.ui.reusability.given
+import lucuma.ui.sso.SSOClient
 import lucuma.ui.sso.UserVault
 import lucuma.ui.syntax.all.given
 import lucuma.ui.undo.UndoStacks
 import org.scalajs.dom.window
+import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.extras.LogLevel
 import org.typelevel.log4cats.extras.LogLevel.logLevelOrder
+import queries.schemas.UserPreferencesDB
 
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -82,20 +89,23 @@ object TopBar:
   // Create menu items with dependencies on inputs for a reusable list of items.
   private def menuItems(
     props:              Props,
-    ctx:                AppContext[IO],
     menuRef:            PopupMenuRef,
     openAbout:          Callback,
     openManagePrograms: Callback,
     openUserPrefs:      Callback,
-    openRedeem:         Callback
-  ): List[MenuItem] =
-    import ctx.given
-
+    openRedeem:         Callback,
+    sso:                SSOClient[IO],
+    broadcastChannel:   BroadcastChannel[IO, ExploreEvent],
+    environment:        ExecutionEnvironment,
+    version:            NonEmptyString
+  )(using
+    router:             AppRouter
+  )(using FetchClient[IO, UserPreferencesDB], Logger[IO]): List[MenuItem] =
     val user  = props.vault.get.user
     val role  = user.role
     val level = props.globalPreferences.get.logLevel
 
-    def logout: IO[Unit] = ctx.sso.logout >> props.onLogout
+    def logout: IO[Unit] = sso.logout >> props.onLogout
 
     def setLogLevel(l: LogLevel): Callback =
       UserPreferencesQueries.LogLevelPreference
@@ -135,10 +145,10 @@ object TopBar:
               MenuItem.Custom(
                 <.a(
                   LucumaPrimeStyles.MenuItemLink,
-                  ^.href := ctx.pageUrl(progRef),
+                  ^.href := router.pageUrl(progRef),
                   ^.onClick ==> (e =>
                     e.preventDefaultCB >> e.stopPropagationCB >>
-                      (menuRef.hide(e) >> ctx.pushPage(progRef)).unless_(isCurrent)
+                      (menuRef.hide(e) >> router.pushPage(progRef)).unless_(isCurrent)
                   )
                 )(
                   <.div(ExploreStyles.RecentProgramId, ^.title := reference)(reference),
@@ -181,7 +191,7 @@ object TopBar:
             clazz = ExploreStyles.OrcidIconMenu |+| LoginStyles.LoginOrcidIcon
           ),
           visible = role === GuestRole,
-          command = ctx.sso.switchToORCID.runAsync
+          command = sso.switchToORCID.runAsync
         )
         .some,
       MenuItem.Item(label = "Logout", icon = Icons.Logout, command = logout.runAsync).some
@@ -197,15 +207,14 @@ object TopBar:
                .Item(
                  label = "Test PWA Toast",
                  icon = Icons.CloudArrowUp,
-                 command =
-                   ctx.broadcastChannel.postMessage(ExploreEvent.PWATestToast).runAsyncAndForget
+                 command = broadcastChannel.postMessage(ExploreEvent.PWATestToast).runAsyncAndForget
                )
                .some,
              MenuItem
                .SubMenu(
                  label = "Log Level",
                  icon = Icons.BarCodeReadSolid,
-                 visible = ctx.environment =!= ExecutionEnvironment.Production && role =!= GuestRole
+                 visible = environment =!= ExecutionEnvironment.Production && role =!= GuestRole
                )(
                  MenuItem.Item(
                    label = "Info",
@@ -256,7 +265,7 @@ object TopBar:
             // entry.315019327 is a field we prepopulate with the sw version
             window.open(
               "https://docs.google.com/forms/d/e/1FAIpQLSfZMCjT2SvOG2bICKbUaZuCTp67glt_Z7n_J03nS-O-2b-_NQ/viewform?usp=pp_url&entry.315019327=" +
-                URLEncoder.encode(ctx.version.value, StandardCharsets.UTF_8),
+                URLEncoder.encode(version.value, StandardCharsets.UTF_8),
               "_blank"
             )
           )
@@ -285,7 +294,7 @@ object TopBar:
   private val component =
     ScalaFnComponent[Props]: props =>
       for
-        ctx                     <- useContext(AppContext.ctx)
+        ctx                     <- useGivenContext(AppContext)
         helpCtx                 <- useContext(HelpContext.ctx)
         isProgramsOpen          <- useState(IsProgramOpen(false))
         isAboutOpen             <- useStateView(IsAboutOpen(false))
@@ -303,13 +312,16 @@ object TopBar:
                                    ): (_, _, _, _, _) =>
                                      menuItems(
                                        props,
-                                       ctx,
                                        menuRef,
                                        openAbout = isAboutOpen.set(IsAboutOpen(true)),
                                        openManagePrograms = isProgramsOpen.setState(IsProgramOpen(true)),
                                        openUserPrefs = isUserPropertiesOpen.setState(IsUserPropertiesOpen(true)),
                                        openRedeem =
-                                         isReedemInvitationsOpen.setState(IsReedemInvitationsOpen(true))
+                                         isReedemInvitationsOpen.setState(IsReedemInvitationsOpen(true)),
+                                       ctx.sso,
+                                       ctx.broadcastChannel,
+                                       ctx.environment,
+                                       ctx.version
                                      )
       yield
         val user = props.vault.get.user

@@ -4,7 +4,6 @@
 package explore.constraints
 
 import cats.Order.*
-import cats.effect.IO
 import cats.syntax.all.*
 import crystal.react.*
 import crystal.react.hooks.*
@@ -13,6 +12,7 @@ import explore.common.UserPreferencesQueries.TableStore
 import explore.components.*
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.ConstraintGroup
 import explore.model.ConstraintGroupList
 import explore.model.ConstraintTabTileIds
@@ -102,27 +102,27 @@ object ConstraintsSummaryTile
         )
       )
 
-      def columns(props: ConstraintsSummaryTile, ctx: AppContext[IO]): List[ColDef.Type] =
+      def columns(props: ConstraintsSummaryTile)(using router: AppRouter): List[ColDef.Type] =
         def column[V](id: ColumnId, accessor: ConstraintGroup => V): ColDef.TypeFor[V] =
           ColDef(id, accessor, ColumnNames(id))
 
         def goToObsSet(obsIdSet: ObsIdSet): Callback =
-          ctx.pushPage(
+          router.pushPage(
             (AppTab.Constraints, props.programId, Focused.obsSet(obsIdSet)).some
           )
 
         def obsSetUrl(obsIdSet: ObsIdSet): String =
-          ctx.pageUrl(
+          router.pageUrl(
             (AppTab.Constraints, props.programId, Focused.obsSet(obsIdSet)).some
           )
 
         def goToObs(obsId: Observation.Id): Callback =
-          ctx.pushPage(
+          router.pushPage(
             (AppTab.Constraints, props.programId, Focused.singleObs(obsId)).some
           )
 
         def obsUrl(obsId: Observation.Id): String =
-          ctx.pageUrl(
+          router.pageUrl(
             (AppTab.Constraints, props.programId, Focused.singleObs(obsId)).some
           )
 
@@ -222,10 +222,10 @@ object ConstraintsSummaryTile
         )
 
       for {
-        ctx              <- useContext(AppContext.ctx)
+        _                <- useGivenContext(AppContext)
         columnVisibility <- useStateView(DefaultColVisibility)
         cols             <- useMemo(()): // Cols never changes, but needs access to props
-                              _ => columns(props, ctx)
+                              _ => columns(props)
         // Memo rows
         rows             <-
           useMemo(props.constraintList):
@@ -233,8 +233,6 @@ object ConstraintsSummaryTile
         tableState       <- useMemo(columnVisibility.get): columnVisibility =>
                               PartialTableState(columnVisibility = columnVisibility)
         table            <- useReactTableWithStateStore:
-                              import ctx.given
-
                               TableOptionsWithStateStore(
                                 TableOptions(
                                   cols,

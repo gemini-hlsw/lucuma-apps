@@ -5,6 +5,7 @@ package explore
 
 import cats.effect.IO
 import cats.syntax.all.*
+import clue.FetchClient
 import clue.data.syntax.*
 import crystal.Pot
 import crystal.react.*
@@ -63,6 +64,7 @@ import mouse.boolean.*
 import org.scalajs.dom.document
 import org.scalajs.dom.window
 import queries.common.UserPreferencesQueriesGQL.*
+import queries.schemas.UserPreferencesDB
 
 case class ExploreLayout(
   resolution: ResolutionWithProps[Page, RootModelViews]
@@ -74,12 +76,9 @@ object ExploreLayout:
   private type Props = ExploreLayout
 
   private def cycleWavelengthUnits(
-    ctx:             AppContext[IO],
     userId:          Option[User.Id],
     wavelengthUnits: Option[View[WavelengthUnits]]
-  ): Callback =
-    import ctx.given
-
+  )(using FetchClient[IO, UserPreferencesDB]): Callback =
     val allUnits = Enumerated[WavelengthUnits].all
 
     (userId, wavelengthUnits)
@@ -94,18 +93,17 @@ object ExploreLayout:
       .getOrEmpty
 
   private def useMountHotkeys(
-    ctx:             AppContext[IO],
     helpCtx:         HelpContext,
     userId:          Option[User.Id],
     wavelengthUnits: Option[View[WavelengthUnits]]
   )(
     routingInfo:     Option[RoutingInfo]
-  ): HookResult[Unit] =
+  )(using router: AppRouter)(using FetchClient[IO, UserPreferencesDB]): HookResult[Unit] =
     useGlobalHotkeysWithDeps((routingInfo, userId, wavelengthUnits.isDefined)):
       case (ri, uid, _) =>
         ri.map: routingInfo =>
           def goToTab(tab: AppTab) =
-            ctx.setPageVia(
+            router.setPageVia(
               (tab, routingInfo.programId, routingInfo.focused).some,
               SetRouteVia.HistoryPush
             )
@@ -120,7 +118,7 @@ object ExploreLayout:
             case GoToConstraints                 =>
               goToTab(AppTab.Constraints)
             case CycleWavelengthUnits            =>
-              cycleWavelengthUnits(ctx, uid, wavelengthUnits)
+              cycleWavelengthUnits(uid, wavelengthUnits)
             case ShortcutsHelp1 | ShortcutsHelp2 =>
               helpCtx.displayedHelp.set(Some("shortcuts.md".refined))
 
@@ -171,7 +169,7 @@ object ExploreLayout:
     ScalaFnComponent[Props]: props =>
       for {
         helpCtx              <- useContext(HelpContext.ctx)
-        ctx                  <- useContext(AppContext.ctx)
+        ctx                  <- useGivenContext(AppContext)
         _                    <- useEffectWithDeps(
                                   props.model.programSummariesValue.toOption.flatMap(_.programOrProposalReference)
                                 ):
@@ -186,7 +184,7 @@ object ExploreLayout:
                                     RootModel.globalPreferences
                                       .andThen(GlobalPreferences.wavelengthUnits)
                                   .asView
-        _                    <- useMountHotkeys(ctx, helpCtx, props.model.userId, wavelengthUnits)(routingInfo)
+        _                    <- useMountHotkeys(helpCtx, props.model.userId, wavelengthUnits)(routingInfo)
         _                    <- useMountProgressiveWebApp(ctx.broadcastChannel, ctx.toastRef)
         _                    <- useEffectOnMount:
                                   ctx.broadcastChannel.postMessage(ExploreEvent.ExploreUIReady)
@@ -199,7 +197,6 @@ object ExploreLayout:
         _                    <- useEffectWithDeps(themePref.map(_.get)):
                                   _.filterNot(_ === theme.get).foldMap(theme.set)
         themeView             = theme.withOnMod: t =>
-                                  import ctx.given
                                   themePref.foldMap(_.set(t)) >>
                                     props.model.userId.foldMap: uid =>
                                       UserPreferencesQueries.ThemePreference
@@ -218,8 +215,6 @@ object ExploreLayout:
                                   (routingInfo.flatMap(_.optProgramId), props.model.userId)
                                 ):
                                   case (Some(programId), Some(uid)) =>
-                                    import ctx.given
-
                                     val act = props.model.rootModel
                                       .zoom(RootModel.globalPreferences)
                                       .withOnMod:
@@ -244,12 +239,11 @@ object ExploreLayout:
                                     (programs.isEmpty, routingInfo.flatMap(_.optProgramId))
                                 ):
                                   case Some((true, None)) =>
-                                    import ctx.given
                                     IO.unlessA(creatingProgram.get)(
-                                      odbApi
+                                      ctx.odbApi
                                         .createProgram(none)
                                         .flatMap(pi =>
-                                          ctx
+                                          ctx.router
                                             .replacePage(
                                               (AppTab.Observations, pi.id, Focused.None).some
                                             )
@@ -266,8 +260,6 @@ object ExploreLayout:
                                     _.unNone.evalMap: err =>
                                       programError.setStateAsync(err.some)
       } yield
-        import ctx.given
-
         val view: View[RootModel] = props.model.rootModel
 
         // Creates a "profile" for user preferences.
@@ -327,7 +319,8 @@ object ExploreLayout:
                     (mod, cb) =>
                       val oldRoute = routingInfo
                       val newRoute = mod(routingInfo)
-                      ctx.pushPage((newRoute.appTab, newRoute.programId, newRoute.focused).some) >>
+                      ctx.router
+                        .pushPage((newRoute.appTab, newRoute.programId, newRoute.focused).some) >>
                         cb(oldRoute, newRoute)
                   )
 
@@ -461,7 +454,8 @@ object ExploreLayout:
                             "side-tabs".refined,
                             routingInfoView.zoom(RoutingInfo.appTab),
                             tab =>
-                              ctx.pageUrl((tab, routingInfo.programId, routingInfo.focused).some),
+                              ctx.router
+                                .pageUrl((tab, routingInfo.programId, routingInfo.focused).some),
                             _.separatorAfter,
                             tab =>
                               programSummaries.toOption

@@ -3,7 +3,6 @@
 
 package explore.tabs
 
-import cats.effect.IO
 import cats.syntax.all.*
 import crystal.react.*
 import explore.Icons
@@ -32,15 +31,14 @@ trait TwoPanels {
   def makeBackButton(
     programId: Program.Id,
     appTab:    AppTab,
-    pv:        View[SelectedPanel],
-    ctx:       AppContext[IO]
-  ): VdomNode =
+    pv:        View[SelectedPanel]
+  )(using router: AppRouter): VdomNode =
     Button(
       icon = Icons.ChevronLeft,
       severity = Button.Severity.Secondary,
       text = true,
       clazz = ExploreStyles.TileBackButton,
-      onClick = ctx.pushPage((appTab, programId, Focused.None).some) >>
+      onClick = router.pushPage((appTab, programId, Focused.None).some) >>
         pv.set(SelectedPanel.Tree)
     ).mini.compact
 

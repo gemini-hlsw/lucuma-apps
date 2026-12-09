@@ -139,7 +139,7 @@ private trait SequenceTableBuilder[S, D: Eq](instrument: Instrument)
   protected[sequence] val component =
     ScalaFnComponent[Props]: props =>
       for
-        ctx                           <- useContext(AppContext.ctx)
+        ctx                           <- useGivenContext(AppContext)
         visitsData                    <- useMemo((props.instrumentVisits, props.currentVisitId)):
                                            visitsSequences(_, none, _)
         resize                        <- useResizeDetector
@@ -166,7 +166,6 @@ private trait SequenceTableBuilder[S, D: Eq](instrument: Instrument)
                 isNodAndShuffle
               )
         cols                          <- useMemo((props.columnProfile, emptyColumnIds)): (columnProfile, emptyColumnIds) =>
-                                           import ctx.given
                                            dynTable.setInitialColWidths(
                                              columns(columnProfile, emptyColumnIds)
                                            )
@@ -183,8 +182,6 @@ private trait SequenceTableBuilder[S, D: Eq](instrument: Instrument)
              editingTypes(editContexts).toList
             )
           ): (visitsData, acquisition, science, currentVisitId, isEditEnabled, editingTypes) =>
-            import ctx.given
-
             val (visitRows: List[VisitData], nextScienceIndex: StepIndex) = visitsData.value
 
             // Nothing pending and no visit underway: every step has run. Staff may still add

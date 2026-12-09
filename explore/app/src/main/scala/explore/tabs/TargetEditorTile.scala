@@ -5,6 +5,7 @@ package explore.tabs
 
 import cats.syntax.all.*
 import crystal.react.View
+import crystal.react.hooks.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.components.*
 import explore.components.TileContents
@@ -63,7 +64,7 @@ final case class SingleTargetEditorTile(
 object SingleTargetEditorTile
     extends TileComponent[SingleTargetEditorTile]((props, _) =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        ctx       <- useGivenContext(AppContext)
         // There is no observation here, so this is always the fallback time.
         obsTime   <- useMemo(())(_ => obsTimeOrDefault(none))
         positions <- useObsPositions(
@@ -72,7 +73,7 @@ object SingleTargetEditorTile
                        obsTime.value.some,
                        none,
                        none
-                     )(ctx)
+                     )
       yield TileContents:
         <.div(
           ExploreStyles.AladinFullScreen.when(props.fullScreen.get.value),

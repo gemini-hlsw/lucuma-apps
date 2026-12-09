@@ -8,7 +8,6 @@ import cats.syntax.all.*
 import crystal.*
 import crystal.react.hooks.*
 import explore.events.HorizonsMessage
-import explore.model.AppContext
 import explore.model.ObservationTargets
 import explore.model.RegionOrTrackingMap
 import explore.model.reusability.given
@@ -20,6 +19,7 @@ import lucuma.core.enums.Site
 import lucuma.core.math.Coordinates
 import lucuma.core.model.Semester
 import lucuma.ui.reusability.given
+import org.typelevel.log4cats.Logger
 import workers.WorkerClient
 
 import java.time.Instant
@@ -37,9 +37,7 @@ object UseDefaultObsTime:
     site:         Option[Site],
     explicitTime: Option[Instant],
     explicitBase: Option[Coordinates]
-  )(ctx: AppContext[IO]): HookResult[Pot[Instant]] =
-    import ctx.given
-
+  )(using WorkerClient[IO, HorizonsMessage.Request], Logger[IO]): HookResult[Pot[Instant]] =
     for
       syncTime    <-
         useMemo((explicitTime, site, siderealBaseTracking(targets, explicitBase))):
@@ -56,7 +54,7 @@ object UseDefaultObsTime:
               .product(site)
               .flatTraverse(nextTransit)
               .handleErrorWith: t =>
-                ctx.logger.error(t)(s"Error computing the next transit: ${t.getMessage}").as(none)
+                Logger[IO].error(t)(s"Error computing the next transit: ${t.getMessage}").as(none)
     yield syncTime.value match
       case Some(time) => time.ready
       case None       => transitTime.value.value.map(_.getOrElse(obsTimeOrDefault(none)))

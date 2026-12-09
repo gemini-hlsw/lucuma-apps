@@ -32,7 +32,7 @@ case class ConfigurationRequestEditorPopup(
 object ConfigurationRequestEditorPopup
     extends ReactFnComponent[ConfigurationRequestEditorPopup](props =>
       for {
-        ctx             <- useContext(AppContext.ctx)
+        _               <- useGivenContext(AppContext)
         popupState      <- useStateView(PopupState.Closed)
         message         <- useStateView("")
         showMultipleMsg <- useStateView(false)

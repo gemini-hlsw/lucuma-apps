@@ -28,7 +28,7 @@ object SequenceTileHelper:
     includeItc:          Boolean
   ): HookResult[LiveSequence] =
     for
-      ctx                                     <- useContext(AppContext.ctx)
+      ctx                                     <- useGivenContext(AppContext)
       given StreamingClient[IO, ObservationDB] = ctx.clients.odb
       visits                                  <- useEffectKeepResultOnMount(ctx.odbApi.observationVisits(obsId))
       sequenceData                            <-

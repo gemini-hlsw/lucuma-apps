@@ -7,7 +7,7 @@ import cats.effect.IO
 import cats.syntax.all.*
 import explore.Icons
 import explore.components.ui.ExploreStyles
-import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.DismissedWarnings
 import explore.model.ObsIdSet
 import explore.model.ObsIdSetEditInfo
@@ -67,11 +67,10 @@ trait ViewCommon {
     linkToObsTab:      Boolean = false,
     onCtrlClick:       Observation.Id => Callback = _ => Callback.empty,
     hasBlindOffset:    Boolean = false,
-    dragged:           Boolean = false,
-    ctx:               AppContext[IO]
+    dragged:           Boolean = false
   )(
     obs:               Observation
-  ): TagMod =
+  )(using AppRouter): TagMod =
     // Drag handlers are registered once on mount, so the key covers everything they capture.
     val key: String = s"${obs.id}-$readonly"
     // Hidden, not unmounted: removing the source element would end the native drag.
@@ -84,7 +83,7 @@ trait ViewCommon {
              else onSelect(obs.id))
         }).when(selectable),
         (^.onDoubleClick ==> { (e: ReactEvent) =>
-          e.preventDefaultCB *> e.stopPropagationCB >> focusObs(programId, obs.id.some, ctx)
+          e.preventDefaultCB *> e.stopPropagationCB >> focusObs(programId, obs.id.some)
         }).when(linkToObsTab)
       )(
         <.span(

@@ -43,7 +43,7 @@ case class InviteUserPopup(
 object InviteUserPopup:
   private val Component = ScalaFnComponent[InviteUserPopup](props =>
     for {
-      ctx        <- useContext(AppContext.ctx)
+      ctx        <- useGivenContext(AppContext)
       emailView  <- useStateView(none[EmailAddress])
       validEmail <- useState(false)
       key        <- useStateView(none[String])
@@ -51,8 +51,6 @@ object InviteUserPopup:
                       emailView.set(props.initialEmail) >>
                         validEmail.setState(props.initialEmail.isDefined)
     } yield {
-      import ctx.given
-
       val createInviteStatus: View[CreateInviteStatus] = props.createInviteStatus
 
       def createInvitation(

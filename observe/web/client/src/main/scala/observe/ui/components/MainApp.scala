@@ -64,6 +64,7 @@ import observe.ui.ObserveStyles
 import observe.ui.components.services.ObservationSyncer
 import observe.ui.components.services.ServerEventHandler
 import observe.ui.model.AppContext
+import observe.ui.model.AppRouter
 import observe.ui.model.ObsSummary
 import observe.ui.model.RootModel
 import observe.ui.model.RootModelData
@@ -225,7 +226,7 @@ object MainApp extends ServerEventHandler:
                     configApiStatus.async.mod,
                     page =>
                       ctxPotRef.getAsync.flatMap:
-                        _.foldMap(_.pushPage(page).toAsync)
+                        _.foldMap(_.router.pushPage(page).toAsync)
                     ,
                     isAudioActivated.getAsync,
                     toastRef
@@ -268,8 +269,10 @@ object MainApp extends ServerEventHandler:
                 version,
                 SSOClient(SSOConfig(clientConfig.ssoUri)),
                 traceMiddleware(fetchClient),
-                (tab: AppTab) => MainApp.routerCtl.urlFor(tab.getPage).value,
-                (tab: AppTab, via: SetRouteVia) => MainApp.routerCtl.set(tab.getPage, via),
+                AppRouter(
+                  (tab: AppTab) => MainApp.routerCtl.urlFor(tab.getPage).value,
+                  (tab: AppTab, via: SetRouteVia) => MainApp.routerCtl.set(tab.getPage, via)
+                ),
                 toastRef
               )).onError:
                 case t => Resource.eval(IO(t.printStackTrace()))

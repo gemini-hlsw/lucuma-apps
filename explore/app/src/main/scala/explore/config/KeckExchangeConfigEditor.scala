@@ -63,7 +63,7 @@ case class KeckExchangeConfigPanel(
 object KeckExchangeConfigPanel
     extends ReactFnComponent[KeckExchangeConfigPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         editState <- useStateView(ConfigEditState.View)
       yield
 

@@ -54,15 +54,13 @@ object TopBar
         case _                                            => false
 
       for
-        ctx           <- useContext(AppContext.ctx)
+        ctx           <- useGivenContext(AppContext)
         isAboutOpen   <- useStateView(IsAboutOpen(false))
         isSystemsOpen <- useStateView(IsSystemsOpen(false))
         menuRef       <- usePopupMenuRef
         // Rebuild the menu when the theme or audio activation change.
         menuItems     <-
           useMemo((props.theme.get, props.isAudioActivated.get, isStaff)): (_, _, _) =>
-            import ctx.given
-
             def logout: IO[Unit] = ctx.ssoClient.logout >> props.onLogout
 
             val audioSubMenu =

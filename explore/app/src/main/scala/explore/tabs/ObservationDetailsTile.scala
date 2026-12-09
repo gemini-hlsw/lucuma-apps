@@ -69,7 +69,7 @@ final case class ObservationDetailsTile(
 object ObservationDetailsTile
     extends TileComponent[ObservationDetailsTile]((props, _) =>
       for
-        ctx           <- useContext(AppContext.ctx)
+        ctx           <- useGivenContext(AppContext)
         selectedVisit <- useStateView(none[Visit.Id])
       yield
         val digest = props.observation.get.execution.digest

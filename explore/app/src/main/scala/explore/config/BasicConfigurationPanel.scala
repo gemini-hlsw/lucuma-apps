@@ -107,7 +107,7 @@ private object BasicConfigurationPanel:
   private val component =
     ScalaFnComponent[Props]: props =>
       for
-        ctx                     <- useContext(AppContext.ctx)
+        _                       <- useGivenContext(AppContext)
         configModeType          <- useStateView[ConfigurationMode](ConfigurationMode.Spectroscopy)
         _                       <- useEffectWithDeps(props.requirementsView.get.scienceModeType): modeType =>
                                      configModeType.mod: current =>
@@ -143,8 +143,6 @@ private object BasicConfigurationPanel:
         keckExchange            <- useStateView(ObservingMode.KeckExchange.Default)
         subaruExchange          <- useStateView(ObservingMode.SubaruExchange.Default)
       yield
-        import ctx.given
-
         val etm: Option[ExposureTimeMode] = props.requirementsView.get.exposureTimeMode
         val isVisitor                     = props.selectedConfig.get.isVisitor
         val isAlienVisitor                = configModeType.get === ConfigurationMode.Visitor

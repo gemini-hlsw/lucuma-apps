@@ -5,6 +5,7 @@ package explore.programs
 
 import cats.syntax.all.*
 import crystal.react.View
+import crystal.react.hooks.*
 import crystal.react.syntax.effect.*
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
@@ -48,9 +49,8 @@ case class ProgramDetailsTile(
 
 object ProgramDetailsTile
     extends ReactFnComponent[ProgramDetailsTile](props =>
-      useContext(AppContext.ctx).map: ctx =>
-        import ctx.given
-
+      for ctx <- useGivenContext(AppContext)
+      yield
         val details: ProgramDetails                 = props.programDetails.get
         val thesis: Boolean                         = details.allUsers.exists(_.thesis.exists(_ === true))
         val users: View[List[ProgramUser]]          = props.programDetails.zoom(ProgramDetails.allUsers)

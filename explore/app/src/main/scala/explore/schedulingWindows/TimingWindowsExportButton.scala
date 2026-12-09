@@ -5,6 +5,7 @@ package explore.schedulingWindows
 
 import cats.effect.IO
 import crystal.react.*
+import crystal.react.hooks.*
 import explore.Icons
 import explore.model.AppContext
 import explore.model.timingwindows.ExportFormat
@@ -35,11 +36,9 @@ object TimingWindowsExportButton:
 
   private val component = ScalaFnComponent[Props]: props =>
     for
-      ctx     <- useContext(AppContext.ctx)
+      _       <- useGivenContext(AppContext)
       menuRef <- usePopupMenuRef
     yield
-      import ctx.given
-
       def text(format: ExportFormat): String = TimingWindowExport.format(props.windows, format)
 
       def download(format: ExportFormat): Callback =

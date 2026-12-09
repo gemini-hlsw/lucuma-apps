@@ -7,10 +7,9 @@ import cats.Eq
 import cats.Order.given
 import cats.data.NonEmptyList
 import cats.derived.*
-import cats.effect.IO
 import cats.syntax.all.*
 import explore.Icons
-import explore.model.AppContext
+import explore.model.AppRouter
 import explore.model.ArchiveMatch
 import explore.model.ArchiveSearchLink
 import explore.model.MatchCountCell
@@ -170,11 +169,12 @@ object ArchiveDuplicationColumns:
 
   def columns(
     programId: Program.Id,
-    ctx:       AppContext[IO],
     controls:  ArchiveDuplicationControls,
     onExpand:  Observation.Id => Callback,
     onRecheck: Observation.Id => Callback
-  ) =
+  )(using
+    router:    AppRouter
+  ): List[ColumnDef[Row, ?, Nothing, WithFilterMethod, String, ?, ?]] =
     def col[V](id: ColumnId, accessor: ArchiveDuplicationRow => V): ColDef.TypeFor[V] =
       ColDef(id, r => accessor(r.value), ColumnNames(id))
 
@@ -218,7 +218,7 @@ object ArchiveDuplicationColumns:
               val searchLinks: Option[NonEmptyList[ArchiveSearchLink]] =
                 r.entry.duplication.toOption.flatMap(d => NonEmptyList.fromList(d.searchLinks))
               React.Fragment(
-                ctx.obsIdRoutingLink(
+                router.obsIdRoutingLink(
                   programId,
                   r.entry.id,
                   contents = r.entry.observation.reference.map(r => <.span(r.label): VdomNode)

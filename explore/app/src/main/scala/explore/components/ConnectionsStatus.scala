@@ -46,8 +46,8 @@ object ConnectionsStatus:
     else EmptyVdom
 
   private val component =
-    ScalaFnComponent
-      .withHooks[Props]
-      .useContext(AppContext.ctx)
-      .useStreamOnMountBy((_, ctx) => ctx.clients.odb.statusStream)
-      .render((_, _, status) => renderStatus(status.toPot))
+    ScalaFnComponent[Props]: _ =>
+      for
+        ctx    <- useGivenContext(AppContext)
+        status <- useStreamOnMount(ctx.clients.odb.statusStream)
+      yield renderStatus(status.toPot)

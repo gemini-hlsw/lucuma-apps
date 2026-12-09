@@ -46,7 +46,7 @@ case class FileUploadButton(
 object FileUploadButton
     extends ReactFnComponent[FileUploadButton](props =>
       for
-        ctx           <- useContext(AppContext.ctx)
+        ctx           <- useGivenContext(AppContext)
         odbRestClient <- useMemo(props.authToken):
                            _.map(OdbRestClient[IO](ctx.odbRestURI, _))
         ref           <- useRefToVdom[HTMLInputElement]
@@ -62,14 +62,11 @@ object FileUploadButton
         action        <- useStateView(Action.None)
         _             <-
           useEffectWithDeps(action.get): action =>
-            import ctx.given
             action match
               case Action.Insert => ToastCtx[IO].showToast(msgItem)
               case Action.None   => ToastCtx[IO].removeToast(msgItem)
               case _             => IO.unit
       yield
-        import ctx.given
-
         def uploadFile(e: ReactEventFromInput) =
           odbRestClient.value.foldMap: client =>
             ObsAttachmentUtils.onInsertFileSelected(

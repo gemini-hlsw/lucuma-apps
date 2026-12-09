@@ -5,6 +5,7 @@ package observe.ui.components
 
 import cats.syntax.all.*
 import crystal.Pot
+import crystal.react.hooks.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.Instrument
@@ -27,7 +28,7 @@ case class SequenceTab(rootModel: RootModel, instrument: Instrument)
 object SequenceTab
     extends ReactFnComponent[SequenceTab](props =>
       for
-        ctx         <- useContext(AppContext.ctx)
+        ctx         <- useGivenContext(AppContext)
         sequenceApi <- useContext(SequenceApi.ctx)
         obsListReady = props.rootModel.data.get.obsList.void
         isLoaded     = props.rootModel.data.get.readyObsByInstrument.contains(props.instrument)
@@ -35,7 +36,7 @@ object SequenceTab
         _           <- useEffectWithDeps((obsListReady.toOption, isLoaded)):
                          case (obsListReadyOpt, _) =>
                            obsListReadyOpt.foldMap: _ =>
-                             ctx.replacePage(AppTab.ObsList).unless_(isLoaded)
+                             ctx.router.replacePage(AppTab.ObsList).unless_(isLoaded)
       yield
         val clientConfigPot: Pot[ClientConfig] = props.rootModel.clientConfig
         val rootModelData: RootModelData       = props.rootModel.data.get

@@ -55,7 +55,7 @@ object FinderChartsTile
       import FinderChartsAttachmentUtils.*
 
       for
-        ctx           <- useContext(AppContext.ctx)
+        ctx           <- useGivenContext(AppContext)
         chartSelector <- useStateView(ChartSelector.Closed)
         selected      <- useStateView(none[Attachment.Id])
         added         <- useState(none[Attachment.Id])
@@ -104,8 +104,6 @@ object FinderChartsTile
               updateUrlMap *> getUrls *> defaultSelected.to[IO]
         _             <-                                      // Read preferences
           useEffectWithDeps((props.oid, selected.get)): (oid, aid) =>
-            import ctx.given
-
             aid
               .map: aid =>
                 FinderChartPreferences
@@ -115,8 +113,6 @@ object FinderChartsTile
               .getOrEmpty
         _             <-                                      // Write preferences
           useEffectWithDeps(transform.get): transform =>
-            import ctx.given
-
             selected.get
               .map: aid =>
                 FinderChartPreferences

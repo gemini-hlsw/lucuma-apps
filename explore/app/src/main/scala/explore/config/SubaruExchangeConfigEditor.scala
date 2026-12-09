@@ -63,7 +63,7 @@ case class SubaruExchangeConfigPanel(
 object SubaruExchangeConfigPanel
     extends ReactFnComponent[SubaruExchangeConfigPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         editState <- useStateView(ConfigEditState.View)
       yield
 

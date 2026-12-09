@@ -71,7 +71,7 @@ object ItcSpectroscopyTile
       given Reusability[TargetAndResults] = Reusability.byEq
 
       for
-        ctx         <- useContext(AppContext.ctx)
+        _           <- useGivenContext(AppContext)
         tileState   <- useStateView(ItcTileState.Empty)
         // One configuration per central wavelength for GNIRS spectroscopy; a single one
         // for every other spectroscopy mode.  Kept in configuration order and with its
@@ -98,8 +98,6 @@ object ItcSpectroscopyTile
           )
         _           <-
           useEffectWithDeps((graphQuerier, props.awaitingAltairGuideStar)): (querier, awaiting) =>
-            import ctx.given
-
             val pending: IO[Unit] =
               tileState
                 .zoom(ItcTileState.asterismResults)
@@ -131,8 +129,6 @@ object ItcSpectroscopyTile
             else
               selected.set(tileState.get.graphsBrightestOrFirst)
       yield
-        import ctx.given
-
         def singleSN: ItcGraphResult => VdomNode =
           (r: ItcGraphResult) => <.span(r.singleSNRatio.value.format)
 

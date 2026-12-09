@@ -172,7 +172,7 @@ object BlindOffsetControl
         )
 
       for
-        ctx              <- useContext(AppContext.ctx)
+        _                <- useGivenContext(AppContext)
         time2Search      <- useState(props.obsTime)
         _                <- useEffectWithDeps(props.obsTime): obsTime =>
                               val diff = Duration.between(time2Search.value, obsTime).abs()
@@ -187,8 +187,6 @@ object BlindOffsetControl
              props.supportedInstrument
             )
           ): (useBlindOffset, obsTime, baseTracking, oInstrument) =>
-            import ctx.given
-
             oInstrument
               .filter(_ => useBlindOffset)
               .fold(none.pure[IO]): instrument =>
@@ -207,8 +205,6 @@ object BlindOffsetControl
         _                <-
           useEffectWithDeps((candidatesResult.value, props.blindOffset.reuseByValue)):
             (candidates, blindOffset) =>
-              import ctx.given
-
               val oList = candidates.value.toOption.flatten.flatMap(_.toOption)
 
               // Skip while readonly
@@ -244,8 +240,6 @@ object BlindOffsetControl
                     list.indexWhere(props.isSameStar(bo.target, _))
                   index.set(newIndex)
       yield
-        import ctx.given
-
         def selectIndex(candidates: List[BlindOffsetCandidate], index: Int): Callback =
           candidates
             .lift(index)

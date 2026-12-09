@@ -56,7 +56,7 @@ final case class ScorpioLongSlitConfigPanel(
 object ScorpioLongSlitConfigPanel
     extends ReactFnComponent[ScorpioLongSlitConfigPanel](props =>
       for
-        ctx       <- useContext(AppContext.ctx)
+        _         <- useGivenContext(AppContext)
         editState <- useStateView(ConfigEditState.View)
       yield
 
