@@ -28,6 +28,3 @@ class BandBrightnessSubquery[T](
       """
 object BandBrightnessIntegratedSubquery
     extends BandBrightnessSubquery[Integrated](CodecBandBrightness[Integrated])
-
-object BandBrightnessSurfaceSubquery
-    extends BandBrightnessSubquery[Surface](CodecBandBrightness[Surface])
