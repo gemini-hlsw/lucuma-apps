@@ -101,9 +101,9 @@ case class AppContext[F[_]](
       ProgramError(errorMsg, true).some
     ) *> resetProgramCacheTopic.close.void
 
-  val toastCtx: ToastCtx[F] = new ToastCtx(toastRef)
+  lazy val toastCtx: ToastCtx[F] = new ToastCtx(toastRef)
 
-  val odbApi: OdbApi[F] =
+  lazy val odbApi: OdbApi[F] =
     given TracedWsClient[F, ObservationDB] = clients.odb
     given ToastCtx[F]                      = toastCtx
 

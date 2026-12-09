@@ -487,6 +487,5 @@ object GroupEditTitle
           ")"
         )
 
-      for _ <- useGivenContext(AppContext)
-      yield makeTitle(props.group.get, props.timeEstimateRange, props.elementsLength)
+      makeTitle(props.group.get, props.timeEstimateRange, props.elementsLength)
     )

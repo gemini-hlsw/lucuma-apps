@@ -21,7 +21,6 @@ import explore.components.FormStaticData
 import explore.components.HelpIcon
 import explore.components.ui.*
 import explore.model.AeonMultiFacility
-import explore.model.AppContext
 import explore.model.CallForProposal
 import explore.model.Hours
 import explore.model.PartnerSplit
@@ -879,7 +878,6 @@ object ProposalDetailsBody:
 
   private val component = ScalaFnComponent[Props](props =>
     for {
-      _          <- useGivenContext(AppContext)
       totalHours <- useStateView:
                       // we need `Hours` for editing
                       props.proposal.proposalType

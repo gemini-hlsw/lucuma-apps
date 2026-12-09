@@ -8,7 +8,6 @@ import crystal.react.hooks.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.Icons
 import explore.components.ui.ExploreStyles
-import explore.model.AppContext
 import explore.model.PopupState
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
@@ -32,7 +31,6 @@ case class ConfigurationRequestEditorPopup(
 object ConfigurationRequestEditorPopup
     extends ReactFnComponent[ConfigurationRequestEditorPopup](props =>
       for {
-        _               <- useGivenContext(AppContext)
         popupState      <- useStateView(PopupState.Closed)
         message         <- useStateView("")
         showMultipleMsg <- useStateView(false)

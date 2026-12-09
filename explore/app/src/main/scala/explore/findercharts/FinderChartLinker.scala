@@ -13,7 +13,6 @@ import explore.Icons
 import explore.attachments.Action
 import explore.attachments.ObsAttachmentUtils
 import explore.components.ui.ExploreStyles
-import explore.model.AppContext
 import explore.model.Attachment
 import explore.model.AttachmentList
 import explore.model.syntax.all.*
@@ -54,7 +53,6 @@ object FinderChartLinker extends ObsAttachmentUtils with FinderChartsAttachmentU
   private val component =
     ScalaFnComponent[Props]: props =>
       for
-        _      <- useGivenContext(AppContext)
         action <- useStateView(Action.None)
         cols   <- useMemo(()): _ =>
                     def column[V](

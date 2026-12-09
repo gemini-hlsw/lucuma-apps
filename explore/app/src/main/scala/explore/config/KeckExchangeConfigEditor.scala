@@ -9,7 +9,6 @@ import crystal.react.*
 import crystal.react.hooks.*
 import explore.common.Aligner
 import explore.components.ui.ExploreStyles
-import explore.model.AppContext
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.react.common.ReactFnComponent
@@ -62,9 +61,7 @@ case class KeckExchangeConfigPanel(
 
 object KeckExchangeConfigPanel
     extends ReactFnComponent[KeckExchangeConfigPanel](props =>
-      for
-        _         <- useGivenContext(AppContext)
-        editState <- useStateView(ConfigEditState.View)
+      for editState <- useStateView(ConfigEditState.View)
       yield
 
         // Send both fields on every update.

@@ -15,7 +15,6 @@ import explore.common.Aligner
 import explore.components.*
 import explore.components.ui.ExploreStyles
 import explore.config.offsets.OffsetInput
-import explore.model.AppContext
 import explore.model.ExposureTimeRules
 import explore.model.Observation
 import explore.model.enums.WavelengthUnits
@@ -67,9 +66,7 @@ case class GnirsImagingConfigPanel(
 
 object GnirsImagingConfigPanel
     extends ReactFnComponent[GnirsImagingConfigPanel](props =>
-      for
-        _         <- useGivenContext(AppContext)
-        editState <- useStateView(ConfigEditState.View)
+      for editState <- useStateView(ConfigEditState.View)
       yield
 
         val disableAdvancedEdit: Boolean         =

@@ -9,7 +9,6 @@ import crystal.react.hooks.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.common.*
 import explore.components.HelpIcon
-import explore.model.AppContext
 import explore.model.AttachmentList
 import explore.model.enums.SourceProfileType
 import explore.model.enums.WavelengthUnits
@@ -49,9 +48,7 @@ case class SourceProfileEditor(
 
 object SourceProfileEditor
     extends ReactFnComponent[SourceProfileEditor](props =>
-      for
-        _                  <- useGivenContext(AppContext)
-        brightnessExpanded <- useStateView(IsExpanded(true))
+      for brightnessExpanded <- useStateView(IsExpanded(true))
       yield
 
         val gaussianAlignerOpt: Option[Aligner[Gaussian, GaussianInput]] =

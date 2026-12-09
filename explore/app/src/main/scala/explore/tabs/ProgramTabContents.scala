@@ -10,7 +10,6 @@ import crystal.react.hooks.*
 import explore.*
 import explore.components.*
 import explore.components.ui.ExploreStyles
-import explore.model.AppContext
 import explore.model.ConfigurationRequest
 import explore.model.ConfigurationRequestList
 import explore.model.ExploreGridLayouts
@@ -66,7 +65,6 @@ case class ProgramTabContents(
 object ProgramTabContents
     extends ReactFnComponent[ProgramTabContents](props =>
       for {
-        _      <- useGivenContext(AppContext)
         resize <- useResizeDetector
       } yield props.userVault.map: userVault =>
         val userId: Option[User.Id] = userVault.user.id.some

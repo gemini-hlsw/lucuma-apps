@@ -39,7 +39,7 @@ case class AppContext[F[_]](
   val odbClient:  TracedWsClient[F, ObservationDB],
   val T:          Tracer[F]
 ):
-  val toastCtx: ToastCtx[F] = new ToastCtx[F](toastRef)
+  lazy val toastCtx: ToastCtx[F] = new ToastCtx[F](toastRef)
 
   private lazy val givens: AppContext.GivensF[F] = (F, logger, odbClient, T, toastCtx, router)
 

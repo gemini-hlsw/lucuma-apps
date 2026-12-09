@@ -12,7 +12,6 @@ import crystal.react.hooks.*
 import explore.common.Aligner
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
-import explore.model.AppContext
 import explore.model.ExposureTimeRules
 import explore.model.Observation
 import explore.model.ScienceRequirements
@@ -49,9 +48,7 @@ case class ResidentVisitorConfigPanel(
 
 object ResidentVisitorConfigPanel
     extends ReactFnComponent[ResidentVisitorConfigPanel](props =>
-      for
-        _         <- useGivenContext(AppContext)
-        editState <- useStateView(ConfigEditState.View)
+      for editState <- useStateView(ConfigEditState.View)
       yield
 
         val mode = props.observingMode.get

@@ -21,7 +21,6 @@ import observe.model.SequenceStatus
 import observe.model.StepProgress
 import observe.model.dhs.ImageFileId
 import observe.ui.ObserveStyles
-import observe.ui.model.AppContext
 
 import scala.concurrent.duration.*
 
@@ -61,7 +60,6 @@ object ObservationProgressBar
       val UpdateTimeSpan: TimeSpan     = TimeSpan.unsafeFromMicroseconds(UpdatePeriodMicros)
 
       for
-        _               <- useGivenContext(AppContext)
         remainingShown  <- useState(props.exposureTime)
         // If less than remainingShown, we keep the shown value until this one catches up
         remainingActual <- useRef(props.exposureTime)
