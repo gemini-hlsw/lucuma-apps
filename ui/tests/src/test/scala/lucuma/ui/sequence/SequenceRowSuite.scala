@@ -53,10 +53,14 @@ final class SequenceRowSuite extends FunSuite:
       )
     )
 
-  test("the nod B columns show only for nod & shuffle sequences"):
-    val nodBColumns: Set[ColumnId] =
-      Set(SequenceColumns.NodBPColumnId, SequenceColumns.NodBQColumnId)
-    assertEquals(SequenceColumns.emptyColumns(Nil, isNodAndShuffle = false), nodBColumns)
+  test("the nod & shuffle columns show only for nod & shuffle sequences"):
+    val nodAndShuffleColumns: Set[ColumnId] =
+      Set(
+        SequenceColumns.NodCyclesColumnId,
+        SequenceColumns.NodBPColumnId,
+        SequenceColumns.NodBQColumnId
+      )
+    assertEquals(SequenceColumns.emptyColumns(Nil, isNodAndShuffle = false), nodAndShuffleColumns)
     assertEquals(SequenceColumns.emptyColumns(Nil, isNodAndShuffle = true), Set.empty[ColumnId])
 
   private def gmosRow(

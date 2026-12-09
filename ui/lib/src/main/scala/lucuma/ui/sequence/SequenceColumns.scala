@@ -171,6 +171,14 @@ class SequenceColumns[D, T, R <: SequenceRow[D], TM <: SequenceTableMeta[D], CM,
             else i.formatExposureTime(v).value
     )
 
+  private lazy val nodCyclesCol: colDef.TypeFor[Boolean] =
+    colDef(
+      SequenceColumns.NodCyclesColumnId,
+      _.getStep.exists(_.nodsAndShuffles),
+      header = "Cycles",
+      cell = c => nodAndShuffle(c).map(_.shuffleCycles.value.toString)
+    )
+
   private lazy val coaddsCol: colDef.TypeFor[Option[PosInt]] =
     colDef(
       SequenceColumns.CoaddsColumnId,
@@ -744,6 +752,7 @@ class SequenceColumns[D, T, R <: SequenceRow[D], TM <: SequenceTableMeta[D], CM,
       editControlsCol,
       indexAndTypeCol,
       exposureCol,
+      nodCyclesCol,
       guideStateCol,
       nodBPOffsetCol,
       nodBQOffsetCol,
@@ -875,6 +884,7 @@ object SequenceColumns:
   val CoaddsColumnId: ColumnId        = ColumnId("coadds")
   val GuideColumnId: ColumnId         = ColumnId("guide")
   val PColumnId: ColumnId             = ColumnId("p")
+  val NodCyclesColumnId: ColumnId     = ColumnId("nodCycles")
   val NodBPColumnId: ColumnId         = ColumnId("nodBP")
   val NodBQColumnId: ColumnId         = ColumnId("nodBQ")
   val QColumnId: ColumnId             = ColumnId("q")
@@ -947,7 +957,8 @@ object SequenceColumns:
   )
 
   // Shown only for nod & shuffle sequences.
-  private val NodAndShuffleColumns: Set[ColumnId] = Set(NodBPColumnId, NodBQColumnId)
+  private val NodAndShuffleColumns: Set[ColumnId] =
+    Set(NodCyclesColumnId, NodBPColumnId, NodBQColumnId)
 
   def emptyColumns(rows: List[SequenceRow[?]], isNodAndShuffle: Boolean): Set[ColumnId] =
     val withoutValues: Set[ColumnId] =
@@ -987,12 +998,13 @@ object SequenceColumns:
 
     val ForGmos: Map[ColumnId, ColumnSize] =
       CommonColumnSizes ++ SpectroscopyColumnSizes ++ Map(
-        NodBPColumnId    -> OffsetColumnSize,
-        NodBQColumnId    -> OffsetColumnSize,
-        XBinColumnId     -> FixedSize(60.toPx),
-        YBinColumnId     -> FixedSize(60.toPx),
-        ROIColumnId      -> Resizable(75.toPx, min = 75.toPx),
-        ReadModeColumnId -> Resizable(85.toPx, min = 75.toPx, max = 130.toPx)
+        NodCyclesColumnId -> FixedSize(60.toPx),
+        NodBPColumnId     -> OffsetColumnSize,
+        NodBQColumnId     -> OffsetColumnSize,
+        XBinColumnId      -> FixedSize(60.toPx),
+        YBinColumnId      -> FixedSize(60.toPx),
+        ROIColumnId       -> Resizable(75.toPx, min = 75.toPx),
+        ReadModeColumnId  -> Resizable(85.toPx, min = 75.toPx, max = 130.toPx)
       )
 
     val ForFlamingos2: Map[ColumnId, ColumnSize] =
@@ -1093,6 +1105,7 @@ object SequenceColumns:
       NodBPColumnId,
       NodBQColumnId,
       GuideColumnId,
+      NodCyclesColumnId,
       ExposureColumnId,
       PeakColumnId,
       SNColumnId,
