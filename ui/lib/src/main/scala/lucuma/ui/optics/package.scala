@@ -10,7 +10,6 @@ import lucuma.core.optics.SplitEpi
 import lucuma.core.syntax.time.*
 import lucuma.core.util.TimeSpan
 import monocle.*
-import monocle.function.At.atMap
 
 import scala.collection.immutable.SortedSet
 
@@ -194,7 +193,3 @@ extension [S, A](setter: Adjuster[S, Option[A]]) {
 
 def getWithDefault[A](default: => A): Lens[Option[A], A] =
   Lens[Option[A], A](_.getOrElse(default))(a => _ => a.some)
-
-// This should be safe to use with Maps that have .withDefault(...)
-def atMapWithDefault[K, V](k: K, default: => V): Lens[Map[K, V], V] =
-  atMap.at(k).andThen(getWithDefault(default))

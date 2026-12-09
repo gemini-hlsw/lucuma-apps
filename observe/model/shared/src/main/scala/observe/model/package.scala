@@ -9,9 +9,6 @@ import lucuma.core.enums.Instrument
 import lucuma.core.util.Enumerated
 import observe.model.enums.ObservatorySubsystem
 
-type ObservationName = String
-type TargetName      = String
-
 type Subsystem = Instrument | ObservatorySubsystem
 
 val UnknownTargetName = "None"
