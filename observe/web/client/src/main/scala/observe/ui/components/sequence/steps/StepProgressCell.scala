@@ -56,6 +56,10 @@ case class StepProgressCell(
 
   private val isBias: Boolean = stepType === StepTypeDisplay.Bias
 
+  // Set once the step reports the progress of its nods; until then it shows as any other step.
+  private val nodAndShuffleProgress: Option[StepProgress.NodAndShuffle] =
+    progress.flatMap(StepProgress.nodAndShuffle.getOption).filter(_.stepId === stepId)
+
   private val isLoadedStep: Boolean =
     loadedStepId.contains_(stepId)
 
@@ -158,15 +162,23 @@ object StepProgressCell
           EmptyVdom
         else if (props.isRunning)
           // props.nsStatus.fold[VdomNode] {
-          ObservationProgressBar(
-            props.obsId,
-            props.stepId,
-            props.sequenceStatus,
-            props.exposureTime,
-            props.progress,
-            props.fileIds,
-            props.isPausedInStep
-          )
+          props.nodAndShuffleProgress.fold[VdomNode](
+            ObservationProgressBar(
+              props.obsId,
+              props.stepId,
+              props.sequenceStatus,
+              props.exposureTime,
+              props.progress,
+              props.fileIds,
+              props.isPausedInStep
+            )
+          ): progress =>
+            NodAndShuffleProgressBars(
+              progress,
+              props.sequenceStatus,
+              props.fileIds,
+              props.isPausedInStep
+            )
         else EmptyVdom
         // } { nsStatus =>
         //   // NodAndShuffleProgressMessage(props.obsIdName,

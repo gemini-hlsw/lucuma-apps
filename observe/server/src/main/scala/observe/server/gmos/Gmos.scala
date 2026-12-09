@@ -16,6 +16,7 @@ import lucuma.core.enums.GmosRoi
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.LightSinkName
 import lucuma.core.enums.MosPreImaging
+import lucuma.core.enums.StepGuideState
 import lucuma.core.enums.UseElectronicOffsetting
 import lucuma.core.math.Wavelength
 import lucuma.core.model.MaskDefinition
@@ -194,6 +195,22 @@ object Gmos {
     case _                                                                                   => ShutterState.OpenShutter
   }
 
+  /** The nod and shuffle setup of a step: that of its sequence, if the step nods and shuffles. */
+  def stepNodAndShuffle[T <: GmosSite](
+    stepType:  StepKind,
+    staticCfg: GmosSite.StaticConfig[T]
+  )(using getters: ParamGetters[T]): Option[GmosNodAndShuffle] =
+    stepType match
+      case StepKind.NodAndShuffle(_) | StepKind.DarkOrBiasNS(_) =>
+        getters.nodAndShuffle.get(staticCfg)
+      case _                                                    => none
+
+  // A position that does not guide freezes the guide probe there, as N&S has a single guide star.
+  private def nodGuiding(guideState: StepGuideState): Guiding =
+    guideState match
+      case StepGuideState.Enabled  => Guiding.Guide
+      case StepGuideState.Disabled => Guiding.Freeze
+
   def calcGainSetting(r: GmosCcdMode): Double = (r.ampReadMode, r.ampGain) match {
     case _ => 2.0
   }
@@ -209,6 +226,8 @@ object Gmos {
   )(using
     getters:     ParamGetters[T]
   ): Either[ObserveFailure, GmosController.GmosConfig[T]] = {
+
+    val nodAndShuffle: Option[GmosNodAndShuffle] = stepNodAndShuffle(stepType, staticCfg)
 
     def ccConfigFromSequenceConfig: Either[ObserveFailure, Config.CCConfig[T]] = {
       val isDarkOrBias: Boolean = stepType match {
@@ -236,10 +255,7 @@ object Gmos {
             getters.stageMode.get(staticCfg),
             getters.dtax.get(dynamicCfg),
             GmosAdc.Follow,
-            getters.nodAndShuffle
-              .get(staticCfg)
-              .map(_.useElectronicOffsetting)
-              .getOrElse(UseElectronicOffsetting.False)
+            nodAndShuffle.fold(UseElectronicOffsetting.False)(_.useElectronicOffsetting)
           )
     }
 
@@ -261,15 +277,20 @@ object Gmos {
       extractROIs
     )
 
-    val nsConfig: NsConfig = getters.nodAndShuffle
-      .get(staticCfg)
+    val nsConfig: NsConfig = nodAndShuffle
       .map { n =>
         NsConfig.NodAndShuffle(
           NsCycles(n.shuffleCycles.value),
           NsRows(n.shuffleOffset.value),
           Vector(
-            NSPosition(NodAndShuffleStage.StageA, n.telescopeConfigA.offset, Guiding.Guide),
-            NSPosition(NodAndShuffleStage.StageB, n.telescopeConfigB.offset, Guiding.Guide)
+            NSPosition(NodAndShuffleStage.StageA,
+                       n.telescopeConfigA.offset,
+                       nodGuiding(n.telescopeConfigA.guiding)
+            ),
+            NSPosition(NodAndShuffleStage.StageB,
+                       n.telescopeConfigB.offset,
+                       nodGuiding(n.telescopeConfigB.guiding)
+            )
           ),
           getters.exposure.get(dynamicCfg)
         )
@@ -335,7 +356,11 @@ object Gmos {
               override def instrumentHeader(kwClient: KeywordsClient[F]): Header[F] =
                 GmosHeader.header[F, T](
                   kwClient,
-                  GmosObsKeywordsReader(staticConf, step.instrumentConfig),
+                  GmosObsKeywordsReader(
+                    staticConf,
+                    step.instrumentConfig,
+                    Gmos.stepNodAndShuffle(kind, staticConf)
+                  ),
                   services.services.gmosKeywordReader,
                   services.services.tcsKeywordReader
                 )

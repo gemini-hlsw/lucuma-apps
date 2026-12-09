@@ -99,6 +99,9 @@ object ObserveStyles:
   val StepRowFirstInAtom: Css    = Css("observe-stepRow-first-in-atom")
 
   val ObservationStepProgressBar: Css = Css("observe-observation-progress-bar")
+  val NodAndShuffleProgress: Css      = Css("observe-nod-and-shuffle-progress")
+  val NodAndShuffleProgressLabel: Css = Css("observe-nod-and-shuffle-progress-label")
+  val NodAndShuffleProgressBars: Css  = Css("observe-nod-and-shuffle-progress-bars")
   val ControlButtonStrip: Css         = Css("observe-control-button-strip")
   val PauseButton: Css                = Css("observe-pause-button")
   val SeqControlButtons: Css          = Css("observe-seq-control-buttons")

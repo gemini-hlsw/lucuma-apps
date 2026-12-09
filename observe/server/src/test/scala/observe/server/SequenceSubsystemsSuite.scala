@@ -10,6 +10,7 @@ import cats.effect.IO
 import cats.effect.Ref
 import cats.effect.testkit.TestControl
 import cats.syntax.all.*
+import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.Breakpoint
 import lucuma.core.enums.CalibrationRole
 import lucuma.core.enums.ExecutionEnvironment
@@ -23,12 +24,15 @@ import lucuma.core.enums.ObserveClass
 import lucuma.core.enums.SequenceType
 import lucuma.core.enums.Site
 import lucuma.core.enums.SmartGcalType
+import lucuma.core.enums.UseElectronicOffsetting
 import lucuma.core.model.sequence.Atom
 import lucuma.core.model.sequence.ConfigChangeEstimate
 import lucuma.core.model.sequence.Step
 import lucuma.core.model.sequence.StepConfig
 import lucuma.core.model.sequence.StepEstimate
+import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.model.sequence.gmos.DynamicConfig
+import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import lucuma.core.refined.auto.*
 import lucuma.core.syntax.timespan.*
 import lucuma.core.util.TimeSpan
@@ -341,13 +345,9 @@ class SequenceSubsystemsSuite extends TestCommon:
     )
 
   test("a step whose kind cannot be told holds TCS and GCAL"):
-    // Neither smart GCAL nor a Nod&Shuffle flat can be classified.
+    // Smart GCAL cannot be classified.
     assertEquals(
       holdOf(Instrument.GmosNorth, List(StepConfig.SmartGcal(SmartGcalType.Flat))),
-      NorthTcsGcal
-    )
-    assertEquals(
-      holdOf(Instrument.GmosNorth, List(flatConfig), isNodAndShuffle = true),
       NorthTcsGcal
     )
 
@@ -373,6 +373,45 @@ class SequenceSubsystemsSuite extends TestCommon:
           ),
           subsystems
         )
+
+  test("the translator takes every step of a nod and shuffle sequence"):
+    val nodAndShuffle: GmosNodAndShuffle               =
+      GmosNodAndShuffle(
+        TelescopeConfig.Default,
+        TelescopeConfig.Default,
+        UseElectronicOffsetting.False,
+        PosInt.unsafeFrom(1392),
+        PosInt.unsafeFrom(7)
+      )
+    def kind(config: StepConfig): IO[Option[StepKind]] =
+      val obs: (Instrument, TestOdbProxy.InstrumentState) =
+        Instrument.GmosNorth -> TestOdbProxy.InstrumentState(
+          obs1,
+          staticCfg1.copy(nodAndShuffle = nodAndShuffle.some),
+          TestOdbProxy.SequenceState(
+            none,
+            List(atom[DynamicConfig.GmosNorth](1, 1, config, dynamicCfg1))
+          )
+        )
+      for
+        odb      <- TestOdbProxy.build[IO](Map(obs))
+        odbData  <- odb.read(obs1)
+        services <- defaultServices
+        current  <- Ref.of[IO, CurrentConditions](CurrentConditions.Default)
+        t        <- SeqTranslate(Site.GN, services, current, ExecutionEnvironment.Development)
+      yield t.nextStep(odbData, SequenceType.Science.asLeft)._2.map(_.kind)
+    for
+      science <- kind(scienceConfig)
+      dark    <- kind(darkConfig)
+      flat    <- kind(flatConfig)
+      plain   <-
+        IO.fromEither(
+          StepKind.classify(Instrument.GmosNorth, flatConfig, ObserveClass.DayCal, none, false)
+        )
+    yield
+      assertEquals(science, StepKind.NodAndShuffle(Instrument.GmosNorth).some)
+      assertEquals(dark, StepKind.DarkOrBiasNS(Instrument.GmosNorth).some)
+      assertEquals(flat, plain.some)
 
   test("a running sequence blocks a start needing its subsystems and the refusal names them"):
     TestControl.executeEmbed:
