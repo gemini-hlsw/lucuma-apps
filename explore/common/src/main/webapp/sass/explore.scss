@@ -2681,7 +2681,7 @@ svg.fa-check.explore-success-icon {
     // controls still line up with the headers and with the other rows.
     grid-template-columns:
       [handle] auto [action] auto [wavelength] 1fr [mode] 1fr [sn] 1fr
-      [time] 1fr [count] 1fr [coadds] 1fr [read-mode] 1fr [sn-at] 1fr;
+      [time] 1fr [count] 1fr [coadds] 1fr [sn-at] 1fr [read-mode] 1fr;
 
     .explore-gnirs-wavelength-row {
       display: grid;
@@ -2713,10 +2713,9 @@ svg.fa-check.explore-success-icon {
       grid-column: wavelength;
     }
 
-    // The exposure time mode editor places its "λ for S/N" field, in the last column,
-    // before this one, so auto-placement would put the read mode on a new line.
+    // Last, so that the columns follow the DOM order: the exposure time mode editor
+    // renders its "λ for S/N" field before the row's read mode.
     .explore-gnirs-wavelength-read-mode {
-      grid-row: 1;
       grid-column: read-mode;
     }
 

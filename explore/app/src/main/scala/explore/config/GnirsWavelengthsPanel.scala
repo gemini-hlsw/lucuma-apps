@@ -146,8 +146,8 @@ object GnirsWavelengthsPanel:
             <.span("Exp. Time", ExploreStyles.GnirsWavelengthGridHeader),
             <.span("Number of Exp.", ExploreStyles.GnirsWavelengthGridHeader),
             <.span("Coadds", ExploreStyles.GnirsWavelengthGridHeader),
-            readModeColumn.header(ExploreStyles.GnirsWavelengthGridHeader),
             <.span(Constants.SignalToNoiseAtLabel, ExploreStyles.GnirsWavelengthGridHeader),
+            readModeColumn.header(ExploreStyles.GnirsWavelengthGridHeader),
             // Each row is a subgrid spanning every column, so it is a single element to
             // drag while its controls still line up with the headers and with each other.
             // The rows are identified by position, not by wavelength: a wavelength may
