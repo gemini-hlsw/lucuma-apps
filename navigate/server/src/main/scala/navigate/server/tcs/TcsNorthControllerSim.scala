@@ -7,7 +7,14 @@ import cats.effect.Async
 import cats.syntax.all.*
 import fs2.concurrent.SignallingRef
 import lucuma.core.enums.Instrument
+import monocle.syntax.all.focus
+import mouse.boolean.*
+import navigate.model.MechSystemState
 import navigate.model.enums.AcNdFilter
+import navigate.model.enums.FollowStatus.Following
+import navigate.model.enums.FollowStatus.NotFollowing
+import navigate.model.enums.ParkStatus.NotParked
+import navigate.model.enums.ParkStatus.Parked
 import navigate.server.ApplyCommandResult
 
 class TcsNorthControllerSim[F[_]: Async](stateRef: SignallingRef[F, TcsSimState])
@@ -35,10 +42,23 @@ class TcsNorthControllerSim[F[_]: Async](stateRef: SignallingRef[F, TcsSimState]
   }).some.filter(_ =!= 0).pure[F]
 
   override def altairFollow(enable: Boolean): F[ApplyCommandResult] =
-    ApplyCommandResult.Completed.pure[F].widen
+    stateRef
+      .update(
+        TcsSimState.telescope.modify(
+          _.focus(_.altair)
+            .replace(MechSystemState(NotParked, enable.fold(Following, NotFollowing)))
+        )
+      )
+      .as(ApplyCommandResult.Completed)
 
   override def altairPark: F[ApplyCommandResult] =
-    ApplyCommandResult.Completed.pure[F].widen
+    stateRef
+      .update(
+        TcsSimState.telescope.modify(
+          _.focus(_.altair).replace(MechSystemState(Parked, NotFollowing))
+        )
+      )
+      .as(ApplyCommandResult.Completed)
 
 }
 

@@ -521,6 +521,13 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   protected def awaitAltairMatrix: F[Unit] = ().pure[F]
 
   /**
+   * The state of Altair for the telescope state. There is no Altair at GS, so by default it is
+   * parked and not following.
+   */
+  protected def altairState: VerifiedEpics[F, F, MechSystemState] =
+    VerifiedEpics.pureF[F, F, MechSystemState](MechSystemState.default)
+
+  /**
    * Where the light comes from by default. It is the sky, unless the configuration puts something
    * in the way, like Altair at GN, which sends the light through the AO system.
    */
@@ -1731,8 +1738,9 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
     sys.ags.status.p2Parked,
     sys.ags.status.oiFollow,
     sys.ags.status.oiParked,
+    altairState,
     getEnclosureState
-  ).mapN { (mcsf, scsf, crcsf, p1f, p1p, p2f, p2p, oif, oip, enc) =>
+  ).mapN { (mcsf, scsf, crcsf, p1f, p1p, p2f, p2p, oif, oip, ao, enc) =>
     TelescopeState(
       mount = MechSystemState(NotParked, mcsf),
       scs = MechSystemState(NotParked, scsf),
@@ -1740,6 +1748,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
       pwfs1 = MechSystemState(p1p, p1f),
       pwfs2 = MechSystemState(p2p, p2f),
       oiwfs = MechSystemState(oip, oif),
+      altair = ao,
       enclosure = enc
     )
   }.verifiedRun(ConnectionTimeout)

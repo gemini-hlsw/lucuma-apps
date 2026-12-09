@@ -544,6 +544,7 @@ type TelescopeState {
   pwfs1: MechSystemState!
   pwfs2: MechSystemState!
   oiwfs: MechSystemState!
+  altair: MechSystemState!
   enclosure: EnclosureState!
 }
 type NavigateState {

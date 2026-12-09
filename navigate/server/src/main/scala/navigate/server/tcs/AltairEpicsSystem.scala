@@ -15,6 +15,12 @@ import navigate.epics.EpicsService
 import navigate.epics.VerifiedEpics
 import navigate.epics.VerifiedEpics.*
 import navigate.model.enums.AltairBeamSplitter
+import navigate.model.enums.FollowStatus
+import navigate.model.enums.FollowStatus.Following
+import navigate.model.enums.FollowStatus.NotFollowing
+import navigate.model.enums.ParkStatus
+import navigate.model.enums.ParkStatus.NotParked
+import navigate.model.enums.ParkStatus.Parked
 import navigate.server.ApplyCommandResult
 import navigate.server.acm.CadDirective
 import navigate.server.acm.CarState
@@ -64,6 +70,12 @@ object AltairEpicsSystem {
 
     /** Message of the `prepareCm` taskControl record, which tells why it failed */
     def matrixPreparationMessage: VerifiedEpics[F, F, String]
+
+    /** Is the AOWFS probe following its guide star? It is the `followS` status of Altair. */
+    def follow: VerifiedEpics[F, F, FollowStatus]
+
+    /** Is Altair parked? It is the `sad:parked` status, a long that is 1 if parked, 0 if not. */
+    def parked: VerifiedEpics[F, F, ParkStatus]
   }
 
   /**
@@ -162,6 +174,12 @@ object AltairEpicsSystem {
 
       override def matrixPreparationMessage: VerifiedEpics[F, F, String] =
         read(ch.matrixPrepMessage)
+
+      override def follow: VerifiedEpics[F, F, FollowStatus] =
+        read(ch.follow).map(f => f.trim.equalsIgnoreCase("ON").fold(Following, NotFollowing))
+
+      override def parked: VerifiedEpics[F, F, ParkStatus] =
+        read(ch.parked).map(p => (p =!= 0).fold(Parked, NotParked))
     }
 
     override val commands: AltairCommands[F] = new AltairCommands[F] {

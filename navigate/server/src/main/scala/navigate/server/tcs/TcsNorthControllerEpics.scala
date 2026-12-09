@@ -14,9 +14,11 @@ import lucuma.core.enums.Instrument
 import lucuma.core.enums.Site
 import lucuma.core.math.Angle
 import lucuma.schemas.model.navigate.LightSource
+import navigate.epics.VerifiedEpics
 import navigate.epics.VerifiedEpics.*
 import navigate.epics.given
 import navigate.model.AltairConfig
+import navigate.model.MechSystemState
 import navigate.model.Target
 import navigate.model.TcsConfig
 import navigate.model.WfsConfiguration
@@ -116,6 +118,9 @@ class TcsNorthControllerEpics[F[_]: {Async, Parallel, Logger}](
   override protected def restoreTargetFilter: F[Unit] = altairController.restoreTargetFilter
 
   override protected def awaitAltairMatrix: F[Unit] = altairController.awaitControlMatrix
+
+  override protected def altairState: VerifiedEpics[F, F, MechSystemState] =
+    (sys.altair.status.parked, sys.altair.status.follow).mapN(MechSystemState.apply)
 }
 
 object TcsNorthControllerEpics {

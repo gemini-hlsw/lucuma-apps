@@ -37,7 +37,9 @@ case class AltairChannels[F[_]](
   wfsPositionBusy:   Channel[F, CarState],
   gaosBusy:          Channel[F, CarState],
   matrixPrepState:   Channel[F, CarState],
-  matrixPrepMessage: Channel[F, String]
+  matrixPrepMessage: Channel[F, String],
+  follow:            Channel[F, String],
+  parked:            Channel[F, Int]
 )
 
 object AltairChannels {
@@ -77,7 +79,7 @@ object AltairChannels {
     service: EpicsService[F],
     top:     NonEmptyString
   ): Resource[F, AltairChannels[F]] = for {
-    t   <- service.getChannel[String](top, "followS").map(TelltaleChannel(sysName, _))
+    t   <- service.getChannel[String](top, "health.VAL").map(TelltaleChannel(sysName, _))
     ulp <- service.getChannel[String](top, s"$UseLwfsRecord.A")
     wip <- service.getChannel[String](top, s"$WfsInitRecord.A")
     bsp <- service.getChannel[String](top, s"$BeamSplitterRecord.A")
@@ -96,6 +98,8 @@ object AltairChannels {
     gb  <- service.getChannel[CarState](top, "WfcsCcC.VAL")
     mps <- service.getChannel[CarState](top, "prepareCm.BUSY")
     mpm <- service.getChannel[String](top, "prepareCm.MESS")
+    fl  <- service.getChannel[String](top, "followS.VAL")
+    pk  <- service.getChannel[Int](top, "sad:parked.VAL")
   } yield AltairChannels(t,
                          ulp,
                          wip,
@@ -114,6 +118,8 @@ object AltairChannels {
                          wpb,
                          gb,
                          mps,
-                         mpm
+                         mpm,
+                         fl,
+                         pk
   )
 }
