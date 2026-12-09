@@ -118,7 +118,7 @@ object Flamingos2ImagingConfigPanel
               filterLens = ObservingMode.Flamingos2Imaging.ImagingFilter.filter,
               etmLens = ObservingMode.Flamingos2Imaging.ImagingFilter.exposureTimeMode,
               coaddsLens = none,
-              // An explicit number of reads follows the read mode it was set for.
+              // Explicit reads were set for the explicit read mode, so changing it clears them.
               readModeColumn = ReadModeColumn
                 .dropdown(
                   "configuration/f2/read-mode.md".refined,

@@ -38,16 +38,21 @@ import lucuma.ui.syntax.calibration.needsITC
 import lucuma.ui.utils.*
 import monocle.Lens
 
+/**
+ * The filters of an imaging mode, each a separate configuration with its own exposure time mode.
+ *
+ * @param coaddsLens
+ *   supplied by the modes that support coadds (GNIRS); for the others the column isn't rendered
+ * @param readModeColumn
+ *   likewise, supplied by the modes with a read mode per filter (GNIRS, Flamingos 2)
+ */
 case class ImagingFiltersPanel[ImagingFilter, Filter](
   instrument:                   Option[Instrument],
   exposureRules:                ImagingFilter => List[ExposureRule],
   filtersView:                  View[NonEmptyList[ImagingFilter]],
   filterLens:                   Lens[ImagingFilter, Filter],
   etmLens:                      Lens[ImagingFilter, ExposureTimeMode],
-  // Only the modes that support coadds (GNIRS) supply this; for the others the
-  // column isn't rendered at all.
   coaddsLens:                   Option[Lens[ImagingFilter, PosInt]],
-  // Likewise for the modes with a read mode per filter (GNIRS, Flamingos 2).
   readModeColumn:               Option[ReadModeColumn[ImagingFilter]],
   initialFilters:               NonEmptyList[ImagingFilter],
   allowedFilters:               Set[Filter],

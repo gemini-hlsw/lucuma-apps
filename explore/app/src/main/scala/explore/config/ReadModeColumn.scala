@@ -70,20 +70,26 @@ object ReadModeColumn:
     ExposureTimeMode.timeAndCount.getOption(etm).isDefined
 
   /**
-   * A column editing `readMode`, which is absent for Auto. `alsoClear` clears whatever else applies
-   * only with an explicit read mode, e.g. the Flamingos 2 reads.
+   * A column editing `readMode`, which is absent for Auto. `alsoClear` clears what was set for the
+   * explicit read mode, e.g. the Flamingos 2 reads, whenever the read mode changes or is cleared.
    */
   def dropdown[Row, A](
     helpId:    Help.Id,
     readMode:  Lens[Row, Option[A]],
     alsoClear: Row => Row = (r: Row) => r
   )(using Enumerated[Option[A]], Display[Option[A]]): ReadModeColumn[Row] =
+    val chosen: Lens[Row, Option[A]] =
+      Lens[Row, Option[A]](readMode.get): rm =>
+        row =>
+          if Enumerated[Option[A]].eqv(readMode.get(row), rm) then row
+          else alsoClear(readMode.replace(rm)(row))
+
     ReadModeColumn[Row](
       helpId = helpId,
       dropdown = (row, id, disabled) =>
         FormEnumDropdownView(
           id = id,
-          value = row.zoom(readMode),
+          value = row.zoom(chosen),
           label = "Read Mode",
           labelClass = ExploreStyles.HiddenLabel,
           disabled = disabled
