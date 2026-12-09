@@ -22,11 +22,10 @@ class TelescopeConfigGeneratorDecoderSuite extends FunSuite:
     val json: Json = Json.obj(
       "generatorType" -> "FIXED_GRID".asJson,
       "fixedGrid"     -> Json.obj(
-        "shape"         -> "THREE_BY_THREE".asJson,
-        "stepP"         -> µas(15_000_000),
-        "stepQ"         -> µas(10_000_000),
-        "center"        -> Json.obj("p" -> µas(1_000_000), "q" -> µas(-2_000_000)),
-        "includeCenter" -> true.asJson
+        "shape"  -> "TWO_BY_TWO_CENTER".asJson,
+        "stepP"  -> µas(15_000_000),
+        "stepQ"  -> µas(10_000_000),
+        "center" -> Json.obj("p" -> µas(1_000_000), "q" -> µas(-2_000_000))
       )
     )
 
@@ -36,11 +35,10 @@ class TelescopeConfigGeneratorDecoderSuite extends FunSuite:
         TelescopeConfigGenerator
           .FromOffsetGenerator(
             OffsetGenerator.FixedGrid(
-              FixedGridShape.ThreeByThree,
+              FixedGridShape.TwoByTwoCenter,
               Angle.fromMicroarcseconds(15_000_000),
               Angle.fromMicroarcseconds(10_000_000),
-              Offset.signedMicroarcseconds.reverseGet((1_000_000L, -2_000_000L)),
-              includeCenter = true
+              Offset.signedMicroarcseconds.reverseGet((1_000_000L, -2_000_000L))
             )
           )
           .some
