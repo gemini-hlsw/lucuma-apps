@@ -9,12 +9,13 @@ import clue.data.syntax.*
 import crystal.react.View
 import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
-import eu.timepit.refined.types.string.NonEmptyString
 import explore.common.Aligner
 import explore.components.*
 import explore.components.ui.ExploreStyles
 import explore.config.offsets.OffsetPresetsHeader
 import explore.config.offsets.TelescopeConfigEditorRow
+import explore.config.offsets.TelescopeConfigEditorStyles
+import explore.config.offsets.TelescopeConfigsEditor
 import explore.model.formats.durationMs
 import explore.model.inputCodecs
 import explore.syntax.ui.*
@@ -113,9 +114,10 @@ object GmosNodAndShuffleFields
 
       def seconds(time: TimeSpan): String = durationMs.reverseGet(time)
 
+      // A row of the offsets editor, with the name of the position where the row number goes.
       def position(name: String, id: String, config: View[TelescopeConfigSpec]): VdomNode =
-        React.Fragment(
-          FormLabel(htmlFor = NonEmptyString.unsafeFrom(s"$id-0-p"))(name),
+        <.div(TelescopeConfigEditorStyles.ListItem)(
+          <.label(^.htmlFor := s"$id-0-p")(s"$name:"),
           TelescopeConfigEditorRow(
             telescopeConfig = config,
             idx = 0,
@@ -130,21 +132,34 @@ object GmosNodAndShuffleFields
         ExploreStyles.AcquisitionCustomizationGrid,
         <.div(
           LucumaPrimeStyles.FormColumnCompact,
-          OffsetPresetsHeader(
-            id = "nod-and-shuffle-preset".refined,
-            helpId = "configuration/gmos/nod-and-shuffle.md".refined,
-            presets = props.presets.toList,
-            label = _.shortName,
-            activePreset = activePreset,
-            onSelect = _.foldMap(preset => positions.mod(_.withPreset(preset))),
-            disabled = props.disabled,
-            // A preset is a supported choice: only hand-edited positions are flagged.
-            showRevert = activePreset.isEmpty && props.showCustomization,
-            onRevert = positions.mod(_.withPreset(props.presets.head)),
-            title = "Nod"
+          // Laid out as the spatial offsets editor is: its header over its rows.
+          <.div(
+            LucumaPrimeStyles.FormColumnCompact,
+            ExploreStyles.SlitTelescopeConfigEditor,
+            ExploreStyles.SlitTelescopeConfigEditorInline
+          )(
+            OffsetPresetsHeader(
+              id = "nod-and-shuffle-preset".refined,
+              helpId = "configuration/gmos/nod-and-shuffle.md".refined,
+              presets = props.presets.toList,
+              label = _.shortName,
+              activePreset = activePreset,
+              onSelect = _.foldMap(preset => positions.mod(_.withPreset(preset))),
+              disabled = props.disabled,
+              // A preset is a supported choice: only hand-edited positions are flagged.
+              showRevert = activePreset.isEmpty && props.showCustomization,
+              onRevert = positions.mod(_.withPreset(props.presets.head)),
+              title = "Nod"
+            ),
+            <.div(TelescopeConfigEditorStyles.List)(
+              <.div(TelescopeConfigEditorStyles.ListRows)(
+                VdomStyle("gridAutoRows") := s"minmax(${TelescopeConfigsEditor.RowHeight}px, auto)"
+              )(
+                position("A", "nod-and-shuffle-a", telescopeConfigA),
+                position("B", "nod-and-shuffle-b", telescopeConfigB)
+              )
+            )
           ),
-          position("A", "nod-and-shuffle-a", telescopeConfigA),
-          position("B", "nod-and-shuffle-b", telescopeConfigB),
           CheckboxView(
             id = "nod-and-shuffle-electronic-offsetting".refined,
             value = useElectronicOffsetting,

@@ -84,10 +84,15 @@ case class GmosSouthLongSlitPanel(
     (readMode, ampGain)
 
   def excludedFpus: Set[GmosSouthFpu] =
-    val (mos, others) = Enumerated[GmosSouthFpu].all
+    val (mos, others)              = Enumerated[GmosSouthFpu].all
       .filter(_.fpuType =!= slitFpuType)
       .partition(_.fpuType === GmosFpuType.MOS)
-    others.toSet ++ mos.toSet.excludedUnless(isStaff, fpuView.get.some)
+    // Staff get the pinhole mask for long slit.  Not with nod & shuffle, which OCS allows
+    // with its own slits only.
+    val pinhole: Set[GmosSouthFpu] =
+      if nodAndShuffle.isDefined then mos.toSet
+      else mos.toSet.excludedUnless(isStaff, fpuView.get.some)
+    others.toSet ++ pinhole
 
   def nodAndShuffle: Option[Aligner[GmosNodAndShuffleOption, GmosNodAndShuffleConfigInput]] =
     val option: Aligner[Option[GmosNodAndShuffleOption], GmosNodAndShuffleConfigInput] =

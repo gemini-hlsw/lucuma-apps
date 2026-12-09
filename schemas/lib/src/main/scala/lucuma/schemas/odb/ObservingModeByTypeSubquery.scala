@@ -51,21 +51,7 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
               explicitRoi
               exposureTimeMode $ExposureTimeModeSubquery
             }
-            nodAndShuffle {
-              defaultTelescopeConfigA $TelescopeConfigSpecSubquery
-              explicitTelescopeConfigA $TelescopeConfigSpecSubquery
-              defaultTelescopeConfigB $TelescopeConfigSpecSubquery
-              explicitTelescopeConfigB $TelescopeConfigSpecSubquery
-              defaultUseElectronicOffsetting
-              explicitUseElectronicOffsetting
-              defaultShuffleOffset
-              explicitShuffleOffset
-              defaultTimePerPosition $TimeSpanSubquery
-              explicitTimePerPosition $TimeSpanSubquery
-              timePerPosition $TimeSpanSubquery
-              defaultShuffleCycles
-              explicitShuffleCycles
-            }
+            nodAndShuffle $GmosNodAndShuffleConfigSubquery
           }
           gmosSouthLongSlit @include(if: $$includeGmosSouthLongSlit) {
             initialGrating
@@ -98,21 +84,7 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
               explicitRoi
               exposureTimeMode $ExposureTimeModeSubquery
             }
-            nodAndShuffle {
-              defaultTelescopeConfigA $TelescopeConfigSpecSubquery
-              explicitTelescopeConfigA $TelescopeConfigSpecSubquery
-              defaultTelescopeConfigB $TelescopeConfigSpecSubquery
-              explicitTelescopeConfigB $TelescopeConfigSpecSubquery
-              defaultUseElectronicOffsetting
-              explicitUseElectronicOffsetting
-              defaultShuffleOffset
-              explicitShuffleOffset
-              defaultTimePerPosition $TimeSpanSubquery
-              explicitTimePerPosition $TimeSpanSubquery
-              timePerPosition $TimeSpanSubquery
-              defaultShuffleCycles
-              explicitShuffleCycles
-            }
+            nodAndShuffle $GmosNodAndShuffleConfigSubquery
           }
           gmosNorthMos @include(if: $$includeGmosNorthMos) {
             initialGrating

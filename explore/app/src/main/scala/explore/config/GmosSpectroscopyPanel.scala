@@ -329,7 +329,7 @@ abstract class GmosSpectroscopyPanelBuilder[
           ),
           <.div(ExploreStyles.GmosSpectroscopyLowerGrid)(
             props
-              .nodAndShuffleSection(disableAdvancedEdit)
+              .nodAndShuffleSection(props.permissions.isReadonly)
               .map: section =>
                 Panel(
                   header = <.span(
