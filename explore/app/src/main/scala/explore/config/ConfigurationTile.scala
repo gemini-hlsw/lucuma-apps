@@ -42,6 +42,7 @@ import explore.modes.ScienceModes
 import explore.services.OdbObservationApi
 import explore.services.OdbSequenceApi
 import explore.syntax.ui.*
+import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.AltairMode
@@ -390,6 +391,7 @@ object ConfigurationTile
                   ).runAsync
                 ),
               panelClass = ExploreStyles.TileTitleConfigSelectorPanel,
+              modifiers = List(testId := "explore-config-existing-mode"),
               itemTemplate = (om: js.UndefOr[SelectItem[ObservingModeSummary]]) =>
                 om.map(si =>
                   <.div(

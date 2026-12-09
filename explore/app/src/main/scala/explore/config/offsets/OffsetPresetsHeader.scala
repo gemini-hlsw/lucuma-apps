@@ -8,6 +8,7 @@ import eu.timepit.refined.types.string.NonEmptyString
 import explore.components.CustomizedGroupAddon
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
+import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.react.primereact.DropdownOptional
@@ -47,11 +48,14 @@ object OffsetPresetsHeader:
         showClear = false,
         placeholder = "Custom",
         disabled = disabled,
-        onChange = onSelect
+        onChange = onSelect,
+        modifiers = List(testId := "explore-offsets-preset")
       ),
-      CustomizedGroupAddon(
-        "default offsets",
-        onRevert,
-        allowRevert = true
+      <.span(testId := "explore-offsets-customized")(
+        CustomizedGroupAddon(
+          "default offsets",
+          onRevert,
+          allowRevert = true
+        )
       ).when(showRevert)
     )

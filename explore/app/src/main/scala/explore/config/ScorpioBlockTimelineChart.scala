@@ -9,6 +9,7 @@ import explore.components.ui.ExploreStyles
 import explore.model.ScorpioBlockTimeline
 import explore.model.ScorpioBlockTimeline.*
 import explore.model.reusability.given
+import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.ScorpioFilter
@@ -128,7 +129,10 @@ object ScorpioBlockTimelineChart:
         React.Fragment.withKey(timeline.steps.head.hashCode.toString)(
           Chart(options).withModules(Chart.Module.XRange)
         ),
-        <.div(ExploreStyles.ScorpioBlockTimelineCaption)(
+        <.div(
+          ExploreStyles.ScorpioBlockTimelineCaption,
+          testId := "explore-scorpio-timeline-caption"
+        )(
           <.span("Step ", <.strong(formatDuration(timeline.steps.head.duration))),
           <.span(
             s"Block of ${plural(stepCount, "step")} ",
