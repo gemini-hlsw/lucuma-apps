@@ -14,9 +14,7 @@ import lucuma.core.enums.ArcType
 import lucuma.core.enums.Band
 import lucuma.core.enums.GmosNorthFpu
 import lucuma.core.enums.GmosSouthFpu
-import lucuma.core.enums.Igrins2SlitOffsetPreset
 import lucuma.core.enums.Instrument
-import lucuma.core.enums.SlitOffsetMode
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.*
 import lucuma.core.math.BrightnessUnits.*
@@ -32,22 +30,18 @@ import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.core.model.sequence.flamingos2.Flamingos2AcquisitionMode
 import lucuma.core.model.sequence.flamingos2.Flamingos2DynamicConfig
 import lucuma.core.model.sequence.flamingos2.Flamingos2FpuMask
-import lucuma.core.model.sequence.flamingos2.Flamingos2StaticConfig
 import lucuma.core.model.sequence.ghost.GhostDetector
 import lucuma.core.model.sequence.ghost.GhostDynamicConfig
 import lucuma.core.model.sequence.gmos
 import lucuma.core.model.sequence.gmos.GmosCcdMode
 import lucuma.core.model.sequence.gmos.GmosFpuMask
 import lucuma.core.model.sequence.gmos.GmosGratingConfig
-import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import lucuma.core.model.sequence.gnirs.GnirsAcquisitionMirrorMode
 import lucuma.core.model.sequence.gnirs.GnirsAcquisitionMode
 import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.gnirs.GnirsFocus
 import lucuma.core.model.sequence.gnirs.GnirsFpu
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
-import lucuma.core.model.sequence.igrins2.Igrins2SVCImages
-import lucuma.core.model.sequence.igrins2.Igrins2StaticConfig
 import lucuma.core.util.*
 import lucuma.itc.ItcGhostDetector
 import lucuma.odb.data.AltairConfiguration
@@ -59,6 +53,7 @@ import lucuma.schemas.ObservationDB.Types.*
 import lucuma.schemas.model.BasicConfiguration
 import lucuma.schemas.model.DaytimeCalibrationSet
 import lucuma.schemas.model.DaytimeCalibrationSetup
+import lucuma.schemas.model.GmosNodAndShuffleOption
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.model.TelescopeConfigGenerator
@@ -484,6 +479,16 @@ extension [A](o: Offset.Component[A])
 
 extension (o: Offset) def toInput: OffsetInput = OffsetInput(o.p.toInput, o.q.toInput)
 
+extension (ns: GmosNodAndShuffleOption)
+  def toInput: GmosNodAndShuffleConfigInput = GmosNodAndShuffleConfigInput(
+    explicitTelescopeConfigA = ns.explicitTelescopeConfigA.map(_.toInput).orUnassign,
+    explicitTelescopeConfigB = ns.explicitTelescopeConfigB.map(_.toInput).orUnassign,
+    explicitUseElectronicOffsetting = ns.explicitUseElectronicOffsetting.orUnassign,
+    explicitShuffleOffset = ns.explicitShuffleOffset.orUnassign,
+    explicitTimePerPosition = ns.explicitTimePerPosition.map(_.toInput).orUnassign,
+    explicitShuffleCycles = ns.explicitShuffleCycles.orUnassign
+  )
+
 extension (a: ObservingMode.GmosNorthLongSlit.Acquisition)
   def toInput: GmosNorthLongSlitAcquisitionInput = GmosNorthLongSlitAcquisitionInput(
     explicitFilter = a.explicitFilter.orUnassign,
@@ -505,7 +510,8 @@ extension (o: ObservingMode.GmosNorthLongSlit)
     explicitWavelengthDithers = o.explicitWavelengthDithers.map(_.toList.map(_.toInput)).orUnassign,
     explicitTelescopeConfigs = o.explicitTelescopeConfigs.map(_.toInput).orUnassign,
     exposureTimeMode = o.exposureTimeMode.toInput.assign,
-    acquisition = o.acquisition.toInput.assign
+    acquisition = o.acquisition.toInput.assign,
+    nodAndShuffle = o.nodAndShuffle.map(_.toInput).orUnassign
   )
 
 extension (a: ObservingMode.GmosSouthLongSlit.Acquisition)
@@ -529,7 +535,8 @@ extension (o: ObservingMode.GmosSouthLongSlit)
     explicitWavelengthDithers = o.explicitWavelengthDithers.map(_.toList.map(_.toInput)).orUnassign,
     explicitTelescopeConfigs = o.explicitTelescopeConfigs.map(_.toInput).orUnassign,
     exposureTimeMode = o.exposureTimeMode.toInput.assign,
-    acquisition = o.acquisition.toInput.assign
+    acquisition = o.acquisition.toInput.assign,
+    nodAndShuffle = o.nodAndShuffle.map(_.toInput).orUnassign
   )
 
 extension (m: ObservingMode.GmosCustomMask)
@@ -1453,46 +1460,6 @@ extension (mask: Flamingos2FpuMask)
 
   def toDaytimeInput: Input[Flamingos2FpuMaskInput] =
     mask.toInput.map(_.copy(customMask = mask.custom.map(_.toDaytimeInput).orUnassign))
-
-extension (ns: GmosNodAndShuffle)
-  def toInput: GmosNodAndShuffleInput = GmosNodAndShuffleInput(
-    ns.posA.offset.toInput,
-    ns.posB.offset.toInput,
-    ns.useElectronicOffsetting.value,
-    ns.shuffleOffset,
-    ns.shuffleCycles
-  )
-
-extension (gmosNStatic: gmos.StaticConfig.GmosNorth)
-  def toInput: GmosNorthStaticInput = GmosNorthStaticInput(
-    gmosNStatic.stageMode.assign,
-    gmosNStatic.detector.assign,
-    gmosNStatic.mosPreImaging.assign,
-    gmosNStatic.nodAndShuffle.map(_.toInput).orUnassign
-  )
-
-extension (gmosSStatic: gmos.StaticConfig.GmosSouth)
-  def toInput: GmosSouthStaticInput = GmosSouthStaticInput(
-    gmosSStatic.stageMode.assign,
-    gmosSStatic.detector.assign,
-    gmosSStatic.mosPreImaging.assign,
-    gmosSStatic.nodAndShuffle.map(_.toInput).orUnassign
-  )
-
-extension (flamingos2Static: Flamingos2StaticConfig)
-  def toInput: Flamingos2StaticInput = Flamingos2StaticInput(
-    flamingos2Static.mosPreImaging.assign,
-    flamingos2Static.useElectronicOffsetting.value.assign
-  )
-
-extension (igrins2Static: Igrins2StaticConfig)
-  def toInput: Igrins2StaticInput = Igrins2StaticInput(
-    igrins2Static.saveSVCImages.value.assign,
-    (igrins2Static.offsetMode match
-      case Igrins2SlitOffsetPreset.NodAlongSlit => SlitOffsetMode.NodAlongSlit
-      case Igrins2SlitOffsetPreset.NodToSky     => SlitOffsetMode.NodToSky
-    ).assign
-  )
 
 extension (gmosSDynamic: gmos.DynamicConfig.GmosSouth)
   def toInput: GmosSouthDynamicInput = GmosSouthDynamicInput(

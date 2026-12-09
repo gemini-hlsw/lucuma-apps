@@ -1914,22 +1914,122 @@ type GmosNodAndShuffle {
   shuffleCycles: Int!
 }
 
-"""Creation input parameters for GMOS nod and shuffle"""
-input GmosNodAndShuffleInput {
-  """Offset position A"""
-  posA: OffsetInput!
+"""
+GMOS nod & shuffle as an option of an observing mode.  In each cycle the
+telescope nods between positions A and B while the detector shuffles the charge.
 
-  """Offset position B"""
-  posB: OffsetInput!
+Each value is the explicit one, where set, or else a default.  The defaults are
+those of the preset the observing mode starts with (for long slit, nodding along
+the slit) and the rest of the observation.
 
-  """Whether to use electronic offsetting"""
+This is the option of the long slit modes, whose presets have a default for
+every value.
+"""
+type GmosNodAndShuffleConfig {
+  """
+  Nod position A: its offset, whether to guide there and its purpose, if
+  specified explicitly.
+  """
+  telescopeConfigA: TelescopeConfigSpec!
+
+  """Nod position A as set explicitly, if it is."""
+  explicitTelescopeConfigA: TelescopeConfigSpec
+
+  """Default nod position A."""
+  defaultTelescopeConfigA: TelescopeConfigSpec!
+
+  """Nod position B, as for `telescopeConfigA`."""
+  telescopeConfigB: TelescopeConfigSpec!
+
+  """Nod position B as set explicitly, if it is."""
+  explicitTelescopeConfigB: TelescopeConfigSpec
+
+  """Default nod position B."""
+  defaultTelescopeConfigB: TelescopeConfigSpec!
+
+  """
+  Whether to nod with electronic offsets (moving the guide point of the OIWFS)
+  rather than by moving its probe.
+  """
   useElectronicOffsetting: Boolean!
 
-  """Shuffle offset"""
+  """Whether to nod with electronic offsets as set explicitly, if it is."""
+  explicitUseElectronicOffsetting: Boolean
+
+  """
+  Default electronic offsetting: on when both nod positions are on the object
+  and close enough to each other.
+  """
+  defaultUseElectronicOffsetting: Boolean!
+
+  """Shuffle distance, in unbinned detector rows."""
   shuffleOffset: PosInt!
 
-  """Shuffle cycles"""
+  """Shuffle distance as set explicitly, if it is."""
+  explicitShuffleOffset: PosInt
+
+  """Default shuffle distance: the detector's own."""
+  defaultShuffleOffset: PosInt!
+
+  """
+  Exposure at each nod position of each cycle.  A time and count exposure time
+  mode sets the time of a whole step, which is then divided among the cycles
+  and the two positions, so that this is the explicit or default value only
+  when the cycles come to a whole number of it.
+  """
+  timePerPosition: TimeSpan!
+
+  """Time per position as set explicitly, if it is."""
+  explicitTimePerPosition: TimeSpan
+
+  """Default time per position."""
+  defaultTimePerPosition: TimeSpan!
+
+  """Number of nod cycles in a step."""
   shuffleCycles: PosInt!
+
+  """Number of nod cycles as set explicitly, if it is."""
+  explicitShuffleCycles: PosInt
+
+  """
+  Default number of nod cycles.  With a time and count exposure time mode,
+  which sets the time of a whole step, as many as that time holds at the time
+  per position.  Otherwise the most that keep a step, cycle overheads
+  included, within the cosmic ray limit.
+  """
+  defaultShuffleCycles: PosInt!
+}
+
+"""
+Turns on, or edits, the nod & shuffle option of a GMOS observing mode.  Each
+field sets a value explicitly.  It may be unset by assigning a null value, so
+that it takes its default, or ignored by skipping it altogether.  An empty
+input turns the option on with every default.
+"""
+input GmosNodAndShuffleConfigInput {
+  """
+  Nod position A, which replaces the whole position.  Unlike the mode's
+  telescope configurations, a nod position may be on the SKY.
+  """
+  explicitTelescopeConfigA: TelescopeConfigInput
+
+  """Nod position B, as for `explicitTelescopeConfigA`."""
+  explicitTelescopeConfigB: TelescopeConfigInput
+
+  """Whether to nod with electronic offsets."""
+  explicitUseElectronicOffsetting: Boolean
+
+  """Shuffle distance, in unbinned detector rows."""
+  explicitShuffleOffset: PosInt
+
+  """
+  Exposure at each nod position of each cycle, which must be a positive whole
+  number of seconds.
+  """
+  explicitTimePerPosition: TimeSpanInput
+
+  """Number of nod cycles in a step."""
+  explicitShuffleCycles: PosInt
 }
 
 """
@@ -2171,6 +2271,12 @@ input GmosNorthLongSlitInput {
   """
   explicitTelescopeConfigs: SlitTelescopeConfigsInput
 
+  """
+  The nod & shuffle option.  It is turned off by assigning a null value, or
+  ignored by skipping it altogether.
+  """
+  nodAndShuffle: GmosNodAndShuffleConfigInput
+
   """Parameters that override acquisition defaults."""
   acquisition: GmosNorthLongSlitAcquisitionInput
 }
@@ -2231,25 +2337,6 @@ type GmosNorthStatic {
   shuffle.
   """
   nodAndShuffle: GmosNodAndShuffle
-}
-
-"""GMOS North static configuration input parameters"""
-input GmosNorthStaticInput {
-  """GMOS North Stage Mode (default to FOLLOW_XY)"""
-  stageMode: GmosNorthStageMode
-
-  """GMOS North Detector option (defaults to HAMAMATSU)"""
-  detector: GmosNorthDetector
-
-  """
-  Whether this is a MOS pre-imaging observation (defaults to IS_NOT_MOS_PRE_IMAGING)
-  """
-  mosPreImaging: MosPreImaging
-
-  """
-  GMOS Nod And Shuffle configuration.  Warning: Currently not used or stored.
-  """
-  nodAndShuffle: GmosNodAndShuffleInput
 }
 
 """GmosNorth step with potential breakpoint"""
@@ -2537,6 +2624,12 @@ input GmosSouthLongSlitInput {
   The explicitTelescopeConfigs field may be unset by assigning a null value, or ignored by skipping it altogether
   """
   explicitTelescopeConfigs: SlitTelescopeConfigsInput
+
+  """
+  The nod & shuffle option.  It is turned off by assigning a null value, or
+  ignored by skipping it altogether.
+  """
+  nodAndShuffle: GmosNodAndShuffleConfigInput
 
   """Parameters that override acquisition defaults."""
   acquisition: GmosSouthLongSlitAcquisitionInput
@@ -3005,25 +3098,6 @@ type GmosSouthStatic {
   nodAndShuffle: GmosNodAndShuffle
 }
 
-"""GMOS South static configuration input parameters"""
-input GmosSouthStaticInput {
-  """GMOS South Stage Mode (defaults to FOLLOW_XYZ)"""
-  stageMode: GmosSouthStageMode
-
-  """GMOS South Detector option (defaults to HAMAMATSU)"""
-  detector: GmosSouthDetector
-
-  """
-  Whether this is a MOS pre-imaging observation (defaults to IS_NOT_MOS_PRE_IMAGING)
-  """
-  mosPreImaging: MosPreImaging
-
-  """
-  GMOS Nod And Shuffle configuration.  Warning: currently not used or stored.
-  """
-  nodAndShuffle: GmosNodAndShuffleInput
-}
-
 """GmosSouth step with potential breakpoint"""
 type GmosSouthStep {
   """Instrument configuration for this step"""
@@ -3408,12 +3482,6 @@ type Mutation {
     input: RecordDatasetInput!
   ): RecordDatasetResult!
 
-  """Record a new Flamingos 2 visit"""
-  recordFlamingos2Visit(
-    """Visit creation parameters"""
-    input: RecordFlamingos2VisitInput!
-  ): RecordFlamingos2VisitResult! @deprecated(reason: "Use `recordVisit` instead.")
-
   """
   Replaces the remaining steps in an execution sequence with the provided
   sequence.  Previously executed (or even partially executed) steps are not
@@ -3422,12 +3490,6 @@ type Mutation {
   """
   replaceFlamingos2Sequence(input: ReplaceFlamingos2SequenceInput!): ReplaceFlamingos2SequenceResult!
 
-  """Record a new GMOS North visit"""
-  recordGmosNorthVisit(
-    """Visit creation parameters"""
-    input: RecordGmosNorthVisitInput!
-  ): RecordGmosNorthVisitResult! @deprecated(reason: "Use `recordVisit` instead.")
-
   """
   Replaces the remaining steps in an execution sequence with the provided
   sequence.  Previously executed (or even partially executed) steps are not
@@ -3435,18 +3497,6 @@ type Mutation {
   `abandonOngoingStep` is set.
   """
   replaceGmosNorthSequence(input: ReplaceGmosNorthSequenceInput!): ReplaceGmosNorthSequenceResult!
-
-  """Record a new GMOS South visit"""
-  recordGmosSouthVisit(
-    """Visit creation parameters"""
-    input: RecordGmosSouthVisitInput!
-  ): RecordGmosSouthVisitResult! @deprecated(reason: "Use `recordVisit` instead.")
-
-  """Record a new IGRINS-2 visit"""
-  recordIgrins2Visit(
-    """Visit creation parameters"""
-    input: RecordIgrins2VisitInput!
-  ): RecordIgrins2VisitResult! @deprecated(reason: "Use `recordVisit` instead.")
 
   """Record a new visit."""
   recordVisit(input: RecordVisitInput!): RecordVisitResult!
@@ -5245,58 +5295,6 @@ input RecordVisitInput {
 
 """The result of recording a new Visit."""
 type RecordVisitResult {
-  visit: Visit!
-}
-
-"""Input parameters for creating a new GmosNorthVisit"""
-input RecordGmosNorthVisitInput {
-  observationId: ObservationId!
-  gmosNorth: GmosNorthStaticInput!
-
-  """
-  Time the visit was created, if the client wishes to supply it.  When omitted,
-  the time the visit is recorded by the ODB is used instead.  A supplied time
-  outside the acceptable range is rejected.
-  """
-  time: Timestamp
-
-  """
-  Idempotency key, if any.  The IdempotencyKey may be provided by clients when
-  the visit is created and is used to enable problem-free retry in the case of
-  failure.
-  """
-  idempotencyKey: IdempotencyKey
-}
-
-"""The result of recording a GmosNorth visit."""
-type RecordGmosNorthVisitResult {
-  """The newly added visit record itself."""
-  visit: Visit!
-}
-
-"""Input parameters for creating a new GmosSouthVisit"""
-input RecordGmosSouthVisitInput {
-  observationId: ObservationId!
-  gmosSouth: GmosSouthStaticInput!
-
-  """
-  Time the visit was created, if the client wishes to supply it.  When omitted,
-  the time the visit is recorded by the ODB is used instead.  A supplied time
-  outside the acceptable range is rejected.
-  """
-  time: Timestamp
-
-  """
-  Idempotency key, if any.  The IdempotencyKey may be provided by clients when
-  the visit is created and is used to enable problem-free retry in the case of
-  failure.
-  """
-  idempotencyKey: IdempotencyKey
-}
-
-"""The result of recording a GmosSouth visit."""
-type RecordGmosSouthVisitResult {
-  """The newly added visit record itself."""
   visit: Visit!
 }
 
@@ -8887,78 +8885,6 @@ type Flamingos2Static {
   useElectronicOffsetting: Boolean!
 }
 
-"""Flamingos 2 static configuration input parameters"""
-input Flamingos2StaticInput {
-  """
-  Whether this is a MOS pre-imaging observation (defaults to IS_NOT_MOS_PRE_IMAGING)
-  """
-  mosPreImaging: MosPreImaging
-
-  """Whether to use electronic offsetting (defaults to false)"""
-  useElectronicOffsetting: Boolean
-}
-
-"""Input parameters for creating a new Flamingos 2 Visit"""
-input RecordFlamingos2VisitInput {
-  observationId: ObservationId!
-  flamingos2: Flamingos2StaticInput!
-
-  """
-  Time the visit was created, if the client wishes to supply it.  When omitted,
-  the time the visit is recorded by the ODB is used instead.  A supplied time
-  outside the acceptable range is rejected.
-  """
-  time: Timestamp
-
-  """
-  Idempotency key, if any.  The IdempotencyKey may be provided by clients when
-  the visit is created and is used to enable problem-free retry in the case of
-  failure.
-  """
-  idempotencyKey: IdempotencyKey
-}
-
-"""Result for recordFlamingos2Visit mutation."""
-type RecordFlamingos2VisitResult {
-  """The newly added visit record itself."""
-  visit: Visit!
-}
-
-"""IGRINS-2 static configuration input parameters"""
-input Igrins2StaticInput {
-  """Whether to save SVC images (defaults to false)"""
-  saveSVCImages: Boolean
-
-  """Offset mode (defaults to NOD_ALONG_SLIT)"""
-  offsetMode: SlitOffsetMode
-}
-
-"""Input parameters for creating a new IGRINS-2 Visit"""
-input RecordIgrins2VisitInput {
-  observationId: ObservationId!
-  igrins2: Igrins2StaticInput!
-
-  """
-  Time the visit was created, if the client wishes to supply it.  When omitted,
-  the time the visit is recorded by the ODB is used instead.  A supplied time
-  outside the acceptable range is rejected.
-  """
-  time: Timestamp
-
-  """
-  Idempotency key, if any.  The IdempotencyKey may be provided by clients when
-  the visit is created and is used to enable problem-free retry in the case of
-  failure.
-  """
-  idempotencyKey: IdempotencyKey
-}
-
-"""Result for recordIgrins2Visit mutation."""
-type RecordIgrins2VisitResult {
-  """The newly added visit record itself."""
-  visit: Visit!
-}
-
 """
 Flamingos 2 atom, a collection of steps that should be executed in their entirety
 """
@@ -11728,6 +11654,9 @@ type GmosNorthLongSlit {
   """
   explicitTelescopeConfigs: SlitTelescopeConfigs
 
+  """The nod & shuffle option, null when the mode does not nod and shuffle."""
+  nodAndShuffle: GmosNodAndShuffleConfig
+
   """Settings that apply to the acquisition sequence."""
   acquisition: GmosNorthLongSlitAcquisition!
 
@@ -12437,6 +12366,9 @@ type GmosSouthLongSlit {
   the default.
   """
   explicitTelescopeConfigs: SlitTelescopeConfigs
+
+  """The nod & shuffle option, null when the mode does not nod and shuffle."""
+  nodAndShuffle: GmosNodAndShuffleConfig
 
   """Settings that apply to the acquisition sequence."""
   acquisition: GmosSouthLongSlitAcquisition!
@@ -15942,18 +15874,42 @@ type ConfigurationVisitor {
 
 type ConfigurationGmosNorthLongSlit {
   grating: GmosNorthGrating!
+
+  """
+  Whether the observation nods and shuffles.  None of the nod & shuffle
+  settings are part of the configuration.
+  """
+  isNodAndShuffle: Boolean!
 }
 
 type ConfigurationGmosSouthLongSlit {
   grating: GmosSouthGrating!
+
+  """
+  Whether the observation nods and shuffles.  None of the nod & shuffle
+  settings are part of the configuration.
+  """
+  isNodAndShuffle: Boolean!
 }
 
 type ConfigurationGmosNorthMos {
   grating: GmosNorthGrating!
+
+  """
+  Whether the observation nods and shuffles.  None of the nod & shuffle
+  settings are part of the configuration.
+  """
+  isNodAndShuffle: Boolean!
 }
 
 type ConfigurationGmosSouthMos {
   grating: GmosSouthGrating!
+
+  """
+  Whether the observation nods and shuffles.  None of the nod & shuffle
+  settings are part of the configuration.
+  """
+  isNodAndShuffle: Boolean!
 }
 
 type ConfigurationGmosNorthImaging {
@@ -18915,7 +18871,10 @@ type AllConfigChangeEstimates {
 
 """Time estimate for taking an individual dataset."""
 type DatasetEstimate {
-  """The exposure time itself"""
+  """
+  The exposure time itself.  For a GMOS nod & shuffle science step, the time
+  the whole step takes: every cycle at both nod positions and its overhead.
+  """
   exposure: TimeSpan!
 
   """Time required to readout the detector"""

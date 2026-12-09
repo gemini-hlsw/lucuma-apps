@@ -124,9 +124,9 @@ object TelescopeConfigsEditor
           ).mini.compact
         )
     ):
-  private val VisibleRows: Int = 8
-  private val RowHeight: Int   = 30
-  private val Overscan: Int    = 4
+  private val VisibleRows: Int       = 8
+  private[config] val RowHeight: Int = 30
+  private val Overscan: Int          = 4
 
   private def height(count: Int): Int = count.min(VisibleRows) * RowHeight
 

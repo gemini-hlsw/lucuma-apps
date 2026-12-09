@@ -28,6 +28,7 @@ import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
 import lucuma.schemas.ObservationDB.Types.*
 import lucuma.schemas.model.CentralWavelength
+import lucuma.schemas.model.GmosNodAndShuffleOption
 import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.odb.input.*
 import lucuma.ui.optics.*
@@ -83,10 +84,23 @@ case class GmosNorthLongSlitPanel(
     (readMode, ampGain)
 
   def excludedFpus: Set[GmosNorthFpu] =
-    val (mos, others) = Enumerated[GmosNorthFpu].all
-      .filter(_.fpuType =!= GmosFpuType.LongSlit)
+    val (mos, others)              = Enumerated[GmosNorthFpu].all
+      .filter(_.fpuType =!= slitFpuType)
       .partition(_.fpuType === GmosFpuType.MOS)
-    others.toSet ++ mos.toSet.excludedUnless(isStaff, fpuView.get.some)
+    // Staff get the pinhole mask for long slit.  Not with nod & shuffle, which OCS allows
+    // with its own slits only.
+    val pinhole: Set[GmosNorthFpu] =
+      if nodAndShuffle.isDefined then mos.toSet
+      else mos.toSet.excludedUnless(isStaff, fpuView.get.some)
+    others.toSet ++ pinhole
+
+  def nodAndShuffle: Option[Aligner[GmosNodAndShuffleOption, GmosNodAndShuffleConfigInput]] =
+    val option: Aligner[Option[GmosNodAndShuffleOption], GmosNodAndShuffleConfigInput] =
+      observingMode.zoom(
+        ObservingMode.GmosNorthLongSlit.nodAndShuffle,
+        forceAssign(GmosNorthLongSlitInput.nodAndShuffle.modify)(GmosNodAndShuffleConfigInput())
+      )
+    option.toOption
 
   def revertCustomizations: Callback = observingMode.view(_.toInput).mod(_.revertCustomizations)
 

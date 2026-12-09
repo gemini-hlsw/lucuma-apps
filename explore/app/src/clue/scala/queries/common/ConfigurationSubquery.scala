@@ -47,15 +47,19 @@ object ConfigurationSubquery extends GraphQLSubquery.Typed[ObservationDB, Config
         mode
         gmosNorthLongSlit {
           grating
+          isNodAndShuffle
         }
         gmosSouthLongSlit {
           grating
+          isNodAndShuffle
         }
         gmosNorthMos {
           grating
+          isNodAndShuffle
         }
         gmosSouthMos {
           grating
+          isNodAndShuffle
         }
         gmosNorthIfu {
           grating

@@ -108,6 +108,10 @@ trait GmosSpectroscopyPanelProps[Grating, Filter, Fpu]:
   def modeSpecificFields(@annotation.unused disabled: Boolean): VdomNode =
     EmptyVdom
 
+  /** The nod & shuffle settings, for a mode that has the option on. */
+  def nodAndShuffleSection(@annotation.unused disabled: Boolean): Option[VdomNode] =
+    none
+
   def acquisitionSection(disabled: Boolean): VdomNode
 
   /** The MOS mask picker, or nothing for long slit. */
@@ -324,6 +328,17 @@ abstract class GmosSpectroscopyPanelBuilder[
             )
           ),
           <.div(ExploreStyles.GmosSpectroscopyLowerGrid)(
+            props
+              .nodAndShuffleSection(props.permissions.isReadonly)
+              .map: section =>
+                Panel(
+                  header = <.span(
+                    "Nod & Shuffle",
+                    HelpIcon("configuration/gmos/nod-and-shuffle.md".refined)
+                  ),
+                  toggleable = true
+                )(section): VdomNode
+              .whenDefined,
             Panel(
               header = <.span(
                 "Acquisition",

@@ -51,6 +51,7 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
               explicitRoi
               exposureTimeMode $ExposureTimeModeSubquery
             }
+            nodAndShuffle $GmosNodAndShuffleConfigSubquery
           }
           gmosSouthLongSlit @include(if: $$includeGmosSouthLongSlit) {
             initialGrating
@@ -83,6 +84,7 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
               explicitRoi
               exposureTimeMode $ExposureTimeModeSubquery
             }
+            nodAndShuffle $GmosNodAndShuffleConfigSubquery
           }
           gmosNorthMos @include(if: $$includeGmosNorthMos) {
             initialGrating
