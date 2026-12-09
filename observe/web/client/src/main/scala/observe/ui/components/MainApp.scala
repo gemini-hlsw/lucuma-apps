@@ -465,18 +465,17 @@ object MainApp extends ServerEventHandler:
            rootModelData.get.observer,
            permitPot.value.toOption
           ).mapN: (ctx, client, observer, permit) =>
-            import ctx.given
-
-            (
-              ConfigApiImpl(client = client, apiStatus = configApiStatus, latch = permit),
-              SequenceApiImpl(
-                client = client,
-                observer = observer,
-                requests = rootModelData.zoom(RootModelData.obsRequests)
-              ),
-              ODBQueryApiImpl(requests = rootModelData.zoom(RootModelData.obsRequests)),
-              DaytimeQueueApiImpl(client = client, observer = observer)
-            )
+            AppContext.withGivens(ctx):
+              (
+                ConfigApiImpl(client = client, apiStatus = configApiStatus, latch = permit),
+                SequenceApiImpl(
+                  client = client,
+                  observer = observer,
+                  requests = rootModelData.zoom(RootModelData.obsRequests)
+                ),
+                ODBQueryApiImpl(requests = rootModelData.zoom(RootModelData.obsRequests)),
+                DaytimeQueueApiImpl(client = client, observer = observer)
+              )
 
         def provideApiCtx(children: VdomNode*) =
           apisOpt.fold(React.Fragment(children*)):

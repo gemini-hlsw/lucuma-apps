@@ -101,20 +101,12 @@ case class AppContext[F[_]](
       ProgramError(errorMsg, true).some
     ) *> resetProgramCacheTopic.close.void
 
-  given TracedWsClient[F, ObservationDB]        = clients.odb
-  given WebSocketJsClient[F, UserPreferencesDB] = clients.preferencesDB
-  given FetchJsClient[F, SSO]                   = clients.sso
+  val toastCtx: ToastCtx[F] = new ToastCtx(toastRef)
 
-  given itcWorker: WorkerClient[F, ItcMessage.Request]           = workerClients.itc
-  given catalogWorker: WorkerClient[F, CatalogMessage.Request]   = workerClients.catalog
-  given plotWorker: WorkerClient[F, PlotMessage.Request]         = workerClients.plot
-  given horizonsWorker: WorkerClient[F, HorizonsMessage.Request] = workerClients.horizons
+  val odbApi: OdbApi[F] =
+    given TracedWsClient[F, ObservationDB] = clients.odb
+    given ToastCtx[F]                      = toastCtx
 
-  given toastCtx: ToastCtx[F] = new ToastCtx(toastRef)
-
-  given ShapeInterpreter = shapeInterpreter
-
-  given odbApi: OdbApi[F] =
     OdbApiImpl[F](
       resetCache = errorMsg => resetProgramCache(errorMsg.some),
       notifyFatalError = errorMsg => notifyFatalError(errorMsg)
@@ -122,47 +114,51 @@ case class AppContext[F[_]](
 
   val horizonsClient = HorizonsClient(httpClient, modUri = HorizonsProxyMod)
 
+  private lazy val givens: AppContext.GivensF[F] =
+    (
+      F,
+      logger,
+      P,
+      T,
+      clients.odb,
+      clients.preferencesDB,
+      clients.sso,
+      workerClients.itc,
+      workerClients.catalog,
+      workerClients.plot,
+      workerClients.horizons,
+      toastCtx,
+      shapeInterpreter,
+      odbApi,
+      router
+    )
+
 object AppContext extends GivenContext[AppContext[IO]]:
   private val UndoEffectTimeout: FiniteDuration = 10.seconds
 
   val ctx: Context[AppContext[IO]] = React.createContext("AppContext", null) // No default value
 
-  type Givens = (
-    Async[IO],
-    Logger[IO],
-    Parallel[IO],
-    Tracer[IO],
-    TracedWsClient[IO, ObservationDB],
-    WebSocketJsClient[IO, UserPreferencesDB],
-    FetchJsClient[IO, SSO],
-    WorkerClient[IO, ItcMessage.Request],
-    WorkerClient[IO, CatalogMessage.Request],
-    WorkerClient[IO, PlotMessage.Request],
-    WorkerClient[IO, HorizonsMessage.Request],
-    ToastCtx[IO],
+  type GivensF[F[_]] = (
+    Async[F],
+    Logger[F],
+    Parallel[F],
+    Tracer[F],
+    TracedWsClient[F, ObservationDB],
+    WebSocketJsClient[F, UserPreferencesDB],
+    FetchJsClient[F, SSO],
+    WorkerClient[F, ItcMessage.Request],
+    WorkerClient[F, CatalogMessage.Request],
+    WorkerClient[F, PlotMessage.Request],
+    WorkerClient[F, HorizonsMessage.Request],
+    ToastCtx[F],
     ShapeInterpreter,
-    OdbApi[IO],
+    OdbApi[F],
     AppRouter
   )
 
-  def givens(c: AppContext[IO]): Givens =
-    (
-      c.F,
-      c.logger,
-      c.P,
-      c.T,
-      c.clients.odb,
-      c.clients.preferencesDB,
-      c.clients.sso,
-      c.itcWorker,
-      c.catalogWorker,
-      c.plotWorker,
-      c.horizonsWorker,
-      c.toastCtx,
-      c.shapeInterpreter,
-      c.odbApi,
-      c.router
-    )
+  type Givens = GivensF[IO]
+
+  def givens(c: AppContext[IO]): Givens = c.givens
 
   def from[
     F[

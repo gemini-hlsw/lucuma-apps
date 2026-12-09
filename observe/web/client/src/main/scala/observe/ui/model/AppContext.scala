@@ -39,7 +39,9 @@ case class AppContext[F[_]](
   val odbClient:  TracedWsClient[F, ObservationDB],
   val T:          Tracer[F]
 ):
-  given toastCtx: ToastCtx[F] = new ToastCtx[F](toastRef)
+  val toastCtx: ToastCtx[F] = new ToastCtx[F](toastRef)
+
+  private lazy val givens: AppContext.GivensF[F] = (F, logger, odbClient, T, toastCtx, router)
 
   def initODBClient(payload: F[Map[String, Json]]): F[Unit] =
     odbClient.connect(payload).void
@@ -50,10 +52,12 @@ case class AppContext[F[_]](
 object AppContext extends GivenContext[AppContext[IO]]:
   val ctx: Context[AppContext[IO]] = React.createContext(null) // No default value
 
-  type Givens =
-    (Async[IO], Logger[IO], TracedWsClient[IO, ObservationDB], Tracer[IO], ToastCtx[IO], AppRouter)
+  type GivensF[F[_]] =
+    (Async[F], Logger[F], TracedWsClient[F, ObservationDB], Tracer[F], ToastCtx[F], AppRouter)
 
-  def givens(c: AppContext[IO]): Givens = (c.F, c.logger, c.odbClient, c.T, c.toastCtx, c.router)
+  type Givens = GivensF[IO]
+
+  def givens(c: AppContext[IO]): Givens = c.givens
 
   val gitHash = BuildInfo.gitHeadCommit
 
