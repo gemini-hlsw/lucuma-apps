@@ -882,6 +882,17 @@ extension (o: ObservingMode.ScorpioLongSlit)
     repeats = o.repeats.assign
   )
 
+extension (o: ObservingMode.ScorpioImaging)
+  def toInput: ScorpioImagingInput = ScorpioImagingInput(
+    g = o.g.toInput.assign,
+    r = o.r.toInput.assign,
+    i = o.i.toInput.assign,
+    z = o.z.toInput.assign,
+    offsets = o.offsets.map(_.toInput).orUnassign,
+    skyCount = o.skyCount.assign,
+    skyOffsets = o.skyOffsets.map(_.toInput).orUnassign
+  )
+
 extension (svc: ObservingMode.Igrins2LongSlit.Svc)
   def toInput: Igrins2SvcInput = Igrins2SvcInput(
     explicitExposure = svc.explicitExposure.map(_.toInput).orUnassign,
@@ -1027,8 +1038,8 @@ extension (b: ObservingMode)
       ObservingModeInput.GhostIfu(o.toInput)
     case o: ObservingMode.ScorpioLongSlit    =>
       ObservingModeInput.ScorpioLongSlit(o.toInput)
-    case ObservingMode.ScorpioImaging        =>
-      ObservingModeInput.ScorpioImaging(ScorpioImagingInput())
+    case o: ObservingMode.ScorpioImaging     =>
+      ObservingModeInput.ScorpioImaging(o.toInput)
     case v: ObservingMode.Visitor            =>
       ObservingModeInput.Visitor:
         VisitorInput(

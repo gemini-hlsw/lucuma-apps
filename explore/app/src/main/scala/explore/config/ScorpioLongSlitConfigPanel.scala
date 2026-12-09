@@ -12,25 +12,19 @@ import crystal.react.*
 import crystal.react.hooks.*
 import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
-import eu.timepit.refined.types.string.NonEmptyString
-import explore.Icons
 import explore.common.Aligner
 import explore.components.ui.ExploreStyles
 import explore.config.offsets.SlitTelescopeConfigsEditor
-import explore.model.ExposureTimeRules
 import explore.model.ScorpioBlockTimeline
-import explore.model.enums.ExposureTimeModeType
 import explore.model.enums.WavelengthUnits
 import explore.model.inputCodecs
 import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.CalibrationRole
-import lucuma.core.enums.ScienceMode
 import lucuma.core.enums.ScorpioFpu
 import lucuma.core.model.ExposureTimeMode
 import lucuma.core.model.SlitTelescopeConfigs
-import lucuma.react.common.Css
 import lucuma.react.common.ReactFnComponent
 import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
@@ -92,32 +86,6 @@ object ScorpioLongSlitConfigPanel
           )
           .view(_.toInput.assign)
 
-        def channelRow(name: String, etm: View[ExposureTimeMode]): VdomNode =
-          React.Fragment.withKey(name)(
-            <.label(ExploreStyles.ScorpioChannelLabel, name),
-            ExposureTimeModeEditor(
-              instrument = props.observingMode.get.instrument,
-              exposureRules = ExposureTimeRules(props.observingMode.get.instrument),
-              wavelength = none,
-              exposureTimeMode = etm,
-              scienceMode = ScienceMode.Imaging,
-              readonly = !props.permissions.canEditScienceEtm,
-              units = props.units,
-              calibrationRole = props.calibrationRole,
-              idPrefix = NonEmptyString.unsafeFrom(s"scorpio-$name"),
-              forceModeType = ExposureTimeModeType.TimeAndCount.some,
-              forGridRow = true
-            )
-          )
-
-        def pairLink(a: String, b: String, rows: Css): VdomNode =
-          <.span(
-            ExploreStyles.ScorpioChannelLink,
-            rows,
-            ^.title := s"$a and $b share a detector controller, so their exposures are always equal",
-            Icons.LockKeyhole
-          )
-
         React.Fragment(
           <.div(ExploreStyles.ScorpioUpperGrid)(
             <.div(ExploreStyles.ScorpioExposureColumn)(
@@ -138,23 +106,12 @@ object ScorpioLongSlitConfigPanel
                   disabled = readonly
                 )(^.autoComplete.off)
               ),
-              <.div(ExploreStyles.ScorpioChannelGrid)(
-                <.label(
-                  LucumaPrimeStyles.FormFieldLabel,
-                  ExploreStyles.ExposureTimeModeTime,
-                  "Exp. Time"
-                ),
-                <.label(
-                  LucumaPrimeStyles.FormFieldLabel,
-                  ExploreStyles.ExposureTimeModeCount,
-                  "Number of Exp."
-                ),
-                channelRow("g", grView),
-                channelRow("r", grView),
-                channelRow("i", izView),
-                channelRow("z", izView),
-                pairLink("g", "r", ExploreStyles.ScorpioChannelLinkGR),
-                pairLink("i", "z", ExploreStyles.ScorpioChannelLinkIZ)
+              ScorpioChannelsEditor(
+                gr = grView,
+                iz = izView,
+                readonly = !props.permissions.canEditScienceEtm,
+                units = props.units,
+                calibrationRole = props.calibrationRole
               )
             ),
             <.div(LucumaPrimeStyles.FormColumnCompact, ExploreStyles.SlitTelescopeConfigEditor)(
@@ -170,7 +127,7 @@ object ScorpioLongSlitConfigPanel
           ),
           ScorpioBlockTimeline
             .fromMode(props.observingMode.get)
-            .map[VdomNode](ScorpioBlockTimelineChart(_, props.observingMode.get.repeats)),
+            .map[VdomNode](ScorpioBlockTimelineChart(_, props.observingMode.get.repeats.some)),
           <.div(ExploreStyles.ScorpioLowerGrid)(
             AdvancedConfigButtons(
               editState = editState,

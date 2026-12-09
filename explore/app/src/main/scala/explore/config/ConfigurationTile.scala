@@ -327,6 +327,8 @@ object ConfigurationTile
         ObservingModeInput.Igrins2LongSlit(Igrins2LongSlitInput())
       val EmptyScorpioLongSlitInput: ObservingModeInput   =
         ObservingModeInput.ScorpioLongSlit(ScorpioLongSlitInput())
+      val EmptyScorpioImagingInput: ObservingModeInput    =
+        ObservingModeInput.ScorpioImaging(ScorpioImagingInput())
       val EmptyGnirsLongSlitInput: ObservingModeInput     =
         ObservingModeInput.GnirsLongSlit(GnirsLongSlitInput())
       val EmptyGnirsIfuInput: ObservingModeInput          =
@@ -545,6 +547,16 @@ object ConfigurationTile
               modInput:
                 ObservingModeInput.scorpioLongSlit
                   .andThen(ObservingModeInput.ScorpioLongSlit.value)
+                  .modify
+            )
+
+        val optScorpioImagingAligner: Option[Aligner[ScorpioImaging, ScorpioImagingInput]] =
+          optModeAligner(EmptyScorpioImagingInput).flatMap:
+            _.zoomOpt(
+              ObservingMode.scorpioImaging,
+              modInput:
+                ObservingModeInput.scorpioImaging
+                  .andThen(ObservingModeInput.ScorpioImaging.value)
                   .modify
             )
 
@@ -980,12 +992,16 @@ object ConfigurationTile
                       props.permissions,
                       props.units
                     ),
-                  props.mode.get.collect { case ObservingMode.ScorpioImaging =>
-                    <.div(
-                      ExploreStyles.ConfigurationLoadingMessage,
-                      "SCORPIO Imaging configuration cannot be edited in Explore yet."
+                  // SCORPIO Imaging
+                  optScorpioImagingAligner.map: scorpioAligner =>
+                    ScorpioImagingConfigPanel(
+                      props.obsConf.calibrationRole,
+                      scorpioAligner,
+                      optRevertConfig,
+                      props.sequenceChanged,
+                      props.permissions,
+                      props.units
                     )
-                  }
                 )
             )
           )
