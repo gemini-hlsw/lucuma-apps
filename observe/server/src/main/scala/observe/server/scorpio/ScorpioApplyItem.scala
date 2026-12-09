@@ -9,5 +9,8 @@ enum ScorpioApplyItem(val tag: String, val applyItem: String) derives Enumerated
   // Scorpio reports each item under the same name it is applied with
   val statusItem: String = applyItem
 
-  case ArrayEnabled extends ScorpioApplyItem("ArrayEnabled", "SCO:CC:FP.arrayEnabled")
-  case SlitArray    extends ScorpioApplyItem("SlitArray", "SCO:CC:FP.slitArray")
+  case ArrayEnabled   extends ScorpioApplyItem("ArrayEnabled", "SCO:CC:FP.arrayEnabled")
+  case SlitArray      extends ScorpioApplyItem("SlitArray", "SCO:CC:FP.slitArray")
+  case ObsMode        extends ScorpioApplyItem("ObsMode", "SCO:DC.obsMode")
+  case ObsStrategy    extends ScorpioApplyItem("ObsStrategy", "SCO:DC.obsStrategy")
+  case NAbbaSequences extends ScorpioApplyItem("NAbbaSequences", "SCO:DC.nABBAsequences")

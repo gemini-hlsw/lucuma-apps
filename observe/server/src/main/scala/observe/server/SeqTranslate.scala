@@ -265,7 +265,8 @@ object SeqTranslate {
                 step,
                 observation.calibrationRole,
                 observation.observationTime,
-                CustomMasks.fromAttachments(observation.program.attachments)
+                CustomMasks.fromAttachments(observation.program.attachments),
+                observation.observingMode.flatMap(_.scorpioLongSlit).map(_.repeats)
               )
             )
             .map: insStep =>

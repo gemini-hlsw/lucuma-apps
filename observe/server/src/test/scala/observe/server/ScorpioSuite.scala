@@ -32,6 +32,7 @@ import lucuma.core.model.sequence.scorpio.ScorpioFpuMask
 import lucuma.core.model.sequence.scorpio.ScorpioStaticConfig
 import lucuma.core.util.TimeSpan
 import lucuma.core.util.Timestamp
+import observe.common.ObsQueriesGql.ObsQuery.Data.Observation as ODBObservation
 import observe.model.CurrentConditions
 import observe.server.TestCommon.*
 import observe.server.odb.OdbObservationData
@@ -63,6 +64,8 @@ class ScorpioSuite extends TestCommon {
       disperser = ScorpioDisperser.Vph
     )
 
+  private val repeats: PosInt = PosInt.unsafeFrom(3)
+
   private def scorpioOdbData: OdbObservationData = {
     val step: Step[ScorpioDynamicConfig] =
       Step(
@@ -76,7 +79,12 @@ class ScorpioSuite extends TestCommon {
       )
     val atom: Atom[ScorpioDynamicConfig] = Atom(atomId1, none, NonEmptyList.one(step))
     OdbObservationData(
-      odbObservation(seqObsId1).copy(observationTime = Timestamp.Min.some),
+      odbObservation(seqObsId1).copy(
+        observationTime = Timestamp.Min.some,
+        observingMode = ODBObservation
+          .ObservingMode(ODBObservation.ObservingMode.ScorpioLongSlit(repeats).some)
+          .some
+      ),
       InstrumentExecutionConfig.Scorpio(
         ExecutionConfig(scorpioStaticCfg, none, ExecutionSequence(atom, List.empty, false).some)
       )
@@ -111,21 +119,32 @@ class ScorpioSuite extends TestCommon {
   }
 
   test("The Scorpio step time is the longest total exposure of its channels") {
-    assertEquals(ScorpioConfig(scorpioDynamicCfg).exposureTime.toMicroseconds, 20_000_000L)
+    assertEquals(
+      ScorpioConfig(scorpioDynamicCfg, repeats.some).map(_.exposureTime.toMicroseconds),
+      20_000_000L.asRight
+    )
   }
 
-  test("A long slit step enables the slit array and selects the slit by width") {
+  test("A long slit step selects the slit and sets up nod and read") {
     assertEquals(
-      ScorpioConfig(scorpioDynamicCfg).configuration,
-      Configuration.single("SCO:CC:FP.arrayEnabled", "true") |+|
-        Configuration.single("SCO:CC:FP.slitArray", "0.54")
+      ScorpioConfig(scorpioDynamicCfg, repeats.some).map(_.configuration),
+      (Configuration.single("SCO:CC:FP.arrayEnabled", "true") |+|
+        Configuration.single("SCO:CC:FP.slitArray", "0.54") |+|
+        Configuration.single("SCO:DC.obsMode", "Spectroscopy") |+|
+        Configuration.single("SCO:DC.obsStrategy", "Nod-and-Read") |+|
+        Configuration.single("SCO:DC.nABBAsequences", "3")).asRight
     )
+  }
+
+  test("A long slit step without repeats is rejected") {
+    assert(ScorpioConfig(scorpioDynamicCfg, none).isLeft)
   }
 
   test("An imaging step disables the slit array and selects no slit") {
     assertEquals(
-      ScorpioConfig(scorpioDynamicCfg.copy(fpu = ScorpioFpuMask.Imaging)).configuration,
-      Configuration.single("SCO:CC:FP.arrayEnabled", "false")
+      ScorpioConfig(scorpioDynamicCfg.copy(fpu = ScorpioFpuMask.Imaging), none)
+        .map(_.configuration),
+      Configuration.single("SCO:CC:FP.arrayEnabled", "false").asRight
     )
   }
 }

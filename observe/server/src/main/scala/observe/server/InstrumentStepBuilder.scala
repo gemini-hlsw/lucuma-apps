@@ -3,6 +3,7 @@
 
 package observe.server
 
+import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.CalibrationRole
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.StepType as CoreStepType
@@ -19,7 +20,8 @@ final case class StepBuildContext[F[_], S, D](
   step:              Step[D],
   calibrationRole:   Option[CalibrationRole],
   observingTime:     Option[Timestamp],
-  customMasks:       CustomMasks
+  customMasks:       CustomMasks,
+  scorpioRepeats:    Option[PosInt]
 ) {
 
   /**

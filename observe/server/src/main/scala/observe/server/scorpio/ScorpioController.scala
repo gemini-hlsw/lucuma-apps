@@ -5,6 +5,7 @@ package observe.server.scorpio
 
 import cats.effect.Sync
 import cats.syntax.all.*
+import eu.timepit.refined.types.numeric.PosInt
 import giapi.client.GiapiClient
 import giapi.client.GiapiConfig
 import giapi.client.commands.Configuration
@@ -15,6 +16,7 @@ import lucuma.core.model.sequence.scorpio.ScorpioFpuMask
 import lucuma.core.util.TimeSpan
 import observe.server.AbstractGiapiInstrumentController
 import observe.server.GiapiInstrumentController
+import observe.server.ObserveFailure
 import observe.server.keywords.GdsClient
 import org.typelevel.log4cats.Logger
 
@@ -33,19 +35,32 @@ object ScorpioConfig:
   private def slitName(width: Angle): String =
     Angle.signedDecimalArcseconds.get(width).setScale(2, RoundingMode.HALF_UP).toString
 
-  def giapiConfiguration(d: ScorpioDynamicConfig): Configuration =
+  def giapiConfiguration(
+    d:       ScorpioDynamicConfig,
+    repeats: Option[PosInt]
+  ): Either[ObserveFailure, Configuration] =
     d.fpu match
       case ScorpioFpuMask.LongSlit(fpu) =>
-        item(ScorpioApplyItem.ArrayEnabled, true) |+|
-          item(ScorpioApplyItem.SlitArray, slitName(fpu.slitWidth))
-      case ScorpioFpuMask.Imaging       => item(ScorpioApplyItem.ArrayEnabled, false)
+        repeats
+          .toRight(ObserveFailure.Unexpected("Scorpio long slit step without repeats"))
+          .map: n =>
+            item(ScorpioApplyItem.ArrayEnabled, true) |+|
+              item(ScorpioApplyItem.SlitArray, slitName(fpu.slitWidth)) |+|
+              item(ScorpioApplyItem.ObsMode, "Spectroscopy") |+|
+              item(ScorpioApplyItem.ObsStrategy, "Nod-and-Read") |+|
+              item(ScorpioApplyItem.NAbbaSequences, n.value)
+      case ScorpioFpuMask.Imaging       => item(ScorpioApplyItem.ArrayEnabled, false).asRight
       // shortcut: the cold block item is not wired, the focal plane stays open. Send it once known
-      case ScorpioFpuMask.ColdBlock     => item(ScorpioApplyItem.ArrayEnabled, false)
+      case ScorpioFpuMask.ColdBlock     => item(ScorpioApplyItem.ArrayEnabled, false).asRight
 
-  def apply(d: ScorpioDynamicConfig): ScorpioConfig =
-    new ScorpioConfig:
-      override val configuration: Configuration = giapiConfiguration(d)
-      override val exposureTime: TimeSpan       = d.totalExposureTime
+  def apply(
+    d:       ScorpioDynamicConfig,
+    repeats: Option[PosInt]
+  ): Either[ObserveFailure, ScorpioConfig] =
+    giapiConfiguration(d, repeats).map: c =>
+      new ScorpioConfig:
+        override val configuration: Configuration = c
+        override val exposureTime: TimeSpan       = d.totalExposureTime
 
 trait ScorpioController[F[_]] extends GiapiInstrumentController[F, ScorpioConfig]:
   def gdsClient: GdsClient[F]
