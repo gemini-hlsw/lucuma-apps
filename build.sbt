@@ -954,7 +954,6 @@ lazy val navigate_web_server = project
         CatsEffect.value ++
         Log4Cats.value ++
         Http4sCirce.value ++
-        GraphQLRoutes.value ++
         Http4sJdkClient.value ++
         Http4sServer.value ++
         PureConfig.value ++

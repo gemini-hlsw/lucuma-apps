@@ -15,9 +15,11 @@ import fs2.compression.Compression
 import fs2.io.file.Files
 import fs2.io.net.Network
 import fs2.io.net.tls.TLSContext
+import grackle.http4s.Authenticator
+import grackle.http4s.GraphQLRoutes
+import grackle.http4s.RoutesConfig
 import lucuma.common.middleware.HstsMiddleware
-import lucuma.graphql.routes.Authenticator
-import lucuma.graphql.routes.GraphQLRoutes
+import lucuma.common.middleware.PlaygroundRedirect
 import navigate.model.config.*
 import navigate.server.CaServiceInit
 import navigate.server.NavigateEngine
@@ -31,6 +33,7 @@ import navigate.web.server.common.baseDir
 import navigate.web.server.config.*
 import org.http4s.HttpApp
 import org.http4s.HttpRoutes
+import org.http4s.Response
 import org.http4s.Uri
 import org.http4s.client.Client
 import org.http4s.ember.client.EmberClientBuilder
@@ -126,6 +129,7 @@ object WebServerLauncher extends IOApp with LogInitialization {
     se:     NavigateEngine[F]
   ): Resource[F, Server] = {
     val ssl: F[Option[TLSContext[F]]] = conf.webServer.tls.traverse(makeContext[F])
+    val routesConfig                  = RoutesConfig(graphQLPath = "graphql", wsPath = "ws".some)
 
     val hsts: Endo[HttpApp[F]] =
       if conf.webServer.tls.isDefined then HSTS(_, HstsMiddleware.Header) else identity
@@ -136,7 +140,8 @@ object WebServerLauncher extends IOApp with LogInitialization {
       graphQLRoutes:                 GraphQLRoutes[F]
     ) = Router[F](
       "/"                 -> new StaticRoutes().service,
-      "/navigate"         -> new GraphQlRoutes(graphQLRoutes).service(wsBuilder),
+      "/navigate"         -> (new GraphQlRoutes(graphQLRoutes).service(wsBuilder) <+>
+        PlaygroundRedirect(routesConfig)),
       ProxyRoute.toString -> proxyService
     )
 
@@ -161,7 +166,7 @@ object WebServerLauncher extends IOApp with LogInitialization {
     for
       proxyService  <- ProxyBuilder.buildService[F](conf.webServer.proxyBaseUri, ProxyRoute)
       mapping       <- NavigateMappings[F](conf, se, topics).toResource
-      graphQLRoutes <- GraphQLRoutes[F](mapping, Authenticator.open).toResource
+      graphQLRoutes <- GraphQLRoutes[F](mapping, Authenticator.open, routesConfig).toResource
       build          = builder(proxyService, graphQLRoutes)
       server        <- ssl.toResource.flatMap(_.fold(build)(build.withTLS(_)).build)
     yield server
