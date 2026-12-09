@@ -8,10 +8,12 @@ import eu.timepit.refined.types.string.NonEmptyString
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
 import explore.model.Help
+import explore.syntax.ui.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.model.ExposureTimeMode
 import lucuma.core.util.Display
 import lucuma.core.util.Enumerated
+import lucuma.react.common.Css
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
 import monocle.Lens
@@ -23,12 +25,32 @@ import monocle.Lens
  * signal-to-noise clears its read mode.
  */
 final case class ReadModeColumn[Row](
-  helpId: Help.Id,
-  editor: (View[Row], ExposureTimeMode, NonEmptyString, Boolean) => VdomNode,
-  clear:  Row => Row
+  helpId:   Help.Id,
+  dropdown: (View[Row], NonEmptyString, Boolean) => VdomNode,
+  clear:    Row => Row
 ):
   def header(clazz: TagMod): VdomNode =
     <.span(clazz)("Read Mode", HelpIcon(helpId))
+
+  /**
+   * The grid cell for `row`. It is locked to Auto when `readonly`, for a signal-to-noise row, and
+   * when `autoOnly` gives a reason. The tooltip, which explains why it is locked to Auto, is on the
+   * cell because a disabled control gets no pointer events.
+   */
+  def cell(
+    clazz:    Css,
+    row:      View[Row],
+    etm:      ExposureTimeMode,
+    id:       NonEmptyString,
+    readonly: Boolean,
+    autoOnly: Option[String] = None
+  ): VdomNode =
+    val reason: Option[String] =
+      autoOnly.orElse(
+        Option.unless(ReadModeColumn.isTimeAndCount(etm))(ReadModeColumn.SignalToNoiseReason)
+      )
+    <.span(clazz)(dropdown(row, id, readonly || reason.isDefined))
+      .withOptionalTooltip(reason.map(r => r: VdomNode))
 
   /**
    * `lens` with the row's read mode cleared whenever the exposure time mode becomes
@@ -41,6 +63,9 @@ final case class ReadModeColumn[Row](
         if ReadModeColumn.isTimeAndCount(etm) then updated else clear(updated)
 
 object ReadModeColumn:
+  val SignalToNoiseReason: String =
+    "In Signal / Noise mode the read mode is selected automatically. Use Time & Count to choose it."
+
   def isTimeAndCount(etm: ExposureTimeMode): Boolean =
     ExposureTimeMode.timeAndCount.getOption(etm).isDefined
 
@@ -55,13 +80,13 @@ object ReadModeColumn:
   )(using Enumerated[Option[A]], Display[Option[A]]): ReadModeColumn[Row] =
     ReadModeColumn[Row](
       helpId = helpId,
-      editor = (row, etm, id, readonly) =>
+      dropdown = (row, id, disabled) =>
         FormEnumDropdownView(
           id = id,
           value = row.zoom(readMode),
           label = "Read Mode",
           labelClass = ExploreStyles.HiddenLabel,
-          disabled = readonly || !isTimeAndCount(etm)
+          disabled = disabled
         ),
       clear = readMode.replace(None).andThen(alsoClear)
     )

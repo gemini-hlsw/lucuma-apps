@@ -229,13 +229,14 @@ object GnirsWavelengthsPanel:
                           forGridRow = true,
                           coaddsReadonly = props.telluricEtm.isDefined
                         ),
-                        // A telluric's read mode is always Auto.
-                        <.span(ExploreStyles.GnirsWavelengthReadMode)(
-                          readModeColumn.editor(
-                            swView,
-                            swView.get.exposureTimeMode,
-                            NonEmptyString.unsafeFrom(s"gnirsWavelengthReadMode$idx"),
-                            props.wavelengthReadonly || props.telluricEtm.isDefined
+                        readModeColumn.cell(
+                          ExploreStyles.GnirsWavelengthReadMode,
+                          swView,
+                          swView.get.exposureTimeMode,
+                          NonEmptyString.unsafeFrom(s"gnirsWavelengthReadMode$idx"),
+                          props.wavelengthReadonly,
+                          Option.when(props.telluricEtm.isDefined)(
+                            "A telluric standard always uses the automatic read mode."
                           )
                         )
                       ),

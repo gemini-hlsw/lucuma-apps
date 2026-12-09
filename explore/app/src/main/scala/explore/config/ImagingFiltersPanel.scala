@@ -158,14 +158,13 @@ object ImagingFiltersPanel:
                       idPrefix = NonEmptyString.unsafeFrom(s"imgFilter$idx"),
                       forGridRow = true
                     ),
-                    props.readModeColumn.map: column =>
-                      <.span(ExploreStyles.ImagingFilterReadMode)(
-                        column.editor(
-                          imagingFilterView,
-                          props.etmLens.get(imagingFilterView.get),
-                          NonEmptyString.unsafeFrom(s"imgFilterReadMode$idx"),
-                          props.readonly
-                        )
+                    props.readModeColumn.map:
+                      _.cell(
+                        ExploreStyles.ImagingFilterReadMode,
+                        imagingFilterView,
+                        props.etmLens.get(imagingFilterView.get),
+                        NonEmptyString.unsafeFrom(s"imgFilterReadMode$idx"),
+                        props.readonly
                       )
                   )
               ),
