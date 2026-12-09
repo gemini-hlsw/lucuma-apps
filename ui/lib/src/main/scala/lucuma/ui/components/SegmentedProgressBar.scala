@@ -40,8 +40,7 @@ object SegmentedProgressBar
           .map: (label, index) =>
             <.div(
               ^.key := index,
-              SegmentedProgressBar.Section,
-              SegmentedProgressBar.OngoingSection.when(index === props.completed)
+              SegmentedProgressBar.Section
             )(
               <.div(SegmentedProgressBar.Value, ^.width := s"${percentage(index)}%"),
               <.div(SegmentedProgressBar.Label)(label)
@@ -49,8 +48,7 @@ object SegmentedProgressBar
           .toTagMod
       )
     ):
-  private val Bar: Css            = Css("lucuma-segmented-progress-bar")
-  private val Section: Css        = Css("p-progressbar p-component lucuma-segmented-progress-bar-section")
-  private val OngoingSection: Css = Css("lucuma-segmented-progress-bar-ongoing")
-  private val Value: Css          = Css("p-progressbar-value")
-  private val Label: Css          = Css("lucuma-segmented-progress-bar-label")
+  private val Bar: Css     = Css("lucuma-segmented-progress-bar")
+  private val Section: Css = Css("p-progressbar p-component lucuma-segmented-progress-bar-section")
+  private val Value: Css   = Css("p-progressbar-value")
+  private val Label: Css   = Css("lucuma-segmented-progress-bar-label")

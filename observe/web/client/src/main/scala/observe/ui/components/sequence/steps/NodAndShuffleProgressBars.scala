@@ -10,6 +10,7 @@ import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.util.TimeSpan
 import lucuma.react.common.*
 import lucuma.ui.components.SegmentedProgressBar
+import observe.model.ObserveStage
 import observe.model.SequenceStatus
 import observe.model.StepProgress
 import observe.model.dhs.ImageFileId
@@ -17,60 +18,108 @@ import observe.model.enums.NodAndShuffleStage
 import observe.ui.ObserveStyles
 
 /**
- * The progress of a step that nods and shuffles: one bar with a section for each cycle over
- * another with a section for each nod of the current cycle.
+ * The progress of a step that nods and shuffles: one bar with a section for each cycle over another
+ * with a section for each nod of the current cycle.
+ *
+ * @param cycles
+ *   the cycles of the step
+ * @param progress
+ *   the progress of the current nod, once the step reports it
  */
 case class NodAndShuffleProgressBars(
-  progress:       StepProgress.NodAndShuffle,
+  cycles:         Int,
+  progress:       Option[StepProgress.NodAndShuffle],
   sequenceStatus: SequenceStatus,
   fileIds:        Option[NonEmptyChain[ImageFileId]],
   isPausedInStep: Boolean
-) extends ReactFnProps(NodAndShuffleProgressBars):
-  private val nods: List[NodAndShuffleStage] = NodAndShuffleStage.NsSequence.toList
-
-  val nodLabels: List[String] = nods.map(_.symbol.name)
-
-  val cycles: Int = progress.sub.totalCycles.value
-
-  val cycleLabels: List[String] = List.tabulate(cycles)(index => (index + 1).toString)
-
-  val cycle: Int = progress.sub.cycle.value
-
-  val nod: Int = progress.sub.stageIndex.value
-
-  private val nodMicros: Long = progress.total.toMicroseconds
-
-  private val remainingNodMicros: Long = progress.remaining.toMicroseconds.max(0L).min(nodMicros)
-
-  /** How far the current nod is, from 0 to 1. */
-  val nodFraction: Double =
-    if nodMicros > 0 then (nodMicros - remainingNodMicros).toDouble / nodMicros else 0.0
-
-  /** How far the current cycle is, from 0 to 1. */
-  val cycleFraction: Double = (nod + nodFraction) / nods.length
-
-  /** What is left of the step: of this nod, of the cycle's other nods and of the other cycles. */
-  val remaining: TimeSpan =
-    val pendingNods: Long = (nods.length - 1 - nod) + nods.length.toLong * (cycles - 1 - cycle)
-    TimeSpan.unsafeFromMicroseconds(remainingNodMicros + nodMicros * pendingNods.max(0L))
+) extends ReactFnProps(NodAndShuffleProgressBars)
 
 object NodAndShuffleProgressBars
     extends ReactFnComponent[NodAndShuffleProgressBars](props =>
-      <.div(ObserveStyles.NodAndShuffleProgress)(
-        <.div(ObserveStyles.NodAndShuffleProgressLabel)(
+      props.progress.fold[VdomNode](
+        NodAndShuffleProgressBars.render(
+          props.cycles,
+          cycle = 0,
+          nod = 0,
+          nodFraction = 0.0,
           renderProgressLabel(
             props.fileIds,
-            props.remaining.some,
+            none,
             props.sequenceStatus.isStepInterruptRequested,
+            props.isPausedInStep,
+            ObserveStage.Preparing
+          )
+        )
+      ): progress =>
+        // Each nod counts down on its own, so the bars restart with it instead of running back.
+        React.Fragment.withKey(s"${progress.sub.cycle.value}-${progress.sub.stageIndex.value}")(
+          NodAndShuffleProgressBars
+            .NodProgress(progress, props.sequenceStatus, props.fileIds, props.isPausedInStep)
+        )
+    ):
+  private val Nods: List[NodAndShuffleStage] = NodAndShuffleStage.NsSequence.toList
+
+  private def render(
+    cycles:      Int,
+    cycle:       Int,
+    nod:         Int,
+    nodFraction: Double,
+    label:       String
+  ): VdomNode =
+    <.div(ObserveStyles.NodAndShuffleProgress)(
+      <.div(ObserveStyles.NodAndShuffleProgressLabel)(label),
+      <.div(ObserveStyles.NodAndShuffleProgressBars)(
+        <.span("Cycle"),
+        SegmentedProgressBar(
+          List.tabulate(cycles)(index => (index + 1).toString),
+          cycle,
+          (nod + nodFraction) / Nods.length
+        ),
+        <.span("Nod"),
+        SegmentedProgressBar(Nods.map(_.symbol.name), nod, nodFraction)
+      )
+    )
+
+  private case class NodProgress(
+    progress:       StepProgress.NodAndShuffle,
+    sequenceStatus: SequenceStatus,
+    fileIds:        Option[NonEmptyChain[ImageFileId]],
+    isPausedInStep: Boolean
+  ) extends ReactFnProps(NodProgress):
+    val cycles: Int = progress.sub.totalCycles.value
+    val cycle: Int  = progress.sub.cycle.value
+    val nod: Int    = progress.sub.stageIndex.value
+
+    val isStepInterruptRequested: Boolean = sequenceStatus.isStepInterruptRequested
+
+    val isStatic: Boolean =
+      isStepInterruptRequested || !sequenceStatus.isRunning ||
+        progress.stage =!= ObserveStage.Exposure || isPausedInStep
+
+    /** What is left of the step after this nod: the cycle's other nods and the other cycles. */
+    val afterNod: TimeSpan =
+      val pendingNods: Long = (Nods.length - 1 - nod) + Nods.length.toLong * (cycles - 1 - cycle)
+      TimeSpan.unsafeFromMicroseconds(progress.total.toMicroseconds * pendingNods.max(0L))
+
+  private object NodProgress
+      extends ReactFnComponent[NodProgress](props =>
+        for smooth <- SmoothRemaining.useSmoothRemaining(
+                        props.progress.total,
+                        props.progress.remaining.some,
+                        props.isStatic,
+                        props.isStepInterruptRequested
+                      )
+        yield render(
+          props.cycles,
+          props.cycle,
+          props.nod,
+          smooth.fraction,
+          renderProgressLabel(
+            props.fileIds,
+            (smooth.remaining +| props.afterNod).some,
+            props.isStepInterruptRequested,
             props.isPausedInStep,
             props.progress.stage
           )
-        ),
-        <.div(ObserveStyles.NodAndShuffleProgressBars)(
-          <.span("Cycle"),
-          SegmentedProgressBar(props.cycleLabels, props.cycle, props.cycleFraction),
-          <.span("Nod"),
-          SegmentedProgressBar(props.nodLabels, props.nod, props.nodFraction)
         )
       )
-    )

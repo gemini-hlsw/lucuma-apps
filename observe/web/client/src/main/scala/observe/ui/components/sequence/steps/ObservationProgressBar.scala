@@ -4,25 +4,17 @@
 package observe.ui.components.sequence.steps
 
 import cats.data.NonEmptyChain
-import cats.effect.IO
 import cats.syntax.all.*
-import crystal.react.*
-import crystal.react.hooks.*
-import japgolly.scalajs.react.*
-import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.model.Observation
 import lucuma.core.model.sequence.Step
 import lucuma.core.util.TimeSpan
 import lucuma.react.common.*
-import lucuma.react.primereact.ProgressBar
-import lucuma.ui.reusability.given
+import lucuma.ui.components.SegmentedProgressBar
 import observe.model.ObserveStage
 import observe.model.SequenceStatus
 import observe.model.StepProgress
 import observe.model.dhs.ImageFileId
 import observe.ui.ObserveStyles
-
-import scala.concurrent.duration.*
 
 /**
  * Component to wrap the progress bar
@@ -55,82 +47,26 @@ case class ObservationProgressBar(
 
 object ObservationProgressBar
     extends ReactFnComponent[ObservationProgressBar](props =>
-      val UpdatePeriodMicros: Long     = 50000 // Smoothing parameter
-      val UpdatePeriod: FiniteDuration = FiniteDuration(UpdatePeriodMicros, MICROSECONDS)
-      val UpdateTimeSpan: TimeSpan     = TimeSpan.unsafeFromMicroseconds(UpdatePeriodMicros)
-
-      for
-        remainingShown  <- useState(props.exposureTime)
-        // If less than remainingShown, we keep the shown value until this one catches up
-        remainingActual <- useRef(props.exposureTime)
-        // In case the instrument reports a larger remaining time than the maximum, we adjust it.
-        maxTime         <- useRef(props.exposureTime)
-        _               <- // Smoothing effect
-          useEffectStreamWithDeps(props.isStatic): isStatic =>
-            Option
-              .unless(isStatic):
-                fs2.Stream
-                  .awakeEvery[IO](UpdatePeriod)
-                  .evalMap: _ =>
-                    val newRemaining: TimeSpan = remainingActual.value -| UpdateTimeSpan
-                    val newMaxTime: TimeSpan   =
-                      if (remainingActual.value > maxTime.value) remainingActual.value
-                      else maxTime.value
-                    maxTime.setAsync(newMaxTime) >>
-                      remainingActual.setAsync(newRemaining) >>
-                      Option
-                        .when(newRemaining < remainingShown.value):
-                          remainingShown.setStateAsync(newRemaining)
-                        .orEmpty
-              .orEmpty
-        _               <-
-          useEffectWithDeps(props.progressRemainingTime):
-            _.map: progressRemainingTime =>
-              remainingActual.setAsync(progressRemainingTime) >>
-                Option
-                  .when(
-                    progressRemainingTime < remainingShown.value && !props.isStepInterruptRequested
-                  ):
-                    remainingShown.setStateAsync(progressRemainingTime)
-                  .orEmpty
-            .orEmpty
-      yield props.runningProgress.fold {
-        // Prime React's ProgressBar doesn't show a label when value is zero, so we render our own version.
-        <.div(ObserveStyles.Prime.EmptyProgressBar, ObserveStyles.ObservationStepProgressBar)(
-          <.div(ObserveStyles.Prime.EmptyProgressBarLabel)(
-            renderProgressLabel(
-              props.fileIds,
-              none,
-              props.isStepInterruptRequested,
-              props.isPausedInStep,
-              ObserveStage.Preparing
-            )
+      for smooth <- SmoothRemaining.useSmoothRemaining(
+                      props.exposureTime,
+                      props.progressRemainingTime,
+                      props.isStatic,
+                      props.isStepInterruptRequested
+                    )
+      yield
+        val label: String =
+          renderProgressLabel(
+            props.fileIds,
+            props.runningProgress.as(smooth.remaining),
+            props.isStepInterruptRequested,
+            props.isPausedInStep,
+            props.runningProgress.fold(ObserveStage.Preparing)(_.stage)
           )
-        )
-      } { runningProgress =>
-        val elapsedMicros: Long = (maxTime.value -| remainingShown.value).toMicroseconds
-        val progress: Double    = (elapsedMicros * 100.0) / maxTime.value.toMicroseconds
 
-        ProgressBar(
-          id = "progress",
-          value = progress,
-          clazz = ObserveStyles.ObservationStepProgressBar,
-          displayValueTemplate = _ =>
-            // This is a trick to be able to center when text fits, but align left when it doesn't, overflowing only to the right.
-            // Achieved by rendering the 3 divs inside a space-between flexbox.
-            React.Fragment(
-              <.div,
-              <.div(
-                renderProgressLabel(
-                  props.fileIds,
-                  remainingShown.value.some,
-                  props.isStepInterruptRequested,
-                  props.isPausedInStep,
-                  runningProgress.stage
-                )
-              ),
-              <.div
-            )
+        SegmentedProgressBar(
+          List(label),
+          completed = 0,
+          ongoing = props.runningProgress.foldMap(_ => smooth.fraction),
+          clazz = ObserveStyles.ObservationStepProgressBar
         )
-      }
     )

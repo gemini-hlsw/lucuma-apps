@@ -264,6 +264,9 @@ trait SequenceTableDefs[D] extends SequenceRowBuilder[D]:
                             subsystemOverrides = meta.executionState.subsystemOverrides,
                             exposureTime = exposureTime,
                             progress = meta.progress,
+                            nodAndShuffleCycles = meta.gmosNodAndShuffle
+                              .filter(_ => step.nodsAndShuffles)
+                              .map(_.shuffleCycles.value),
                             isPreview = isPreview
                           )
                       }

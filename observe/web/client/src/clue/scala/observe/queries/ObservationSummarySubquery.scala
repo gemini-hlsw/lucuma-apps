@@ -30,6 +30,10 @@ object ObservationSummarySubquery extends GraphQLSubquery.Typed[ObservationDB, O
             mask { name }
           }
           observingMode $BasicConfigurationSubquery
+          nodAndShuffleMode: observingMode {
+            gmosNorthLongSlit { nodAndShuffle { shuffleCycles } }
+            gmosSouthLongSlit { nodAndShuffle { shuffleCycles } }
+          }
           reference { label }
           workflow {
             value {

@@ -839,24 +839,9 @@ body {
   }
 }
 
-.p-progressbar {
-  &.observe-observation-progress-bar {
-    margin: 0;
-    flex-grow: 2;
-
-    .p-progressbar-value {
-      overflow: visible;
-      justify-content: flex-start;
-      transition: none; // Important for smooth progress bar animation.
-
-      .p-progressbar-label {
-        display: flex;
-        width: 100%;
-        justify-content: space-between;
-        font-weight: bold;
-      }
-    }
-  }
+.lucuma-segmented-progress-bar.observe-observation-progress-bar {
+  flex-grow: 2;
+  width: auto;
 }
 
 .observe-nod-and-shuffle-progress {
@@ -866,8 +851,21 @@ body {
   gap: 0.75em;
   min-width: 0;
 
+  // A fixed width, so the bars do not move as the text changes. Fits the longest label,
+  // "99:59 (5999 s) Remaining - Stopping...": reading out comes with no time left.
   .observe-nod-and-shuffle-progress-label {
+    flex: 0 0 33ch;
+    // A dark inset, as a readout: the track colour would read as an empty progress bar.
+    height: 100%;
+    border: 1px solid var(--gray-dark);
+    border-radius: var(--border-radius);
+    background: var(--color-background);
+    line-height: calc(1.5rem - 2px);
+    text-align: center;
+    overflow: hidden;
     font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
@@ -875,13 +873,20 @@ body {
   .observe-nod-and-shuffle-progress-bars {
     display: grid;
     grid-template-columns: auto 1fr;
-    grid-auto-rows: 13px;
+    // As tall as the bar of any other step, so the row and its buttons keep their size.
+    grid-template-rows: 1fr 1fr;
+    height: 1.5rem;
     gap: 2px 0.5em;
     flex-grow: 1;
     align-items: center;
     min-width: 0;
-    font-size: smaller;
+    // Two bars share the height of one, so their text is small enough to fit.
+    font-size: 0.65rem;
     line-height: 1;
+
+    .lucuma-segmented-progress-bar {
+      height: 100%;
+    }
   }
 }
 

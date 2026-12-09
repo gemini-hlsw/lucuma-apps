@@ -24,22 +24,24 @@ import observe.ui.model.ObservationRequests
 import observe.ui.model.enums.ClientMode
 
 case class StepProgressCell(
-  clientMode:         ClientMode,
-  instrument:         Instrument,
-  stepId:             Step.Id,
-  stepType:           StepTypeDisplay,
-  isFinished:         Boolean,
-  obsId:              Observation.Id,
-  requests:           ObservationRequests,
-  loadedStepId:       Option[Step.Id],
-  fileIds:            Option[NonEmptyChain[ImageFileId]],
-  sequenceStatus:     SequenceStatus,
-  isPausedInStep:     Boolean,
-  subsystemStatus:    Map[Subsystem, ActionStatus],
-  subsystemOverrides: SubsystemOverrides,
-  exposureTime:       TimeSpan,
-  progress:           Option[StepProgress],
-  isPreview:          Boolean
+  clientMode:          ClientMode,
+  instrument:          Instrument,
+  stepId:              Step.Id,
+  stepType:            StepTypeDisplay,
+  isFinished:          Boolean,
+  obsId:               Observation.Id,
+  requests:            ObservationRequests,
+  loadedStepId:        Option[Step.Id],
+  fileIds:             Option[NonEmptyChain[ImageFileId]],
+  sequenceStatus:      SequenceStatus,
+  isPausedInStep:      Boolean,
+  subsystemStatus:     Map[Subsystem, ActionStatus],
+  subsystemOverrides:  SubsystemOverrides,
+  exposureTime:        TimeSpan,
+  progress:            Option[StepProgress],
+  // The cycles of the step, if it nods and shuffles.
+  nodAndShuffleCycles: Option[Int],
+  isPreview:           Boolean
 ) extends ReactFnProps(StepProgressCell):
   // def stepSelected(i: Step.Id): Boolean =
   //   selectedStep.exists(_ === i) && !isPreview &&
@@ -56,7 +58,7 @@ case class StepProgressCell(
 
   private val isBias: Boolean = stepType === StepTypeDisplay.Bias
 
-  // Set once the step reports the progress of its nods; until then it shows as any other step.
+  // Set once the step reports the progress of its nods.
   private val nodAndShuffleProgress: Option[StepProgress.NodAndShuffle] =
     progress.flatMap(StepProgress.nodAndShuffle.getOption).filter(_.stepId === stepId)
 
@@ -162,7 +164,7 @@ object StepProgressCell
           EmptyVdom
         else if (props.isRunning)
           // props.nsStatus.fold[VdomNode] {
-          props.nodAndShuffleProgress.fold[VdomNode](
+          props.nodAndShuffleCycles.fold[VdomNode](
             ObservationProgressBar(
               props.obsId,
               props.stepId,
@@ -172,9 +174,10 @@ object StepProgressCell
               props.fileIds,
               props.isPausedInStep
             )
-          ): progress =>
+          ): cycles =>
             NodAndShuffleProgressBars(
-              progress,
+              cycles,
+              props.nodAndShuffleProgress,
               props.sequenceStatus,
               props.fileIds,
               props.isPausedInStep

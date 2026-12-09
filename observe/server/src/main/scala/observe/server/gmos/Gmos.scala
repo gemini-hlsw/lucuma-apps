@@ -117,8 +117,8 @@ abstract class Gmos[F[_]: {Temporal, Logger}, T <: GmosSite](
       .applyConfig(config)
       .as(ConfigResult(this))
 
-  override def calcObserveTime: TimeSpan =
-    config.dc.t /| config.ns.exposureDivider.value
+  // The exposure time of the detector configuration is already that of one nod.
+  override def calcObserveTime: TimeSpan = config.dc.t
 
   override def observeProgress(total: TimeSpan, elapsed: ElapsedTime): fs2.Stream[F, Progress] =
     controller.observeProgress(total, elapsed)
