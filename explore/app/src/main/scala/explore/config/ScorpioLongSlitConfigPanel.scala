@@ -23,6 +23,7 @@ import explore.model.ScorpioBlockTimeline
 import explore.model.enums.ExposureTimeModeType
 import explore.model.enums.WavelengthUnits
 import explore.model.inputCodecs
+import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.CalibrationRole
@@ -128,7 +129,8 @@ object ScorpioLongSlitConfigPanel
                   id = "scorpio-fpu".refined,
                   value = fpuView,
                   label = "FPU",
-                  disabled = readonly
+                  disabled = readonly,
+                  modifiers = List(testId := "explore-scorpio-fpu")
                 ),
                 FormInputTextView(
                   id = "scorpio-repeats".refined,

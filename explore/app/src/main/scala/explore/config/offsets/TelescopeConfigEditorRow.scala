@@ -7,6 +7,7 @@ import cats.syntax.all.*
 import crystal.react.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.Icons
+import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.StepGuideState
@@ -63,7 +64,7 @@ object TelescopeConfigEditorRow
             TelescopeConfigEditorStyles.ToggleButton,
           checked = guiding.get === StepGuideState.Enabled,
           onChange = b => guiding.set(StepGuideState.fromBoolean(b))
-        ).mini.compact,
+        ).mini.compact.withMods(testId := "explore-offsets-guiding"),
         Button(
           icon = Icons.Trash.addClass(
             TelescopeConfigEditorStyles.RemoveOffsetHidden.when_(props.isRemoveHidden)
@@ -73,6 +74,6 @@ object TelescopeConfigEditorRow
           text = true,
           clazz = LucumaPrimeStyles.FormField,
           onClick = props.remove
-        ).mini.compact
+        ).mini.compact.withMods(testId := "explore-offsets-remove")
       )
     )

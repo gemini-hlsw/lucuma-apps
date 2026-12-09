@@ -7,6 +7,7 @@ import cats.data.NonEmptyList
 import cats.syntax.all.*
 import crystal.react.*
 import explore.Icons
+import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.model.sequence.TelescopeConfigSpec
@@ -90,6 +91,7 @@ object TelescopeConfigsEditor
                   val idx = item.index.toInt
                   <.div(TelescopeConfigEditorStyles.ListItem)(
                     ^.key                                    := s"${props.idPrefix}-row-$idx",
+                    testId                                   := "explore-offsets-row",
                     VdomAttr(TelescopeConfigsEditor.RowAttr) := idx
                   )(
                     <.label(^.htmlFor := s"${props.idPrefix}-$idx-p", ^.minWidth := labelWidth)(
@@ -121,7 +123,7 @@ object TelescopeConfigsEditor
             onClick = scrollToEnd.set(true) >> props.telescopeConfigs.mod(
               _.append(TelescopeConfigSpec.Default)
             )
-          ).mini.compact
+          ).mini.compact.withMods(testId := "explore-offsets-add")
         )
     ):
   private val VisibleRows: Int       = 8

@@ -10,6 +10,7 @@ import crystal.react.hooks.*
 import explore.Icons
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
+import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.react.common.ReactFnComponent
@@ -51,6 +52,7 @@ object AdvancedConfigButtons
                   onClick =
                     props.sequenceChanged *> revertConfig.switching(reverting.async).runAsync
                 ).compact.small
+                  .withMods(testId := "explore-config-revert-configuration")
                   .unless(props.isCustomized)
               .whenDefined,
             Button(
@@ -60,6 +62,7 @@ object AdvancedConfigButtons
               onClick = props.sequenceChanged *> props.editState.set(ConfigEditState.View) >>
                 props.revertCustomizations
             ).compact.small
+              .withMods(testId := "explore-config-revert-customizations")
               .when(props.isCustomized),
             Button(
               label = "Customize",
