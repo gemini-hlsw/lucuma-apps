@@ -7,6 +7,7 @@ import cats.data.NonEmptyList
 import crystal.react.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.components.ui.ExploreStyles
+import explore.model.display.given
 import explore.model.inputCodecs
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
@@ -144,7 +145,7 @@ object TelescopeConfigGeneratorEditor
               FormEnumDropdownView(
                 id = fieldId("fixed-grid-shape"),
                 label = "Shape:",
-                value = grid.zoom(FixedGridLayout.fromFixedGrid),
+                value = grid.zoom(OffsetGenerator.FixedGrid.shape),
                 disabled = props.readonly
               ),
               FormInputTextView(

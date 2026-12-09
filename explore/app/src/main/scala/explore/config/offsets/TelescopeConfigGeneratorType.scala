@@ -79,7 +79,7 @@ object TelescopeConfigGeneratorType:
       case Some(TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.Random(_, _)))  =>
         TelescopeConfigGeneratorType.Random
       case Some(
-            TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.FixedGrid(_, _, _, _, _))
+            TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.FixedGrid(_, _, _, _))
           ) =>
         TelescopeConfigGeneratorType.FixedGrid
 

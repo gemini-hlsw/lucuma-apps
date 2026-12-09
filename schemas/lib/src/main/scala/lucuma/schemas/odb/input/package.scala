@@ -697,15 +697,14 @@ extension (tcg: TelescopeConfigGenerator)
           UniformTelescopeConfigGeneratorInput(cornerA.toInput, cornerB.toInput).assign
         )
       case TelescopeConfigGenerator.FromOffsetGenerator(
-            OffsetGenerator.FixedGrid(shape, stepP, stepQ, center, includeCenter)
+            OffsetGenerator.FixedGrid(shape, stepP, stepQ, center)
           ) =>
         TelescopeConfigGeneratorInput(fixedGrid =
           FixedGridTelescopeConfigGeneratorInput(
             shape,
             stepP.toInput,
             stepQ.toInput,
-            center.toInput.assign,
-            includeCenter.assign
+            center.toInput.assign
           ).assign
         )
       case _                                                                                  =>
