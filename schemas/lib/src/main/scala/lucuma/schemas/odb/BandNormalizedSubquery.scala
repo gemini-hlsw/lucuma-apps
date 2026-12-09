@@ -13,16 +13,18 @@ import lucuma.schemas.ObservationDB
 
 // The shared selection is validated against every concrete root type the subclasses use.
 @GraphQLType("BandNormalizedIntegrated", "BandNormalizedSurface")
-class BandNormalizedSubquery[T](using
+class BandNormalizedSubquery[T](brightnessSubquery: BandBrightnessSubquery[T])(using
   Decoder[SpectralDefinition.BandNormalized[T]]
 ) extends GraphQLSubquery.Typed[ObservationDB, SpectralDefinition.BandNormalized[T]]:
   override val subquery = gql"""
         {
           sed $UnnormalizedSEDSubquery
-          brightnesses $BandBrightnessIntegratedSubquery
+          brightnesses $brightnessSubquery
         }
       """
 
-object BandNormalizedIntegratedSubquery extends BandNormalizedSubquery[Integrated]
+object BandNormalizedIntegratedSubquery
+    extends BandNormalizedSubquery[Integrated](BandBrightnessIntegratedSubquery)
 
-object BandNormalizedSurfaceSubquery extends BandNormalizedSubquery[Surface]
+object BandNormalizedSurfaceSubquery
+    extends BandNormalizedSubquery[Surface](BandBrightnessSurfaceSubquery)
