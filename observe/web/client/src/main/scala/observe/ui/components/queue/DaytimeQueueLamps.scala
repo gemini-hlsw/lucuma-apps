@@ -23,7 +23,7 @@ case class DaytimeQueueLamps(lampsOffIn: Option[TimeSpan], lampsOffError: Option
 object DaytimeQueueLamps
     extends ReactFnComponent[DaytimeQueueLamps](props =>
       for
-        ctx      <- useGivenContext(AppContext)
+        _        <- useGivenContext(AppContext)
         queueApi <- useContext(DaytimeQueueApi.ctx)
       yield React.Fragment(
         props.lampsOffIn.map: lampsOffIn =>

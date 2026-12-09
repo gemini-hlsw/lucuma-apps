@@ -60,7 +60,7 @@ object SeqControlButtons
         TooltipOptions(position = Tooltip.Position.Top, showDelay = 100, showOnDisabled = true)
 
       for
-        ctx         <- useGivenContext(AppContext)
+        _           <- useGivenContext(AppContext)
         sequenceApi <- useContext(SequenceApi.ctx)
       yield <.div(ObserveStyles.SeqControlButtons)(
         Button(

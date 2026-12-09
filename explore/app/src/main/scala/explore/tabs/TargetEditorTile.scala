@@ -64,7 +64,7 @@ final case class SingleTargetEditorTile(
 object SingleTargetEditorTile
     extends TileComponent[SingleTargetEditorTile]((props, _) =>
       for
-        ctx       <- useGivenContext(AppContext)
+        _         <- useGivenContext(AppContext)
         // There is no observation here, so this is always the fallback time.
         obsTime   <- useMemo(())(_ => obsTimeOrDefault(none))
         positions <- useObsPositions(

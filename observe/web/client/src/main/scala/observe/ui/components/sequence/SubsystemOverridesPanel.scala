@@ -38,7 +38,7 @@ case class SubsystemOverridesPanel(
 object SubsystemOverridesPanel
     extends ReactFnComponent[SubsystemOverridesPanel](props =>
       for
-        ctx       <- useGivenContext(AppContext)
+        _         <- useGivenContext(AppContext)
         configApi <- useContext(ConfigApi.ctx)
       yield
         def renderToggle(

@@ -40,7 +40,7 @@ case class ConfigPanel(
 object ConfigPanel
     extends ReactFnComponent[ConfigPanel](props =>
       for
-        ctx       <- useGivenContext(AppContext)
+        _         <- useGivenContext(AppContext)
         configApi <- useContext(ConfigApi.ctx)
       yield
         val iq: View[Option[ImageQuality]] =

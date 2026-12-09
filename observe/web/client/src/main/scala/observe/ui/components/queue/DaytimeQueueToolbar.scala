@@ -57,7 +57,7 @@ object DaytimeQueueToolbar
           case QueueDispatchState.Halted  => Tag.Severity.Warning.some
 
       for
-        ctx      <- useGivenContext(AppContext)
+        _        <- useGivenContext(AppContext)
         queueApi <- useContext(DaytimeQueueApi.ctx)
       yield
         val queue: DaytimeQueue = props.queue

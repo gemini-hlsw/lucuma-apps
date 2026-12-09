@@ -205,7 +205,7 @@ object ObsBadge:
 
   private val component = ScalaFnComponent[Props]: props =>
     for
-      ctx     <- useGivenContext(AppContext)
+      _       <- useGivenContext(AppContext)
       menuRef <- usePopupMenuRef
     yield
       val obs    = props.obs

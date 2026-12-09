@@ -103,7 +103,7 @@ object SubsystemControls
       //       .unless_(e.altKey || e.button === StepsTable.MiddleButton)
 
       for
-        ctx         <- useGivenContext(AppContext)
+        _           <- useGivenContext(AppContext)
         sequenceApi <- useContext(SequenceApi.ctx)
       yield <.div(
         ObserveStyles.ConfigButtonStrip

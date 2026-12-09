@@ -65,7 +65,7 @@ private def renderCheck(check: UserPrompt.SeqCheck): VdomNode =
 object ChecksOverrideDialog
     extends ReactFnComponent[ChecksOverrideDialog](props =>
       for
-        ctx         <- useGivenContext(AppContext)
+        _           <- useGivenContext(AppContext)
         sequenceApi <- useContext(SequenceApi.ctx)
       yield
         val current: Option[UserPrompt.ChecksOverride] = props.prompts.get.headOption

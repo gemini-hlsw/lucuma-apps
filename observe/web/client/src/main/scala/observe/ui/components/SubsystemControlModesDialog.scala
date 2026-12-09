@@ -46,7 +46,7 @@ case class SubsystemControlModesDialog(
 object SubsystemControlModesDialog
     extends ReactFnComponent[SubsystemControlModesDialog](props =>
       for
-        ctx       <- useGivenContext(AppContext)
+        _         <- useGivenContext(AppContext)
         configApi <- useContext(ConfigApi.ctx)
         edited    <- useStateView(props.clientConfig.savedSubsystemControlModes)
         // Reset the local copy whenever the saved configuration changes.

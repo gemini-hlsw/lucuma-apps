@@ -87,7 +87,7 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
     ScalaFnComponent[Props]: props =>
       for
         resize                        <- useResizeDetector
-        ctx                           <- useGivenContext(AppContext)
+        _                             <- useGivenContext(AppContext)
         sequenceApi                   <- useContext(SequenceApi.ctx)
         visitsData                    <-
           useMemo(

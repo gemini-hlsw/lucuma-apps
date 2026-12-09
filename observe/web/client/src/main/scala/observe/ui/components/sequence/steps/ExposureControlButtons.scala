@@ -53,7 +53,7 @@ case class ExposureControlButtons(
 object ExposureControlButtons
     extends ReactFnComponent[ExposureControlButtons](props =>
       for
-        ctx         <- useGivenContext(AppContext)
+        _           <- useGivenContext(AppContext)
         sequenceApi <- useContext(SequenceApi.ctx)
       yield
         // val pauseGracefullyIcon: VdomNode =
