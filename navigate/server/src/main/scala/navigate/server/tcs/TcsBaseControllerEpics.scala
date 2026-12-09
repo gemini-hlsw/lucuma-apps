@@ -431,7 +431,11 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
             setTarget(Getter[TcsCommands[F], TargetCommand[F, TcsCommands[F]]](_.pwfs2TargetCmd),
                       o.target
             )
-              .compose[TcsCommands[F]](_.pwfs2Wavel.wavelength(pwfs2Filter.wavel))
+              .compose[TcsCommands[F]](
+                _.pwfs2Wavel.wavelength(
+                  config.altair.fold(pwfs2Filter.wavel)(_ => AowfsWavelength)
+                )
+              )
               .compose(
                 setProbeTracking(Getter[TcsCommands[F], ProbeTrackingCommand[F, TcsCommands[F]]](
                                    _.pwfs2ProbeTrackingCommand
@@ -1477,6 +1481,13 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   // Time to wait after selecting the OIWFS in the AG Sequencer, to let the values propagate to TCS.
   private val OiwfsSelectionDelay: Duration = 1500.milliseconds
+
+  /**
+   * The wavelength for the AO guide star is not a filter of PWFS2, it is a fixed one. It is the one
+   * of the GAOS entry in TCC's default_components.xml.MK (0.70 microns).
+   */
+  private val AowfsWavelength: Wavelength =
+    Wavelength.decimalMicrometers.getOption(BigDecimal("0.70")).get
 
   /**
    * Whether the M1 figure saved for non AO observations must be restored: only if the slew option

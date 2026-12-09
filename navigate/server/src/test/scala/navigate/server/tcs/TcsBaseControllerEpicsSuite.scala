@@ -525,6 +525,8 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       // The light goes through the AO system
       assertEquals(tcs.aoFoldMech.position.value, "IN".some)
       assertEquals(tcs.pwfs2Target.objectName.value, "aoStar".some)
+      // The wavelength of the AO star is the fixed one of TCC (GAOS), not the one of a PWFS2 filter
+      assertEquals(tcs.wavelPwfs2.value.flatMap(_.toDoubleOption), 0.7.some)
       assertEquals(
         tcs.pwfs2Tracking.nodAchopA.value.flatMap(Enumerated[BinaryOnOff].fromTag),
         BinaryOnOff.On.some
