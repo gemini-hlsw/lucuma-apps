@@ -4,14 +4,19 @@
 package lucuma.ui.sequence
 
 import cats.syntax.all.*
+import lucuma.core.enums.ObserveClass
 import lucuma.core.enums.SequenceType
 import lucuma.core.model.sequence.Atom
 import lucuma.core.model.sequence.Step
+import lucuma.core.model.sequence.StepConfig
 import lucuma.core.model.sequence.arb.ArbStep.given
 import lucuma.core.model.sequence.ghost.GhostDynamicConfig
 import lucuma.core.model.sequence.ghost.arb.ArbGhostDynamicConfig.given
+import lucuma.core.model.sequence.gmos
+import lucuma.core.model.sequence.gmos.arb.ArbDynamicConfig.given
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
 import lucuma.core.model.sequence.igrins2.arb.ArbIgrins2DynamicConfig.given
+import lucuma.react.table.ColumnId
 import munit.FunSuite
 import org.scalacheck.Arbitrary
 import org.scalacheck.Arbitrary.arbitrary
@@ -36,7 +41,10 @@ final class SequenceRowSuite extends FunSuite:
       assertEquals(r.gratingName, none)
       assertEquals(r.filterName, none)
     assertEquals(
-      SequenceColumns.emptyColumns(List(row[GhostDynamicConfig], row[Igrins2DynamicConfig])),
+      SequenceColumns.emptyColumns(
+        List(row[GhostDynamicConfig], row[Igrins2DynamicConfig]),
+        isNodAndShuffle = true
+      ),
       Set(
         SequenceColumns.WavelengthColumnId,
         SequenceColumns.FPUColumnId,
@@ -44,3 +52,29 @@ final class SequenceRowSuite extends FunSuite:
         SequenceColumns.FilterColumnId
       )
     )
+
+  test("the nod B columns show only for nod & shuffle sequences"):
+    val nodBColumns: Set[ColumnId] =
+      Set(SequenceColumns.NodBPColumnId, SequenceColumns.NodBQColumnId)
+    assertEquals(SequenceColumns.emptyColumns(Nil, isNodAndShuffle = false), nodBColumns)
+    assertEquals(SequenceColumns.emptyColumns(Nil, isNodAndShuffle = true), Set.empty[ColumnId])
+
+  private def gmosRow(
+    stepConfig:   StepConfig,
+    observeClass: ObserveClass
+  ): SequenceRow[gmos.DynamicConfig.GmosNorth] =
+    SequenceRow.FutureStep(
+      arbitrary[Step[gmos.DynamicConfig.GmosNorth]].sample.get
+        .copy(stepConfig = stepConfig, observeClass = observeClass),
+      Atom.Id.fromUuid(new UUID(0L, 1L)),
+      none,
+      none,
+      none,
+      SequenceType.Science
+    )
+
+  test("science and dark steps nod and shuffle, acquisition steps do not"):
+    assert(gmosRow(StepConfig.Science, ObserveClass.Science).nodsAndShuffles)
+    assert(gmosRow(StepConfig.Dark, ObserveClass.NightCal).nodsAndShuffles)
+    assert(!gmosRow(StepConfig.Science, ObserveClass.Acquisition).nodsAndShuffles)
+    assert(!gmosRow(StepConfig.Bias, ObserveClass.DayCal).nodsAndShuffles)

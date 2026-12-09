@@ -116,11 +116,13 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
             editContexts.science.resolvedSequence
           )
         emptyColumnIds                <-
-          useMemo((visits, props.acquisitionRows, props.scienceRows)):
-            (visits, acquisition, science) =>
-              SequenceColumns.emptyColumns(
-                visits.value.flatMap(_.stepRows.map(_.step)) ++ acquisition ++ science
-              )
+          useMemo(
+            (visits, props.acquisitionRows, props.scienceRows, props.gmosNodAndShuffle.isDefined)
+          ): (visits, acquisition, science, isNodAndShuffle) =>
+            SequenceColumns.emptyColumns(
+              visits.value.flatMap(_.stepRows.map(_.step)) ++ acquisition ++ science,
+              isNodAndShuffle
+            )
         cols                          <-
           useMemo(
             (props.clientMode,
@@ -250,7 +252,8 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
                   }
                 ),
                 props.ghostResolutionMode,
-                props.gnirsWellDepth
+                props.gnirsWellDepth,
+                props.gmosNodAndShuffle
               )
             )
         _                             <- useEditColumnsCollapse(dynTable, editContexts.isEditing)

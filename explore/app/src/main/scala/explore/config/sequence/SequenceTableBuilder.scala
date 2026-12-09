@@ -22,6 +22,7 @@ import lucuma.core.enums.GnirsWellDepth
 import lucuma.core.enums.Instrument
 import lucuma.core.model.Attachment
 import lucuma.core.model.sequence.Dataset
+import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import lucuma.react.SizePx
 import lucuma.react.resizeDetector.hooks.*
 import lucuma.react.syntax.*
@@ -68,7 +69,8 @@ private trait SequenceTableBuilder[S, D: Eq](instrument: Instrument)
     getMaskName:                      Attachment.Id => Option[NonEmptyString],
     override val wavelengthFormat:    SequenceWavelengthFormat,
     override val ghostResolutionMode: Option[GhostResolutionMode],
-    override val gnirsWellDepth:      Option[GnirsWellDepth]
+    override val gnirsWellDepth:      Option[GnirsWellDepth],
+    override val gmosNodAndShuffle:   Option[GmosNodAndShuffle]
   ) extends SequenceTableMeta[D]:
     override def maskName(attachmentId: Attachment.Id): Option[NonEmptyString] =
       getMaskName(attachmentId)
@@ -157,10 +159,12 @@ private trait SequenceTableBuilder[S, D: Eq](instrument: Instrument)
         // Built from the saved sequence, so columns don't come and go while editing.
         savedRows                      = props.buildRows(props.acquisition.get, props.science.get)
         emptyColumnIds                <-
-          useMemo((visitsData, savedRows._1, savedRows._2)): (visitsData, acquisition, science) =>
-            SequenceColumns.emptyColumns(
-              visitsData.value._1.flatMap(_.stepRows.map(_.step)) ++ acquisition ++ science
-            )
+          useMemo((visitsData, savedRows._1, savedRows._2, props.gmosNodAndShuffle.isDefined)):
+            (visitsData, acquisition, science, isNodAndShuffle) =>
+              SequenceColumns.emptyColumns(
+                visitsData.value._1.flatMap(_.stepRows.map(_.step)) ++ acquisition ++ science,
+                isNodAndShuffle
+              )
         cols                          <- useMemo((props.columnProfile, emptyColumnIds)): (columnProfile, emptyColumnIds) =>
                                            import ctx.given
                                            dynTable.setInitialColWidths(
@@ -229,7 +233,8 @@ private trait SequenceTableBuilder[S, D: Eq](instrument: Instrument)
                 props.maskName,
                 props.wavelengthUnits.toSequenceWavelengthFormat,
                 props.ghostResolutionMode,
-                props.gnirsWellDepth
+                props.gnirsWellDepth,
+                props.gmosNodAndShuffle
               )
             )
         _                             <- useEditColumnsCollapse(dynTable, editContexts.isEditing)

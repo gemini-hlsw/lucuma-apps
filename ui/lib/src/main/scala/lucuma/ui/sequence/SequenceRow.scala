@@ -29,6 +29,7 @@ import lucuma.core.model.sequence.flamingos2.Flamingos2FpuMask
 import lucuma.core.model.sequence.ghost.GhostDetector
 import lucuma.core.model.sequence.ghost.GhostDynamicConfig
 import lucuma.core.model.sequence.gmos.GmosFpuMask
+import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import lucuma.core.model.sequence.gnirs.GnirsAcquisitionMirrorMode
 import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
@@ -65,6 +66,7 @@ sealed trait SequenceRow[+D]:
   def signalToNoise: Option[SignalToNoiseValue]
   def peakPixel: Option[PeakPixel]
   def sequenceType: Option[SequenceType]
+  def observeClass: Option[ObserveClass]
 
   lazy val rowId: RowId = RowId:
     id match
@@ -92,6 +94,10 @@ sealed trait SequenceRow[+D]:
   lazy val gcal: Option[StepConfig.Gcal] = stepConfig.flatMap(sc => StepConfig.gcal.getOption(sc))
 
   lazy val offset: Option[Offset] = telescopeConfig.map(_.offset)
+
+  /** Whether the step nods and shuffles, when its sequence does. */
+  lazy val nodsAndShuffles: Boolean =
+    stepConfig.exists(config => observeClass.exists(GmosNodAndShuffle.appliesTo(config, _)))
 
   lazy val guiding: Option[StepGuideState] = telescopeConfig.map(_.guiding)
   lazy val hasGuiding: Boolean             = guiding.contains_(StepGuideState.Enabled)
@@ -288,6 +294,7 @@ object SequenceRow:
     val stepConfig       = step.stepConfig.some
     val telescopeConfig  = step.telescopeConfig.some
     val sequenceType     = seqType.some
+    val observeClass     = step.observeClass.some
     val breakpoint       = step.breakpoint
     val isFinished       = false
     val stepEstimate     = step.estimate.some
@@ -348,6 +355,7 @@ object SequenceRow:
       val stepConfig       = none
       val telescopeConfig  = none
       val sequenceType     = none
+      val observeClass     = none
       export visit.{effectiveTime, id => visitId, interval}
 
     object ExecutedVisit:
@@ -366,6 +374,7 @@ object SequenceRow:
       val sequenceType     = stepRecord.observeClass match
         case ObserveClass.Acquisition => SequenceType.Acquisition.some
         case _                        => SequenceType.Science.some
+      val observeClass     = stepRecord.observeClass.some
       export stepRecord.{datasets, executionState, id => stepId, interval, qaState}
 
     object ExecutedStep:

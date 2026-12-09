@@ -47,6 +47,8 @@ final case class GmosNorthSpectroscopySequenceTable(
   override def maskName(attachmentId: Attachment.Id) =
     attachments.get(attachmentId).flatMap(_.maskName)
 
+  override def gmosNodAndShuffle = staticConfig.nodAndShuffle
+
 object GmosNorthSpectroscopySequenceTable
     extends SequenceTableBuilder[gmos.StaticConfig.GmosNorth, gmos.DynamicConfig.GmosNorth](
       Instrument.GmosNorth

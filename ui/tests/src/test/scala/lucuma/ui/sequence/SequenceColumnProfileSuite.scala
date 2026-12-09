@@ -54,7 +54,7 @@ final class SequenceColumnProfileSuite extends FunSuite:
   test("calibrations hide offsets"):
     assertEquals(
       hiddenColumns(calibration.copy(hasItc = true)),
-      Set(PColumnId, QColumnId)
+      Set(PColumnId, QColumnId, NodBPColumnId, NodBQColumnId)
     )
 
   test("no ITC hides S/N and peak in any kind"):
@@ -69,5 +69,5 @@ final class SequenceColumnProfileSuite extends FunSuite:
     )
     assertEquals(
       hiddenColumns(calibration),
-      Set(PColumnId, QColumnId, SNColumnId, PeakColumnId)
+      Set(PColumnId, QColumnId, NodBPColumnId, NodBQColumnId, SNColumnId, PeakColumnId)
     )
