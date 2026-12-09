@@ -37,6 +37,7 @@ import lucuma.core.geom.jts.JtsShapeInterpreter
 import lucuma.core.geom.wasm.WasmGeometry
 import lucuma.core.model.Program
 import lucuma.horizons.HorizonsClient
+import lucuma.react.primereact.Toast
 import lucuma.react.primereact.ToastRef
 import lucuma.schemas.ObservationDB
 import lucuma.ui.otel.OtelSdk
@@ -236,7 +237,10 @@ object AppContext extends GivenContext[AppContext[IO]]:
       config.environment,
       config.odbRestURI,
       broadcastChannel,
-      null, // toastRef will be completed later in RootComponent
+      ToastRef(
+        japgolly.scalajs.react.Ref
+          .toJsComponentWithMountedFacade[Toast.ToastProps, Null, Toast.Facade]
+      ),
       resetProgramCacheTopic,
       odbReconnectionsTopic,
       loadProgress,
