@@ -1362,6 +1362,10 @@ class NavigateMappingsSuite extends CatsEffectSuite {
           |       parked
           |       follow
           |     }
+          |     altair {
+          |       parked
+          |       follow
+          |     }
           |     enclosure {
           |       domeEnabled
           |       domeMode
@@ -1423,6 +1427,10 @@ class NavigateMappingsSuite extends CatsEffectSuite {
           |       parked
           |       follow
           |     }
+          |     altair {
+          |       parked
+          |       follow
+          |     }
           |     enclosure {
           |       domeEnabled
           |       domeMode
@@ -1481,6 +1489,10 @@ class NavigateMappingsSuite extends CatsEffectSuite {
           |       follow
           |     }
           |     oiwfs {
+          |       parked
+          |       follow
+          |     }
+          |     altair {
           |       parked
           |       follow
           |     }
@@ -1586,6 +1598,7 @@ class NavigateMappingsSuite extends CatsEffectSuite {
         MechSystemState(Parked, NotFollowing),
         MechSystemState(Parked, NotFollowing),
         MechSystemState(NotParked, Following),
+        MechSystemState(NotParked, Following),
         EnclosureState.default
       ),
       TelescopeState(
@@ -1595,6 +1608,7 @@ class NavigateMappingsSuite extends CatsEffectSuite {
         MechSystemState(Parked, NotFollowing),
         MechSystemState(Parked, NotFollowing),
         MechSystemState(Parked, NotFollowing),
+        MechSystemState(Parked, NotFollowing),
         EnclosureState.default
       ),
       TelescopeState(
@@ -1603,6 +1617,7 @@ class NavigateMappingsSuite extends CatsEffectSuite {
         MechSystemState(NotParked, Following),
         MechSystemState(Parked, NotFollowing),
         MechSystemState(Parked, NotFollowing),
+        MechSystemState(NotParked, Following),
         MechSystemState(NotParked, Following),
         EnclosureState.default
       )
@@ -1638,6 +1653,10 @@ class NavigateMappingsSuite extends CatsEffectSuite {
             |       follow
             |     }
             |     oiwfs {
+            |       parked
+            |       follow
+            |     }
+            |     altair {
             |       parked
             |       follow
             |     }
@@ -3944,6 +3963,7 @@ object NavigateMappingsTest {
       p1   <- h.downField("pwfs1").as[MechSystemState]
       p2   <- h.downField("pwfs2").as[MechSystemState]
       oi   <- h.downField("oiwfs").as[MechSystemState]
+      ao   <- h.downField("altair").as[MechSystemState]
       encl <- h.downField("enclosure").as[EnclosureState]
     } yield TelescopeState(
       mnt,
@@ -3952,6 +3972,7 @@ object NavigateMappingsTest {
       p1,
       p2,
       oi,
+      ao,
       encl
     )
 

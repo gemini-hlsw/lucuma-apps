@@ -141,6 +141,7 @@ package object encoder {
       "pwfs1"     -> s.pwfs1.asJson,
       "pwfs2"     -> s.pwfs2.asJson,
       "oiwfs"     -> s.oiwfs.asJson,
+      "altair"    -> s.altair.asJson,
       "enclosure" -> s.enclosure.asJson
     )
 

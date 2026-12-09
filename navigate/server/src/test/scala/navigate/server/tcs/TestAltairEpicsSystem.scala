@@ -11,6 +11,8 @@ import monocle.Focus
 import navigate.epics.VerifiedEpics
 import navigate.epics.VerifiedEpics.VerifiedEpics
 import navigate.model.enums.AltairBeamSplitter
+import navigate.model.enums.FollowStatus
+import navigate.model.enums.ParkStatus
 import navigate.server.ApplyCommandResult
 import navigate.server.acm.CarState
 
@@ -32,6 +34,8 @@ object TestAltairEpicsSystem {
     busy:            Boolean,
     matrixPrepState: CarState,
     matrixPrepMess:  String,
+    follow:          FollowStatus,
+    parked:          ParkStatus,
     useLaserWfs:     Option[Boolean],
     initWfs:         Option[Boolean],
     beamSplitter:    Option[AltairBeamSplitter],
@@ -50,6 +54,8 @@ object TestAltairEpicsSystem {
     busy = false,
     matrixPrepState = CarState.IDLE,
     matrixPrepMess = "",
+    follow = FollowStatus.NotFollowing,
+    parked = ParkStatus.Parked,
     useLaserWfs = none,
     initWfs = none,
     beamSplitter = none,
@@ -88,6 +94,10 @@ object TestAltairEpicsSystem {
             VerifiedEpics.liftF(s.get.map(_.matrixPrepState))
           override def matrixPreparationMessage: VerifiedEpics[F, F, String] =
             VerifiedEpics.liftF(s.get.map(_.matrixPrepMess))
+          override def follow: VerifiedEpics[F, F, FollowStatus]             =
+            VerifiedEpics.liftF(s.get.map(_.follow))
+          override def parked: VerifiedEpics[F, F, ParkStatus]               =
+            VerifiedEpics.liftF(s.get.map(_.parked))
         }
 
       override val commands: AltairEpicsSystem.AltairCommands[F] =

@@ -99,10 +99,12 @@ import navigate.model.enums.AcNdFilter
 import navigate.model.enums.CentralBafflePosition
 import navigate.model.enums.DeployableBafflePosition
 import navigate.model.enums.DomeMode
+import navigate.model.enums.FollowStatus
 import navigate.model.enums.FollowStatus.Following
 import navigate.model.enums.FollowStatus.NotFollowing
 import navigate.model.enums.LightSink
 import navigate.model.enums.OiwfsWavelength
+import navigate.model.enums.ParkStatus
 import navigate.model.enums.ParkStatus.NotParked
 import navigate.model.enums.ParkStatus.Parked
 import navigate.model.enums.PwfsFieldStop
@@ -1756,6 +1758,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       pwfs1 = MechSystemState(Parked, NotFollowing),
       pwfs2 = MechSystemState(Parked, NotFollowing),
       oiwfs = MechSystemState(NotParked, Following),
+      altair = MechSystemState(Parked, NotFollowing),
       enclosure = EnclosureState(DomeMode.MinVibration.some,
                                  ShutterMode.Tracking(Distance.fromBigDecimalMeters(1.5)).some,
                                  IntPercent.unsafeFrom(25),
@@ -1811,6 +1814,21 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       assert(r3.oiParked.connected)
       assert(r3.oiFollow.connected)
       assertEquals(s, testTelState)
+    }
+  }
+
+  epicsTest("Read the Altair state in the telescope state at GN") {
+    for {
+      (st, ctr) <- createController(Site.GN)
+      s0        <- ctr.getTelescopeState
+      _         <- st.altair.update(_.copy(parked = ParkStatus.NotParked, follow = FollowStatus.Following))
+      s1        <- ctr.getTelescopeState
+      _         <- st.altair.update(_.copy(parked = ParkStatus.Parked, follow = FollowStatus.NotFollowing))
+      s2        <- ctr.getTelescopeState
+    } yield {
+      assertEquals(s0.altair, MechSystemState(Parked, NotFollowing))
+      assertEquals(s1.altair, MechSystemState(NotParked, Following))
+      assertEquals(s2.altair, MechSystemState(Parked, NotFollowing))
     }
   }
 

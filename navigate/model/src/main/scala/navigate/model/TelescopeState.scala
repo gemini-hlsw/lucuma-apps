@@ -13,6 +13,7 @@ case class TelescopeState(
   pwfs1:     MechSystemState,
   pwfs2:     MechSystemState,
   oiwfs:     MechSystemState,
+  altair:    MechSystemState,
   enclosure: EnclosureState
 ) derives Eq
 
@@ -24,6 +25,7 @@ object TelescopeState {
     pwfs1 = MechSystemState.default,
     pwfs2 = MechSystemState.default,
     oiwfs = MechSystemState.default,
+    altair = MechSystemState.default,
     enclosure = EnclosureState.default
   )
 }
