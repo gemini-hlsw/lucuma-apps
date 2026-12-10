@@ -97,7 +97,9 @@ object ExposureControlButtons
                 icon = Icons.Pause,
                 tooltip = "Pause the current exposure",
                 tooltipOptions = DefaultTooltipOptions,
-                disabled = props.isLocked || props.isPausedInStep,
+                // Pausing now would replace the command waiting for the end of the cycle.
+                disabled =
+                  props.isLocked || props.isPausedInStep || props.pendingObserveCmd.isDefined,
                 onClickE = _.stopPropagationCB >> sequenceApi.pauseExposure(props.obsId).runAsync
               )
             case StopExposure | StopExposureImmediately   =>

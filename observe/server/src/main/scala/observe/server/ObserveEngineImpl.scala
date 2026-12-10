@@ -91,6 +91,11 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
 
   /** A failed step's actions still running keep their sequence loaded, or nothing would hold. */
   /** Why the state of an idle or failed sequence cannot be replaced yet, if it cannot. */
+  // A paused step, or one that does not nod and shuffle, stops at once even when asked to wait.
+  private def waitsForCycleEnd(step: LoadedStep[F]): Boolean =
+    step.stepGen.statusGen.isNodAndShuffle &&
+      !step.focus.execution.exists(_.state.runState.paused)
+
   private def stillRunningReason(seqData: SequenceData[F]): Option[String] =
     if ObserveEngine.hasActionsInFlight(seqData) then
       "an action of its previous step is still running".some
@@ -1254,19 +1259,18 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
     logInfoEvent(s"Sequence $obsId: Stop requested by ${user.displayName}") *>
       setObserver(obsId, user, observer) *>
       // A stop at the end of the cycle is told to the ODB when it happens, not when it is asked:
-      // the step goes on until then.
-      executeEngine
-        .offer(
-          Event.getState: engineState =>
-            EngineState
-              .atSequence(obsId)
-              .andThen(SequenceData.seq)
-              .getOption(engineState)
-              .flatMap(_.loadedStep)
-              .foldMap(step => Stream.eval(services.odb.stepStop(obsId, step.id)))
-              .as(Event.nullEvent)
-        )
-        .unlessA(graceful) *>
+      // the step goes on until then. Any other stop, graceful included, happens now.
+      executeEngine.offer(
+        Event.getState: engineState =>
+          EngineState
+            .atSequence(obsId)
+            .andThen(SequenceData.seq)
+            .getOption(engineState)
+            .flatMap(_.loadedStep)
+            .filterNot(step => graceful && waitsForCycleEnd(step))
+            .foldMap(step => Stream.eval(services.odb.stepStop(obsId, step.id)))
+            .as(Event.nullEvent)
+      ) *>
       executeEngine
         .offer(Event.modifyState(setObsCmd(obsId, StopGracefully)))
         .whenA(graceful) *>

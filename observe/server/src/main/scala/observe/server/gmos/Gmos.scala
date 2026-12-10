@@ -306,7 +306,8 @@ object Gmos {
 
   }
 
-  final case class GmosStatusGen(ns: NsConfig) extends StepStatusGen
+  final case class GmosStatusGen(ns: NsConfig) extends StepStatusGen:
+    override def isNodAndShuffle: Boolean = ns.nsState === NodAndShuffleState.NodShuffle
 
   def isNodAndShuffle[S <: StaticConfig](
     staticConfig: S,

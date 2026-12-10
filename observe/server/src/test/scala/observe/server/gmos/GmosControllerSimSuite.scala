@@ -16,6 +16,7 @@ import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import lucuma.core.model.sequence.gmos.StaticConfig
 import lucuma.core.util.TimeSpan
+import observe.model.ObserveStage
 import observe.model.dhs.ImageFileId
 import observe.server.CustomMasks
 import observe.server.InstrumentHandler.ElapsedTime
@@ -74,6 +75,21 @@ class GmosControllerSimSuite extends munit.CatsEffectSuite:
         _        <- gmos.applyConfig(config)
         progress <- firstProgress(gmos)
       yield assertEquals(nodOf(progress), (0, 0).some)
+
+  test("the first nod counts down its exposure"):
+    TestControl.executeEmbed:
+      for
+        gmos     <- GmosControllerSim.north[IO]
+        _        <- gmos.applyConfig(config)
+        progress <- gmos
+                      .observeProgress(nodExposure, ElapsedTime(TimeSpan.Zero))
+                      .take(2)
+                      .compile
+                      .toList
+      yield assertEquals(
+        progress.map(p => (p.stage, nodOf(p))),
+        List((ObserveStage.Preparing, (0, 0).some), (ObserveStage.Exposure, (0, 0).some))
+      )
 
   test("a nod's progress names the nod under way"):
     TestControl.executeEmbed:

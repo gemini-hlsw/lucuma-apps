@@ -201,6 +201,7 @@ object GmosControllerSim {
           .flatMap: done =>
             if done === 0 then
               Stream.emit(ObsProgress(total, RemainingTime(total), ObserveStage.Preparing))
+                ++ countdown[F](total, elapsed.value)
             else
               Stream.empty
                 ++ countdown[F](total, elapsed.value)

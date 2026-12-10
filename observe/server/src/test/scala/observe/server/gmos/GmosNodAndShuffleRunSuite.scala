@@ -300,3 +300,14 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
                 assert(!before.contains(TestOdbProxy.StepStop(seqObsId1)), before)
                 assertEquals(atEnd.count(_ == TestOdbProxy.StepStop(seqObsId1)), 1, atEnd)
         .void
+
+  test("the ODB is told of a stop at the end of the cycle asked while the step is paused"):
+    runWith(none, scienceStep): driver =>
+      driver.awaitFirstNod *>
+        driver.engine.pauseExposure(seqObsId1, observer, user, graceful = true) *>
+        driver.awaitPaused *>
+        driver.engine.stopExposure(seqObsId1, observer, user, graceful = true) *>
+        driver.awaitFinished *>
+        driver.odb.outCapture.map: events =>
+          assertEquals(events.count(_ == TestOdbProxy.StepStop(seqObsId1)), 1, events)
+    .void
