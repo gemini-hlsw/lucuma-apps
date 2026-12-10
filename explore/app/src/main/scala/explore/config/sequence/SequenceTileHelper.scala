@@ -34,8 +34,14 @@ object SequenceTileHelper:
       sequenceData                            <-
         useEffectKeepResultWithDeps(includeItc): includeItc =>
           ctx.odbApi.sequenceData(obsId, includeItc)
+      // The throttled callback and the subscriptions are created once, so they must read the
+      // current refresh: the first one queries with the initial `includeItc`.
+      latestRefresh                           <- useRef(sequenceData.refresh.value)
+      _                                       <-
+        useEffectWithDeps(sequenceData.refresh)(refresh => latestRefresh.set(refresh.value))
       refreshVisits                           <- useThrottledCallback(5.seconds)(visits.refresh.value.to[IO])
-      refreshSequence                         <- useThrottledCallback(2.seconds)(sequenceData.refresh.to[IO])
+      refreshSequence                         <-
+        useThrottledCallback(2.seconds)(latestRefresh.get.flatMap(identity).to[IO])
       _                                       <-
         useEffectStreamResourceOnMount: // Subscribe to observation edits
           ctx.odbApi
