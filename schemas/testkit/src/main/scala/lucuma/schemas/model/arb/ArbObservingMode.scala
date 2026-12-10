@@ -7,6 +7,7 @@ import cats.data.NonEmptyList
 import cats.laws.discipline.arbitrary.*
 import cats.syntax.all.*
 import eu.timepit.refined.scalacheck.all.given
+import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import eu.timepit.refined.types.string.NonEmptyString
 import lucuma.core.enums.*
@@ -59,6 +60,7 @@ import lucuma.schemas.model.DaytimeCalibrationSetup
 import lucuma.schemas.model.GmosNodAndShuffleOption
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.ObservingMode
+import lucuma.schemas.model.TelescopeConfigGenerator
 import org.scalacheck.Arbitrary
 import org.scalacheck.Arbitrary.arbitrary
 import org.scalacheck.Cogen
@@ -92,6 +94,7 @@ trait ArbObservingMode {
   import ArbExposureTimeMode.given
   import ArbGid.given
   import ArbImagingVariant.given
+  import ArbTelescopeConfigGenerator.given
   import ArbFlamingos2AcquisitionMode.given
   import ArbGnirsAcquisitionMode.given
   import ArbOffset.given
@@ -1554,6 +1557,32 @@ trait ArbObservingMode {
       (o.fpu, o.g, o.r, o.i, o.z, o.defaultTelescopeConfigs, o.explicitTelescopeConfigs, o.repeats)
     )
 
+  given Arbitrary[ObservingMode.ScorpioImaging] = Arbitrary[ObservingMode.ScorpioImaging](
+    for {
+      stepCount  <- arbitrary[PosInt]
+      g          <- arbitrary[ExposureTimeMode]
+      r          <- arbitrary[ExposureTimeMode]
+      i          <- arbitrary[ExposureTimeMode]
+      z          <- arbitrary[ExposureTimeMode]
+      offsets    <- arbitrary[Option[TelescopeConfigGenerator]]
+      skyCount   <- arbitrary[NonNegInt]
+      skyOffsets <- arbitrary[Option[TelescopeConfigGenerator]]
+    } yield ObservingMode.ScorpioImaging(stepCount, g, r, i, z, offsets, skyCount, skyOffsets)
+  )
+
+  given Cogen[ObservingMode.ScorpioImaging] =
+    Cogen[
+      (PosInt,
+       ExposureTimeMode,
+       ExposureTimeMode,
+       ExposureTimeMode,
+       ExposureTimeMode,
+       Option[TelescopeConfigGenerator],
+       NonNegInt,
+       Option[TelescopeConfigGenerator]
+      )
+    ].contramap(o => (o.stepCount, o.g, o.r, o.i, o.z, o.offsets, o.skyCount, o.skyOffsets))
+
   given Arbitrary[ObservingMode.Igrins2LongSlit] = Arbitrary[ObservingMode.Igrins2LongSlit](
     for {
       exposureTimeMode         <- arbitrary[ExposureTimeMode]
@@ -2042,7 +2071,7 @@ trait ArbObservingMode {
       arbitrary[ObservingMode.GnirsIfu],
       arbitrary[ObservingMode.GhostIfu],
       arbitrary[ObservingMode.ScorpioLongSlit],
-      Gen.const(ObservingMode.ScorpioImaging),
+      arbitrary[ObservingMode.ScorpioImaging],
       arbitrary[ObservingMode.Visitor],
       arbitrary[ObservingMode.KeckExchange],
       arbitrary[ObservingMode.SubaruExchange],
@@ -2083,11 +2112,14 @@ trait ArbObservingMode {
                                   ObservingMode.GmosSouthMos,
                                   Either[
                                     ObservingMode.Flamingos2Mos,
-                                    Either[ObservingMode.GmosNorthIfu,
-                                           Either[ObservingMode.GmosSouthIfu, Either[
-                                             ObservingMode.DaytimeCalibration,
-                                             Either[ObservingMode.ScorpioLongSlit, Unit]
-                                           ]]
+                                    Either[
+                                      ObservingMode.GmosNorthIfu,
+                                      Either[ObservingMode.GmosSouthIfu, Either[
+                                        ObservingMode.DaytimeCalibration,
+                                        Either[ObservingMode.ScorpioLongSlit,
+                                               ObservingMode.ScorpioImaging
+                                        ]
+                                      ]]
                                     ]
                                   ]
                                 ]
@@ -2142,8 +2174,8 @@ trait ArbObservingMode {
           d.asLeft.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
         case s: ObservingMode.ScorpioLongSlit    =>
           s.asLeft.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
-        case ObservingMode.ScorpioImaging        =>
-          ().asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
+        case s: ObservingMode.ScorpioImaging     =>
+          s.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight.asRight
       }
 }
 

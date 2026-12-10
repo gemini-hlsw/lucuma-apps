@@ -3,37 +3,24 @@
 
 package explore.config
 
-import cats.data.NonEmptyList
 import cats.syntax.all.*
 import crystal.react.View
 import eu.timepit.refined.api.Refined
-import eu.timepit.refined.cats.given
-import eu.timepit.refined.types.numeric.NonNegInt
-import eu.timepit.refined.types.numeric.PosInt
-import eu.timepit.refined.types.string.NonEmptyString
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
 import explore.config.offsets.OffsetInput
-import explore.config.offsets.TelescopeConfigEditorStyles
-import explore.config.offsets.TelescopeConfigGeneratorEditor
 import explore.model.display.given
-import explore.model.inputCodecs
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.util.Effect
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.*
-import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.react.common.*
 import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
 import lucuma.schemas.model.ImagingVariant
-import lucuma.schemas.model.TelescopeConfigGenerator
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
 import lucuma.ui.syntax.all.given
-import monocle.Iso
-import monocle.Lens
-import monocle.Prism
 
 /**
  * @param preImagingCheckbox
@@ -47,49 +34,13 @@ final case class ImagingVariantEditor(
 
 object ImagingVariantEditor
     extends ReactFnComponent[ImagingVariantEditor](props =>
-      val enumeratedValues: Prism[Option[TelescopeConfigGenerator], NonEmptyList[TelescopeConfig]] =
-        Iso.id.some
-          .andThen(TelescopeConfigGenerator.enumerated)
-          .andThen(TelescopeConfigGenerator.Enumerated.values)
-
-      // For Grouped and Interleaved, this sets the skyCount and skyOffsets as needed
-      def skyOffsetModifier[A <: ImagingVariant](
-        skyCountLens:  Lens[A, NonNegInt],
-        skyOffsetLens: Lens[A, Option[TelescopeConfigGenerator]]
-      ): (A, A) => A = (oldVariant, newVariant) =>
-        val oldCount                                 = skyCountLens.get(oldVariant)
-        val newCount                                 = skyCountLens.get(newVariant)
-        val newTcg: Option[TelescopeConfigGenerator] = skyOffsetLens.get(newVariant)
-        val oldTcg: Option[TelescopeConfigGenerator] = skyOffsetLens.get(oldVariant)
-
-        val updatedVariant: A =
-          if newTcg.isEmpty && oldTcg.isDefined && newCount.value =!= 0 then
-            // has been changed to No Offsets
-            skyCountLens.replace(0.refined)(newVariant)
-          else if newCount === oldCount then newVariant
-          else if newCount.value === 0 then skyOffsetLens.replace(none)(newVariant)
-          else if oldCount.value === 0 then
-            val updatedTcg =
-              TelescopeConfigGenerator
-                .Enumerated(NonEmptyList.one(TelescopeConfig.Default))
-            skyOffsetLens.replace(updatedTcg.some)(newVariant)
-          else // truncate the list of explicit values if needed
-            val updatedTcg = enumeratedValues.modify(nel =>
-              NonEmptyList
-                .fromList:
-                  nel.take(newCount.value.toInt * 2)
-                .getOrElse(NonEmptyList.one(TelescopeConfig.Default))
-            )(newTcg)
-            skyOffsetLens.replace(updatedTcg)(newVariant)
-        updatedVariant
-
       val groupedView: Option[View[ImagingVariant.Grouped]]         =
         props.variant
           .zoom(ImagingVariant.grouped)
           .toOptionView
           .map:
             _.withModPatch(
-              skyOffsetModifier(
+              ImagingOffsetsEditor.skyOffsetModifier(
                 ImagingVariant.Grouped.skyCount,
                 ImagingVariant.Grouped.skyOffsets
               )
@@ -100,7 +51,7 @@ object ImagingVariantEditor
           .toOptionView
           .map:
             _.withModPatch(
-              skyOffsetModifier(
+              ImagingOffsetsEditor.skyOffsetModifier(
                 ImagingVariant.Interleaved.skyCount,
                 ImagingVariant.Interleaved.skyOffsets
               )
@@ -111,62 +62,6 @@ object ImagingVariantEditor
           .toOptionView
           .map:
             _.withOnMod(props.variant.set) // no extra work to do here.
-
-      def exposuresPerOffsetInput(
-        id:                 NonEmptyString,
-        exposuresPerOffset: View[PosInt]
-      ): VdomElement =
-        FormInputTextView(
-          id = id,
-          label = React.Fragment(
-            "Exposures per Offset",
-            HelpIcon("configuration/imaging/exposures-per-offset.md".refined)
-          ),
-          value = exposuresPerOffset,
-          codec = inputCodecs.PositiveInt,
-          placeholder = "1",
-          disabled = props.readonly
-        )
-
-      def commonInputs(
-        offsets:            View[Option[TelescopeConfigGenerator]],
-        exposuresPerOffset: View[PosInt],
-        skyCount:           View[NonNegInt],
-        skyOffsets:         View[Option[TelescopeConfigGenerator]]
-      ): VdomElement =
-        React.Fragment(
-          TelescopeConfigGeneratorEditor(
-            id = "grouped-offsets".refined,
-            label = React.Fragment(
-              "Offsets",
-              HelpIcon("configuration/imaging/offsets.md".refined)
-            ),
-            value = offsets,
-            showCenter = false,
-            readonly = props.readonly
-          ),
-          exposuresPerOffsetInput("exposures-per-offset".refined, exposuresPerOffset),
-          <.hr(TelescopeConfigEditorStyles.Separator),
-          FormInputTextView(
-            id = "grouped-sky-count".refined,
-            label = React.Fragment(
-              "Sky Offset Count",
-              HelpIcon("configuration/imaging/sky-offset.md".refined)
-            ),
-            value = skyCount,
-            codec = inputCodecs.NonNegativeInt,
-            placeholder = "0",
-            disabled = props.readonly
-          ),
-          TelescopeConfigGeneratorEditor(
-            id = "grouped-sky-offsets".refined,
-            label = "Sky Offsets",
-            value = skyOffsets,
-            showCenter = true,
-            readonly = props.readonly || skyCount.get.value === 0,
-            maxExplicit = skyCount.get.value.toInt * 2
-          )
-        )
 
       val isPreImaging: Boolean = props.variant.get.isPreImaging
 
@@ -198,19 +93,22 @@ object ImagingVariantEditor
               clazz = LucumaPrimeStyles.FormField,
               disabled = props.readonly
             ),
-            commonInputs(
-              grouped.zoom(ImagingVariant.Grouped.offsets),
-              grouped.zoom(ImagingVariant.Grouped.exposuresPerOffset),
-              grouped.zoom(ImagingVariant.Grouped.skyCount),
-              grouped.zoom(ImagingVariant.Grouped.skyOffsets)
+            ImagingOffsetsEditor(
+              offsets = grouped.zoom(ImagingVariant.Grouped.offsets),
+              skyCount = grouped.zoom(ImagingVariant.Grouped.skyCount),
+              skyOffsets = grouped.zoom(ImagingVariant.Grouped.skyOffsets),
+              exposuresPerOffset = grouped.zoom(ImagingVariant.Grouped.exposuresPerOffset).some,
+              readonly = props.readonly
             )
           ),
         interleavedView.map[VdomNode]: interleaved =>
-          commonInputs(
-            interleaved.zoom(ImagingVariant.Interleaved.offsets),
-            interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset),
-            interleaved.zoom(ImagingVariant.Interleaved.skyCount),
-            interleaved.zoom(ImagingVariant.Interleaved.skyOffsets)
+          ImagingOffsetsEditor(
+            offsets = interleaved.zoom(ImagingVariant.Interleaved.offsets),
+            skyCount = interleaved.zoom(ImagingVariant.Interleaved.skyCount),
+            skyOffsets = interleaved.zoom(ImagingVariant.Interleaved.skyOffsets),
+            exposuresPerOffset =
+              interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset).some,
+            readonly = props.readonly
           ),
         preImagingView.map[VdomNode]: preImaging =>
           React.Fragment(
@@ -247,9 +145,10 @@ object ImagingVariantEditor
               readonly = props.readonly,
               inputClass = LucumaPrimeStyles.FormField
             ),
-            exposuresPerOffsetInput(
+            ImagingOffsetsEditor.exposuresPerOffsetInput(
               "preImaging-exposures-per-offset".refined,
-              preImaging.zoom(ImagingVariant.PreImaging.exposuresPerOffset)
+              preImaging.zoom(ImagingVariant.PreImaging.exposuresPerOffset),
+              props.readonly
             )
           )
       )

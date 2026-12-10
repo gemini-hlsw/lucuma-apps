@@ -8,6 +8,7 @@ import cats.data.NonEmptyList
 import cats.derived.*
 import cats.syntax.all.*
 import eu.timepit.refined.cats.given
+import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import eu.timepit.refined.types.string.NonEmptyString
 import io.circe.Decoder
@@ -76,7 +77,7 @@ sealed abstract class ObservingMode(val instrument: Option[Instrument])
     case _: ObservingMode.GnirsIfu           => ObservingModeType.GnirsIfu
     case _: ObservingMode.GhostIfu           => ObservingModeType.GhostIfu
     case _: ObservingMode.ScorpioLongSlit    => ObservingModeType.ScorpioLongSlit
-    case ObservingMode.ScorpioImaging        => ObservingModeType.ScorpioImaging
+    case _: ObservingMode.ScorpioImaging     => ObservingModeType.ScorpioImaging
     case v: ObservingMode.Visitor            => v.mode
     case _: ObservingMode.KeckExchange       => ObservingModeType.ExchangeKeck
     case _: ObservingMode.SubaruExchange     => ObservingModeType.ExchangeSubaru
@@ -105,7 +106,7 @@ sealed abstract class ObservingMode(val instrument: Option[Instrument])
     case _: ObservingMode.GnirsIfu           => Site.GN.some
     case _: ObservingMode.GhostIfu           => Site.GS.some
     case _: ObservingMode.ScorpioLongSlit    => Site.GS.some
-    case ObservingMode.ScorpioImaging        => Site.GS.some
+    case _: ObservingMode.ScorpioImaging     => Site.GS.some
     case v: ObservingMode.Visitor            => v.toBasicConfiguration.siteFor
     case _: ObservingMode.KeckExchange       => none
     case _: ObservingMode.SubaruExchange     => none
@@ -188,7 +189,7 @@ sealed abstract class ObservingMode(val instrument: Option[Instrument])
       )
     case s: ObservingMode.ScorpioLongSlit                          =>
       BasicConfiguration.ScorpioLongSlit(s.fpu)
-    case ObservingMode.ScorpioImaging                              =>
+    case _: ObservingMode.ScorpioImaging                           =>
       BasicConfiguration.ScorpioImaging
     case v: ObservingMode.Visitor                                  =>
       BasicConfiguration.Visitor(v.mode, v.centralWavelength, v.agsDiameter, v.scienceFovDiameter)
@@ -250,7 +251,7 @@ object ObservingMode:
           .orElse:
             c.downField("scorpioLongSlit").as[ScorpioLongSlit]
           .orElse:
-            c.downField("scorpioImaging").as[ScorpioImaging.type]
+            c.downField("scorpioImaging").as[ScorpioImaging]
           .orElse:
             c.downField("visitor").as[Visitor]
           .orElse:
@@ -1767,13 +1768,37 @@ object ObservingMode:
         telescopeConfigPresets.retain(explicitTelescopeConfigs, defaultTelescopeConfigs)
       )
 
-  // Placeholder until Explore edits SCORPIO imaging: only records that the mode is set.
-  case object ScorpioImaging extends ObservingMode(Instrument.Scorpio.some):
+  case class ScorpioImaging(
+    stepCount:  PosInt,
+    g:          ExposureTimeMode,
+    r:          ExposureTimeMode,
+    i:          ExposureTimeMode,
+    z:          ExposureTimeMode,
+    offsets:    Option[TelescopeConfigGenerator],
+    skyCount:   NonNegInt,
+    skyOffsets: Option[TelescopeConfigGenerator]
+  ) extends ObservingMode(Instrument.Scorpio.some) derives Eq:
     def isCustomized: Boolean = false
 
-    given Decoder[ScorpioImaging.type] = Decoder.instance: c =>
-      if c.value.isNull then DecodingFailure("scorpioImaging is null", c.history).asLeft
-      else ScorpioImaging.asRight
+  object ScorpioImaging:
+    given Decoder[ScorpioImaging] = deriveDecoder
+
+    val stepCount: Lens[ScorpioImaging, PosInt]                            =
+      Focus[ScorpioImaging](_.stepCount)
+    val g: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.g)
+    val r: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.r)
+    val i: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.i)
+    val z: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.z)
+    val gr: Lens[ScorpioImaging, ExposureTimeMode]                         =
+      Lens[ScorpioImaging, ExposureTimeMode](_.g)(etm => _.copy(g = etm, r = etm))
+    val iz: Lens[ScorpioImaging, ExposureTimeMode]                         =
+      Lens[ScorpioImaging, ExposureTimeMode](_.i)(etm => _.copy(i = etm, z = etm))
+    val offsets: Lens[ScorpioImaging, Option[TelescopeConfigGenerator]]    =
+      Focus[ScorpioImaging](_.offsets)
+    val skyCount: Lens[ScorpioImaging, NonNegInt]                          =
+      Focus[ScorpioImaging](_.skyCount)
+    val skyOffsets: Lens[ScorpioImaging, Option[TelescopeConfigGenerator]] =
+      Focus[ScorpioImaging](_.skyOffsets)
 
   object ScorpioLongSlit:
     given Decoder[ScorpioLongSlit] = deriveDecoder
@@ -2631,8 +2656,8 @@ object ObservingMode:
   val scorpioLongSlit: Prism[ObservingMode, ScorpioLongSlit] =
     GenPrism[ObservingMode, ScorpioLongSlit]
 
-  val scorpioImaging: Prism[ObservingMode, ScorpioImaging.type] =
-    GenPrism[ObservingMode, ScorpioImaging.type]
+  val scorpioImaging: Prism[ObservingMode, ScorpioImaging] =
+    GenPrism[ObservingMode, ScorpioImaging]
 
   val visitor: Prism[ObservingMode, Visitor] =
     GenPrism[ObservingMode, Visitor]

@@ -20,6 +20,7 @@ object ScorpioDynamicConfigSubquery
       r { exposureTime $TimeSpanSubquery exposureCount readoutMode }
       i { exposureTime $TimeSpanSubquery exposureCount readoutMode }
       z { exposureTime $TimeSpanSubquery exposureCount readoutMode }
+      fpuMask
       fpu
       disperser
     }

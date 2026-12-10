@@ -91,11 +91,17 @@ object ScorpioBlockTimeline:
         )
 
   /** None when a channel is not in time and count mode, as its exposures are then unknown. */
-  def fromMode(mode: ObservingMode.ScorpioLongSlit): Option[ScorpioBlockTimeline] =
-    (Exposures.fromExposureTimeMode(mode.g),
-     Exposures.fromExposureTimeMode(mode.r),
-     Exposures.fromExposureTimeMode(mode.i),
-     Exposures.fromExposureTimeMode(mode.z)
+  def fromExposureTimeModes(
+    g:         ExposureTimeMode,
+    r:         ExposureTimeMode,
+    i:         ExposureTimeMode,
+    z:         ExposureTimeMode,
+    stepCount: PosInt
+  ): Option[ScorpioBlockTimeline] =
+    (Exposures.fromExposureTimeMode(g),
+     Exposures.fromExposureTimeMode(r),
+     Exposures.fromExposureTimeMode(i),
+     Exposures.fromExposureTimeMode(z)
     ).mapN: (g, r, i, z) =>
       ScorpioBlockTimeline(
         NonEmptyMap.of(
@@ -104,8 +110,20 @@ object ScorpioBlockTimeline:
           ScorpioFilter.I -> i,
           ScorpioFilter.Z -> z
         ),
-        PosInt.unsafeFrom(mode.telescopeConfigs.specs.length)
+        stepCount
       )
+
+  def fromMode(mode: ObservingMode.ScorpioLongSlit): Option[ScorpioBlockTimeline] =
+    fromExposureTimeModes(
+      mode.g,
+      mode.r,
+      mode.i,
+      mode.z,
+      PosInt.unsafeFrom(mode.telescopeConfigs.specs.length)
+    )
+
+  def fromMode(mode: ObservingMode.ScorpioImaging): Option[ScorpioBlockTimeline] =
+    fromExposureTimeModes(mode.g, mode.r, mode.i, mode.z, mode.stepCount)
 
   private def channelSegments(
     channel:   ScorpioFilter,

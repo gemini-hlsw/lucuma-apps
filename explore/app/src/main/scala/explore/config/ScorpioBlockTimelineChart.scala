@@ -25,8 +25,10 @@ import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 
 /** Gantt style view of one step of a SCORPIO block: a row per channel on a shared time axis. */
-final case class ScorpioBlockTimelineChart(timeline: ScorpioBlockTimeline, repeats: PosInt)
-    extends ReactFnProps(ScorpioBlockTimelineChart.component)
+final case class ScorpioBlockTimelineChart(
+  timeline: ScorpioBlockTimeline,
+  repeats:  Option[PosInt]
+) extends ReactFnProps(ScorpioBlockTimelineChart.component)
 
 object ScorpioBlockTimelineChart:
   private val ChartHeight: Double = 150
@@ -118,7 +120,6 @@ object ScorpioBlockTimelineChart:
     for options <- useMemo(props.timeline.steps.head)(chartOptions)
     yield
       val timeline: ScorpioBlockTimeline = props.timeline
-      val total: TimeSpan                = timeline.duration *| props.repeats.value
       val stepCount: Int                 = timeline.steps.length
 
       def plural(n: Int, noun: String): String = if n === 1 then s"1 $noun" else s"$n ${noun}s"
@@ -138,10 +139,11 @@ object ScorpioBlockTimelineChart:
             s"Block of ${plural(stepCount, "step")} ",
             <.strong(formatDuration(timeline.duration))
           ),
-          <.span(
-            s"${plural(props.repeats.value, "repeat")} ",
-            <.strong(formatDuration(total))
-          ),
+          props.repeats.map: repeats =>
+            <.span(
+              s"${plural(repeats.value, "repeat")} ",
+              <.strong(formatDuration(timeline.duration *| repeats.value))
+            ),
           <.span(ExploreStyles.ScorpioBlockTimelineReadout, "Readout"),
           <.span(ExploreStyles.ScorpioBlockTimelineWrite, "Write"),
           <.span(

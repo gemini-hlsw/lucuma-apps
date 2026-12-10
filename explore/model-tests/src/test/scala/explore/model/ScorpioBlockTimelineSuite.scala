@@ -6,10 +6,15 @@ package explore.model
 import cats.data.NonEmptyList
 import cats.data.NonEmptyMap
 import cats.syntax.all.*
+import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import explore.model.ScorpioBlockTimeline.*
 import lucuma.core.enums.ScorpioFilter
+import lucuma.core.math.SignalToNoise
+import lucuma.core.math.Wavelength
+import lucuma.core.model.ExposureTimeMode
 import lucuma.core.util.TimeSpan
+import lucuma.schemas.model.ObservingMode
 import munit.FunSuite
 
 class ScorpioBlockTimelineSuite extends FunSuite:
@@ -89,6 +94,26 @@ class ScorpioBlockTimelineSuite extends FunSuite:
     val t = timeline(exposures(60, 1), exposures(60, 1), stepCount = 1)
     assertEquals(t.steps.length, 1)
     assertEquals(t.duration, seconds(90))
+
+  test("an imaging mode has one block per step, unknown unless every channel has time and count"):
+    val at: Wavelength                     = Wavelength.fromIntNanometers(500).get
+    val tc: ExposureTimeMode               =
+      ExposureTimeMode.TimeAndCountMode(seconds(60), PosInt.unsafeFrom(2), at)
+    val mode: ObservingMode.ScorpioImaging =
+      ObservingMode.ScorpioImaging(
+        PosInt.unsafeFrom(3),
+        tc,
+        tc,
+        tc,
+        tc,
+        none,
+        NonNegInt.unsafeFrom(0),
+        none
+      )
+    assertEquals(ScorpioBlockTimeline.fromMode(mode).map(_.steps.length), 3.some)
+    val sn: ExposureTimeMode               =
+      ExposureTimeMode.SignalToNoiseMode(SignalToNoise.unsafeFromBigDecimalExact(10), at)
+    assertEquals(ScorpioBlockTimeline.fromMode(mode.copy(z = sn)), none)
 
   test("the write time mirrors the ODB placeholder"):
     assertEquals(WriteTime, seconds(10))
