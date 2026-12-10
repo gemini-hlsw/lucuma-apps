@@ -24,7 +24,8 @@ import observe.ui.ObserveStyles
  * with a section for each nod of the current cycle.
  *
  * Which nod is under way comes from the step as Observe runs it. The instrument's progress reports
- * give only the time left: the nod they name can lag behind.
+ * give only the time left: the nod they name can lag behind, and the simulator reports the first
+ * nod as a plain exposure.
  *
  * @param cycles
  *   the cycles of the step
@@ -39,7 +40,7 @@ case class NodAndShuffleProgressBars(
   cycles:              Int,
   nodExposure:         TimeSpan,
   running:             Option[NsRunningState],
-  progress:            Option[StepProgress.NodAndShuffle],
+  progress:            Option[StepProgress],
   sequenceStatus:      SequenceStatus,
   fileIds:             Option[NonEmptyChain[ImageFileId]],
   isPausedInStep:      Boolean,
@@ -137,7 +138,7 @@ private object NodAndShuffleProgress:
   case class NodProgress(
     at:                       Position,
     nodExposure:              TimeSpan,
-    progress:                 Option[StepProgress.NodAndShuffle],
+    progress:                 Option[StepProgress],
     isRunning:                Boolean,
     isStepInterruptRequested: Boolean,
     isPausedInStep:           Boolean,
@@ -149,7 +150,7 @@ private object NodAndShuffleProgress:
         for
           // The last report of the previous nod may still be the latest one when this nod starts.
           previous <- useRef(props.progress)
-          report    = props.progress.filterNot(p => previous.value.widen[StepProgress].contains_(p))
+          report    = props.progress.filterNot(p => previous.value.contains_(p))
           smooth   <- SmoothRemaining.useSmoothRemaining(
                         report.fold(props.nodExposure)(_.total),
                         report.map(_.remaining),

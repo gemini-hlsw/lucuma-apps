@@ -77,9 +77,9 @@ case class StepProgressCell(
 
   private val isBias: Boolean = stepType === StepTypeDisplay.Bias
 
-  // The last progress report of the instrument for this step, while it nods and shuffles.
-  private val nodAndShuffleProgress: Option[StepProgress.NodAndShuffle] =
-    progress.flatMap(StepProgress.nodAndShuffle.getOption).filter(_.stepId === stepId)
+  // The last progress report of the instrument for this step, of either kind.
+  private val nodAndShuffleProgress: Option[StepProgress] =
+    progress.filter(_.stepId === stepId)
 
   private val isLoadedStep: Boolean =
     loadedStepId.contains_(stepId)

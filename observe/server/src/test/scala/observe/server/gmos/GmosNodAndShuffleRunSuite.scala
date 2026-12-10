@@ -249,12 +249,7 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
         driver.awaitFinished
     .map: (status, nods) =>
       assertEquals(status, SequenceStatus.Completed.some)
-      // As the simulator counts its sub-exposures, the resumed step makes the last nod of the
-      // cycle again before going on.
-      assertEquals(
-        nods.map(_.stage),
-        cycleStages ++ Vector(StageB) ++ cycleStages ++ cycleStages
-      )
+      assertEquals(nods.map(_.stage), cycleStages ++ cycleStages ++ cycleStages)
 
   test("a stop at the end of the cycle ends the step after the four nods of the cycle"):
     runWith(none, scienceStep): driver =>
@@ -283,12 +278,12 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
         driver.engine.pauseExposure(seqObsId1, observer, user, graceful = true) *>
         driver.awaitPaused *>
         driver.engine.resumeExposure(seqObsId1, observer, user) *>
-        // The first nod of the second cycle, after the repeated last nod of the first.
+        // The second nod of the second cycle.
         driver.awaitNods(6) *>
         driver.engine.stopExposure(seqObsId1, observer, user, graceful = true) *>
         driver.awaitFinished
     .map: (_, nods) =>
-      assertEquals(nods.map(_.stage), cycleStages ++ Vector(StageB) ++ cycleStages)
+      assertEquals(nods.map(_.stage), cycleStages ++ cycleStages)
 
   test("the ODB is told of a stop at the end of the cycle when it happens, not when it is asked"):
     Ref
