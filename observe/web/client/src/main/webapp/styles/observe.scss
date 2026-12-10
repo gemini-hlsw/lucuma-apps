@@ -867,6 +867,7 @@ body {
   // "99:59 (5999 s) Remaining - Stopping...": reading out comes with no time left.
   .observe-nod-and-shuffle-progress-label {
     flex: 0 0 33ch;
+
     // A dark inset, as a readout: the track colour would read as an empty progress bar.
     height: 100%;
     border: 1px solid var(--gray-dark);
@@ -885,6 +886,7 @@ body {
   .observe-nod-and-shuffle-progress-bars {
     display: grid;
     grid-template-columns: auto 1fr;
+
     // As tall as the bar of any other step, so the row and its buttons keep their size.
     grid-template-rows: 1fr 1fr;
     height: 1.5rem;
@@ -892,6 +894,7 @@ body {
     flex-grow: 1;
     align-items: center;
     min-width: 0;
+
     // Two bars share the height of one, so their text is small enough to fit.
     font-size: 0.65rem;
     line-height: 1;
