@@ -12,6 +12,8 @@ import io.circe.Decoder
 import io.circe.refined.given
 import lucuma.core.enums.FixedGridShape
 import lucuma.core.enums.ImagingVariantType
+import lucuma.core.enums.OffsetPurpose
+import lucuma.core.enums.StepGuideState
 import lucuma.core.enums.TelescopeConfigGeneratorType
 import lucuma.core.enums.WavelengthOrder
 import lucuma.core.geom.OffsetGenerator
@@ -20,6 +22,8 @@ import lucuma.core.math.Offset
 import lucuma.odb.json.angle.decoder.given
 import lucuma.odb.json.offset.decoder.given
 import lucuma.odb.json.stepconfig.given
+import lucuma.schemas.model.ImagingPattern
+import lucuma.schemas.model.ImagingSegment
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.TelescopeConfigGenerator
 
@@ -44,16 +48,19 @@ trait ImagingVariantDecoders:
             for
               size   <- random.downField("size").as[Angle]
               center <- random.downField("center").as[Offset]
+              seed   <- random.downField("seed").as[Option[Long]]
+              count  <- random.downField("count").as[Option[PosInt]]
             yield TelescopeConfigGenerator
-              .FromOffsetGenerator(OffsetGenerator.Random(size, center))
+              .FromOffsetGenerator(OffsetGenerator.Random(size, center), seed, count)
               .some
           case TelescopeConfigGeneratorType.Spiral      =>
             val spiral = c.downField("spiral")
             for
               size   <- spiral.downField("size").as[Angle]
               center <- spiral.downField("center").as[Offset]
+              seed   <- spiral.downField("seed").as[Option[Long]]
             yield TelescopeConfigGenerator
-              .FromOffsetGenerator(OffsetGenerator.Spiral(size, center))
+              .FromOffsetGenerator(OffsetGenerator.Spiral(size, center), seed)
               .some
           case TelescopeConfigGeneratorType.Uniform     =>
             val uniform = c.downField("uniform")
@@ -76,6 +83,20 @@ trait ImagingVariantDecoders:
               )
               .some
 
+  given Decoder[ImagingSegment] = Decoder.instance: c =>
+    for
+      generator <- c.downField("generator").as[NonNegInt]
+      purpose   <- c.downField("purpose").as[OffsetPurpose]
+      count     <- c.downField("count").as[Option[PosInt]]
+      guiding   <- c.downField("guiding").as[Option[StepGuideState]]
+    yield ImagingSegment(generator, purpose, count, guiding)
+
+  given Decoder[ImagingPattern] = Decoder.instance: c =>
+    for
+      generators <- c.downField("generators").as[List[Option[TelescopeConfigGenerator]]]
+      segments   <- c.downField("segments").as[NonEmptyList[ImagingSegment]]
+    yield ImagingPattern(generators, segments)
+
   given Decoder[ImagingVariant] = Decoder.instance: c =>
     c.downField("variantType")
       .as[ImagingVariantType]
@@ -84,20 +105,15 @@ trait ImagingVariantDecoders:
           val grouped = c.downField("grouped")
           for
             order              <- grouped.downField("order").as[WavelengthOrder]
-            offsets            <- grouped.downField("offsets").as[Option[TelescopeConfigGenerator]]
-            skyCount           <- grouped.downField("skyCount").as[NonNegInt]
-            skyOffsets         <- grouped.downField("skyOffsets").as[Option[TelescopeConfigGenerator]]
+            pattern            <- grouped.downField("pattern").as[ImagingPattern]
             exposuresPerOffset <- grouped.downField("exposuresPerOffset").as[PosInt]
-          yield ImagingVariant.Grouped(order, offsets, skyCount, skyOffsets, exposuresPerOffset)
+          yield ImagingVariant.Grouped(order, pattern, exposuresPerOffset)
         case ImagingVariantType.Interleaved =>
           val interleaved = c.downField("interleaved")
           for
-            offsets            <- interleaved.downField("offsets").as[Option[TelescopeConfigGenerator]]
-            skyCount           <- interleaved.downField("skyCount").as[NonNegInt]
-            skyOffsets         <-
-              interleaved.downField("skyOffsets").as[Option[TelescopeConfigGenerator]]
+            pattern            <- interleaved.downField("pattern").as[ImagingPattern]
             exposuresPerOffset <- interleaved.downField("exposuresPerOffset").as[PosInt]
-          yield ImagingVariant.Interleaved(offsets, skyCount, skyOffsets, exposuresPerOffset)
+          yield ImagingVariant.Interleaved(pattern, exposuresPerOffset)
         case ImagingVariantType.PreImaging  =>
           val preimaging = c.downField("preImaging")
           for

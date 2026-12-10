@@ -3,10 +3,8 @@
 
 package lucuma.schemas.model
 
-import cats.syntax.all.*
 import lucuma.core.enums.WavelengthOrder
 import lucuma.core.model.sequence.gmos.imaging.DefaultPreImagingOffsets
-import lucuma.refined.*
 import lucuma.schemas.model.arb.ArbImagingVariant.genPreImaging
 import lucuma.schemas.model.arb.ArbImagingVariant.given
 import munit.ScalaCheckSuite
@@ -30,9 +28,7 @@ class ImagingVariantSuite extends ScalaCheckSuite:
         v.withPreImaging(false),
         ImagingVariant.Grouped(
           WavelengthOrder.Increasing,
-          none,
-          0.refined,
-          none,
+          ImagingPattern.Default,
           v.exposuresPerOffset
         )
       )

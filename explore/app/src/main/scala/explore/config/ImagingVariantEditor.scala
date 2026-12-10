@@ -6,6 +6,7 @@ package explore.config
 import cats.syntax.all.*
 import crystal.react.View
 import eu.timepit.refined.api.Refined
+import eu.timepit.refined.types.numeric.PosInt
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
 import explore.config.offsets.OffsetInput
@@ -17,10 +18,14 @@ import lucuma.core.enums.*
 import lucuma.react.common.*
 import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
+import lucuma.schemas.model.ImagingPattern
+import lucuma.schemas.model.ImagingPattern.SkyBracket
 import lucuma.schemas.model.ImagingVariant
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
 import lucuma.ui.syntax.all.given
+
+import scala.util.Random
 
 /**
  * @param preImagingCheckbox
@@ -35,28 +40,46 @@ final case class ImagingVariantEditor(
 object ImagingVariantEditor
     extends ReactFnComponent[ImagingVariantEditor](props =>
       val groupedView: Option[View[ImagingVariant.Grouped]]         =
-        props.variant
-          .zoom(ImagingVariant.grouped)
-          .toOptionView
-          .map:
-            _.withModPatch(
-              ImagingOffsetsEditor.skyOffsetModifier(
-                ImagingVariant.Grouped.skyCount,
-                ImagingVariant.Grouped.skyOffsets
-              )
-            )
+        props.variant.zoom(ImagingVariant.grouped).toOptionView
       val interleavedView: Option[View[ImagingVariant.Interleaved]] =
-        props.variant
-          .zoom(ImagingVariant.interleaved)
+        props.variant.zoom(ImagingVariant.interleaved).toOptionView
+
+      val skyOffsetModifier: (SkyBracket, SkyBracket) => SkyBracket =
+        (oldBracket, newBracket) =>
+          val updated: SkyBracket =
+            ImagingOffsetsEditor
+              .skyOffsetModifier(SkyBracket.skyCount, SkyBracket.skyOffsets)(oldBracket, newBracket)
+          // Both sky copies of the pattern take this seed, so the sky positions repeat.
+          SkyBracket.skyOffsets.modify(_.map(_.seeded(Random.nextLong())))(updated)
+
+      def offsetsEditor(
+        pattern:            View[ImagingPattern],
+        exposuresPerOffset: View[PosInt]
+      ): VdomNode =
+        pattern
+          .zoom(ImagingPattern.skyBracket)
           .toOptionView
-          .map:
-            _.withModPatch(
-              ImagingOffsetsEditor.skyOffsetModifier(
-                ImagingVariant.Interleaved.skyCount,
-                ImagingVariant.Interleaved.skyOffsets
+          .map(_.withModPatch(skyOffsetModifier))
+          .fold[VdomNode](
+            React.Fragment(
+              <.label("Offsets", HelpIcon("configuration/imaging/offsets.md".refined)),
+              <.span("Custom offset pattern. It can be edited through the API."),
+              ImagingOffsetsEditor.exposuresPerOffsetInput(
+                "exposures-per-offset".refined,
+                exposuresPerOffset,
+                props.readonly
               )
             )
-      val preImagingView: Option[View[ImagingVariant.PreImaging]]   =
+          ): bracket =>
+            ImagingOffsetsEditor(
+              offsets = bracket.zoom(SkyBracket.offsets),
+              skyCount = bracket.zoom(SkyBracket.skyCount),
+              skyOffsets = bracket.zoom(SkyBracket.skyOffsets),
+              exposuresPerOffset = exposuresPerOffset.some,
+              readonly = props.readonly
+            )
+
+      val preImagingView: Option[View[ImagingVariant.PreImaging]] =
         props.variant
           .zoom(ImagingVariant.preImaging)
           .toOptionView
@@ -93,22 +116,15 @@ object ImagingVariantEditor
               clazz = LucumaPrimeStyles.FormField,
               disabled = props.readonly
             ),
-            ImagingOffsetsEditor(
-              offsets = grouped.zoom(ImagingVariant.Grouped.offsets),
-              skyCount = grouped.zoom(ImagingVariant.Grouped.skyCount),
-              skyOffsets = grouped.zoom(ImagingVariant.Grouped.skyOffsets),
-              exposuresPerOffset = grouped.zoom(ImagingVariant.Grouped.exposuresPerOffset).some,
-              readonly = props.readonly
+            offsetsEditor(
+              grouped.zoom(ImagingVariant.Grouped.pattern),
+              grouped.zoom(ImagingVariant.Grouped.exposuresPerOffset)
             )
           ),
         interleavedView.map[VdomNode]: interleaved =>
-          ImagingOffsetsEditor(
-            offsets = interleaved.zoom(ImagingVariant.Interleaved.offsets),
-            skyCount = interleaved.zoom(ImagingVariant.Interleaved.skyCount),
-            skyOffsets = interleaved.zoom(ImagingVariant.Interleaved.skyOffsets),
-            exposuresPerOffset =
-              interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset).some,
-            readonly = props.readonly
+          offsetsEditor(
+            interleaved.zoom(ImagingVariant.Interleaved.pattern),
+            interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset)
           ),
         preImagingView.map[VdomNode]: preImaging =>
           React.Fragment(

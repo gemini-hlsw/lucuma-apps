@@ -68,19 +68,15 @@ object TelescopeConfigGeneratorType:
     og: Option[TelescopeConfigGenerator]
   ): TelescopeConfigGeneratorType =
     og match
-      case None                                                                              =>
+      case None                                                         =>
         TelescopeConfigGeneratorType.NoOffsets
-      case Some(TelescopeConfigGenerator.Enumerated(_))                                      =>
+      case Some(TelescopeConfigGenerator.Enumerated(_))                 =>
         TelescopeConfigGeneratorType.Explicit
-      case Some(TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.Uniform(_, _))) =>
-        TelescopeConfigGeneratorType.Uniform
-      case Some(TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.Spiral(_, _)))  =>
-        TelescopeConfigGeneratorType.Spiral
-      case Some(TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.Random(_, _)))  =>
-        TelescopeConfigGeneratorType.Random
-      case Some(
-            TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.FixedGrid(_, _, _, _))
-          ) =>
-        TelescopeConfigGeneratorType.FixedGrid
+      case Some(TelescopeConfigGenerator.FromOffsetGenerator(og, _, _)) =>
+        og match
+          case _: OffsetGenerator.Uniform   => TelescopeConfigGeneratorType.Uniform
+          case _: OffsetGenerator.Spiral    => TelescopeConfigGeneratorType.Spiral
+          case _: OffsetGenerator.Random    => TelescopeConfigGeneratorType.Random
+          case _: OffsetGenerator.FixedGrid => TelescopeConfigGeneratorType.FixedGrid
 
   given Display[TelescopeConfigGeneratorType] = Display.byShortName(_.shortName)

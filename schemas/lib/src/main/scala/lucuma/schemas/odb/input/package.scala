@@ -55,6 +55,7 @@ import lucuma.schemas.model.BasicConfiguration
 import lucuma.schemas.model.DaytimeCalibrationSet
 import lucuma.schemas.model.DaytimeCalibrationSetup
 import lucuma.schemas.model.GmosNodAndShuffleOption
+import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.model.TelescopeConfigGenerator
@@ -706,26 +707,47 @@ extension (imagingFilter: ObservingMode.GnirsImaging.ImagingFilter)
 extension (tcg: TelescopeConfigGenerator)
   def toInput: TelescopeConfigGeneratorInput =
     tcg match
-      case TelescopeConfigGenerator.Enumerated(values)                                        =>
+      case TelescopeConfigGenerator.Enumerated(values) =>
         TelescopeConfigGeneratorInput(enumerated =
           EnumeratedTelescopeConfigGeneratorInput(values.toList.map(_.toEnumeratedInput)).assign
         )
-      case TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.Random(size, center)) =>
+      case TelescopeConfigGenerator.FromOffsetGenerator(
+            OffsetGenerator.Random(size, center),
+            seed,
+            count
+          ) =>
         TelescopeConfigGeneratorInput(random =
-          RandomTelescopeConfigGeneratorInput(size.toInput, center.toInput.assign).assign
-        )
-      case TelescopeConfigGenerator.FromOffsetGenerator(OffsetGenerator.Spiral(size, center)) =>
-        TelescopeConfigGeneratorInput(spiral =
-          SpiralTelescopeConfigGeneratorInput(size.toInput, center.toInput.assign).assign
+          RandomTelescopeConfigGeneratorInput(
+            size.toInput,
+            center.toInput.assign,
+            seed.orUnassign,
+            count.orUnassign
+          ).assign
         )
       case TelescopeConfigGenerator.FromOffsetGenerator(
-            OffsetGenerator.Uniform(cornerA, cornerB)
+            OffsetGenerator.Spiral(size, center),
+            seed,
+            _
+          ) =>
+        TelescopeConfigGeneratorInput(spiral =
+          SpiralTelescopeConfigGeneratorInput(
+            size.toInput,
+            center.toInput.assign,
+            seed.orUnassign
+          ).assign
+        )
+      case TelescopeConfigGenerator.FromOffsetGenerator(
+            OffsetGenerator.Uniform(cornerA, cornerB),
+            _,
+            _
           ) =>
         TelescopeConfigGeneratorInput(uniform =
           UniformTelescopeConfigGeneratorInput(cornerA.toInput, cornerB.toInput).assign
         )
       case TelescopeConfigGenerator.FromOffsetGenerator(
-            OffsetGenerator.FixedGrid(shape, stepP, stepQ, center)
+            OffsetGenerator.FixedGrid(shape, stepP, stepQ, center),
+            _,
+            _
           ) =>
         TelescopeConfigGeneratorInput(fixedGrid =
           FixedGridTelescopeConfigGeneratorInput(
@@ -735,25 +757,35 @@ extension (tcg: TelescopeConfigGenerator)
             center.toInput.assign
           ).assign
         )
-      case _                                                                                  =>
+      case _                                           =>
         TelescopeConfigGeneratorInput()
+
+extension (p: ImagingPattern)
+  def toInput: ImagingPatternInput =
+    ImagingPatternInput(
+      generators = p.generators.map(_.fold(TelescopeConfigGeneratorInput())(_.toInput)),
+      segments = p.segments.toList.map: s =>
+        ImagingSegmentInput(
+          generator = s.generator,
+          purpose = s.purpose,
+          count = s.count.orUnassign,
+          all = if s.count.isEmpty then true.assign else Input.unassign,
+          guiding = s.guiding.orUnassign
+        )
+    )
 
 extension (iv: ImagingVariant.Grouped)
   def toInput: GroupedImagingVariantInput =
     GroupedImagingVariantInput(
       order = iv.order.assign,
-      offsets = iv.offsets.map(_.toInput).orUnassign,
-      skyCount = iv.skyCount.assign,
-      skyOffsets = iv.skyOffsets.map(_.toInput).orUnassign,
+      pattern = iv.pattern.toInput.assign,
       exposuresPerOffset = iv.exposuresPerOffset.assign
     )
 
 extension (iv: ImagingVariant.Interleaved)
   def toInput: InterleavedImagingVariantInput =
     InterleavedImagingVariantInput(
-      offsets = iv.offsets.map(_.toInput).orUnassign,
-      skyCount = iv.skyCount.assign,
-      skyOffsets = iv.skyOffsets.map(_.toInput).orUnassign,
+      pattern = iv.pattern.toInput.assign,
       exposuresPerOffset = iv.exposuresPerOffset.assign
     )
 
