@@ -98,7 +98,8 @@ object SpectroscopyConfigurationPanel extends ConfigurationFormats:
           readonly = p.readonly,
           units = p.units,
           calibrationRole = p.calibrationRole,
-          idPrefix = "spectReq".refined
+          idPrefix = "spectReq".refined,
+          enforceRules = false
         ),
         FormEnumDropdownOptionalView(
           id = "focal-plane".refined,

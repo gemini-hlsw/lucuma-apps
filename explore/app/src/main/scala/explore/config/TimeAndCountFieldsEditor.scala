@@ -40,7 +40,8 @@ case class TimeAndCountFieldsEditor(
   showCount:       Boolean,
   makeId:          NonEmptyString => NonEmptyString,
   labelClass:      Css,
-  controlsWrapper: (VdomNode, Css) => VdomNode
+  controlsWrapper: (VdomNode, Css) => VdomNode,
+  enforceRules:    Boolean = true
 ) extends ReactFnProps[TimeAndCountFieldsEditor](TimeAndCountFieldsEditor.component)
 
 object TimeAndCountFieldsEditor extends ConfigurationFormats:
@@ -52,14 +53,21 @@ object TimeAndCountFieldsEditor extends ConfigurationFormats:
       val count        = props.options.zoom(TimeAndCountModeInfo.count)
 
       // GMOS and Flamingos 2 expose for whole seconds; the others accept fractions.
-      val timeCodec: InputCodec[Option[TimeSpan]] = props.instrument
-        .collect { case Instrument.GmosSouth | Instrument.GmosNorth | Instrument.Flamingos2 =>
-          inputCodecs.exposureTimeSeconds(props.exposureRules)
-        }
-        .getOrElse(inputCodecs.exposureTimeMilliseconds(props.exposureRules))
+      val timeCodec: InputCodec[Option[TimeSpan]] =
+        if props.enforceRules then
+          props.instrument
+            .collect { case Instrument.GmosSouth | Instrument.GmosNorth | Instrument.Flamingos2 =>
+              inputCodecs.exposureTimeSeconds(props.exposureRules)
+            }
+            .getOrElse(inputCodecs.exposureTimeMilliseconds(props.exposureRules))
+        else inputCodecs.exposureTimeMilliseconds(Nil)
 
-      val timeWarnings: List[String] =
-        exposureTime.get.foldMap(ExposureTimeRules.warnings(props.exposureRules, _))
+      // The codec rejects an illegal typed value, but one stored before the rules were checked
+      // still loads, so errors are flagged here along with warnings.
+      val timeProblems: List[String] =
+        exposureTime.get.foldMap: t =>
+          ExposureTimeRules.errors(props.exposureRules, t) ++
+            ExposureTimeRules.warnings(props.exposureRules, t)
 
       React.Fragment(
         props.controlsWrapper(
@@ -69,11 +77,11 @@ object TimeAndCountFieldsEditor extends ConfigurationFormats:
             label = "Exp. Time",
             labelClass = props.labelClass,
             groupClass =
-              ExploreStyles.WarningInput.when_(exposureTime.get.isEmpty || timeWarnings.nonEmpty),
+              ExploreStyles.WarningInput.when_(exposureTime.get.isEmpty || timeProblems.nonEmpty),
             codec = timeCodec,
             // A rule the typed value breaks is reported under the field: an error in place of the
             // value, a warning along with it.
-            tooltip = timeWarnings.headOption.as(timeWarnings.mkString(" ")).orUndefined,
+            tooltip = timeProblems.headOption.as(timeProblems.mkString(" ")).orUndefined,
             tooltipOptions = TooltipOptions(position = Tooltip.Position.Bottom),
             postAddons =
               exposureTime.get.fold(List(props.calibrationRole.renderRequiredForITCIcon))(_ => Nil),
