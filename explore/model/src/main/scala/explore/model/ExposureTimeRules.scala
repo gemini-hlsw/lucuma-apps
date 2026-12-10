@@ -47,6 +47,10 @@ object ExposureTimeRules:
   def warnings(rules: List[ExposureRule], time: TimeSpan): List[String] =
     ExposureRules.check(rules.filterNot(_.isError), time, ObserveClass.Science).map(_.message)
 
+  /** What `rules` say of an exposure of `time` that is illegal. */
+  def errors(rules: List[ExposureRule], time: TimeSpan): List[String] =
+    ExposureRules.check(rules.filter(_.isError), time, ObserveClass.Science).map(_.message)
+
   def flamingos2(explicitReadMode: Option[Flamingos2ReadMode]): List[ExposureRule] =
     ExposureRules.flamingos2(explicitReadMode.getOrElse(Flamingos2ReadMode.Bright))
 

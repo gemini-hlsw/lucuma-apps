@@ -49,3 +49,14 @@ final class ExposureTimeRulesSuite extends FunSuite:
       ExposureTimeRules.warnings(rules, 900.secTimeSpan),
       List("Exposure times above 600 s are not recommended for IGRINS-2.")
     )
+
+  test("errors report only the rules that make an exposure illegal"):
+    val rules = ExposureTimeRules(Instrument.Flamingos2.some)
+    assertEquals(
+      ExposureTimeRules.errors(rules, 100.msTimeSpan),
+      List(
+        "Exposure times for Flamingos 2 bright read mode must be at least 2 s.",
+        "Exposure times for Flamingos 2 must be a whole number of seconds."
+      )
+    )
+    assertEquals(ExposureTimeRules.errors(rules, 2.secTimeSpan), Nil)
