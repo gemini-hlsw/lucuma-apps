@@ -79,6 +79,7 @@ object ITCRequests:
       ) *>
         params.mode
           .toItcClientMode(params.asterism.length)
+          .flatTap(params.mode.checkExposureRules)
           .leftMap(_.map(_.toTargetProblem))
           .flatTraverse: mode =>
             val result =
