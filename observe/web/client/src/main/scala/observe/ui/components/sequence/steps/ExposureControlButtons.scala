@@ -43,6 +43,8 @@ case class ExposureControlButtons(
   isPausedInStep:    Boolean,
   isExposure:        Boolean,
   isNodAndShuffle:   Boolean,
+  isNodding:         Boolean,
+  isReadingOut:      Boolean,
   pendingObserveCmd: Option[PendingObserveCmd],
   requests:          ObservationRequests
 ) extends ReactFnProps(ExposureControlButtons):
@@ -70,9 +72,11 @@ case class ExposureControlButtons(
     requestInFlight || !(isExposure || isPausedInStep) ||
       (isStepInterruptRequested && pendingObserveCmd.isEmpty)
 
-  // Only one pause or stop can wait for the end of the cycle.
+  // As in Seqexec, these stay available through the nods between sub-exposures. Only one pause or
+  // stop can wait for the end of the cycle.
   val isEndOfCycleLocked: Boolean =
-    isLocked || !isExposure || isPausedInStep || pendingObserveCmd.isDefined
+    requestInFlight || !isNodding || isReadingOut || isPausedInStep ||
+      pendingObserveCmd.isDefined || isStepInterruptRequested
 
 object ExposureControlButtons
     extends ReactFnComponent[ExposureControlButtons](props =>

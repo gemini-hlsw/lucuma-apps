@@ -23,10 +23,13 @@ import observe.server.keywords.*
 
 final case class RoiValues(xStart: Int, xSize: Int, yStart: Int, ySize: Int)
 
+/**
+ * @param nodAndShuffle
+ *   set only for a step that nods and shuffles, not for every step of such a sequence
+ */
 final case class GmosObsKeywordsReader[F[_]: MonadThrow, T <: GmosSite](
   staticConfig:  GmosSite.StaticConfig[T],
   dynamicConfig: GmosSite.DynamicConfig[T],
-  // Set only for a step that nods and shuffles, not for every step of such a sequence.
   nodAndShuffle: Option[GmosNodAndShuffle]
 )(using getters: Gmos.ParamGetters[T]) {
   def preimage: F[Boolean] =

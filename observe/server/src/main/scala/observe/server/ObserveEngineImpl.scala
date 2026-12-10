@@ -91,11 +91,6 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
 
   /** A failed step's actions still running keep their sequence loaded, or nothing would hold. */
   /** Why the state of an idle or failed sequence cannot be replaced yet, if it cannot. */
-  // A paused step, or one that does not nod and shuffle, stops at once even when asked to wait.
-  private def waitsForCycleEnd(step: LoadedStep[F]): Boolean =
-    step.stepGen.statusGen.isNodAndShuffle &&
-      !step.focus.execution.exists(_.state.runState.paused)
-
   private def stillRunningReason(seqData: SequenceData[F]): Option[String] =
     if ObserveEngine.hasActionsInFlight(seqData) then
       "an action of its previous step is still running".some
@@ -104,6 +99,15 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
 
   private def canLeaveSlot(seqData: SequenceData[F]): Boolean =
     executeEngine.canUnload(seqData.seq) && !ObserveEngine.isBusy(seqData)
+
+  /**
+   * Only a nod and shuffle step whose observe is under way waits for the end of the cycle to stop.
+   * One that is paused, or still configuring, stops at once even when asked to wait.
+   */
+  private def waitsForCycleEnd(step: LoadedStep[F]): Boolean =
+    step.stepGen.statusGen.isNodAndShuffle &&
+      step.focus.execution.exists: action =>
+        action.kind === ActionType.Observe && action.state.runState.started
 
   private def storeSequenceSubsystems(
     obsId:      Observation.Id,

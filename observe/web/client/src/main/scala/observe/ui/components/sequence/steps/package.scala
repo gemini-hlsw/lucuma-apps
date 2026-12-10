@@ -15,45 +15,60 @@ import observe.model.StepState
 import observe.model.dhs.ImageFileId
 import observe.model.enums.ExecutionStepType
 
+/**
+ * The message of a running step's progress: its files, once known, and its status.
+ */
+case class ProgressLabel(files: Option[String], status: String):
+  def text: String = (files.toList :+ status).filterNot(_.isEmpty).mkString(" - ")
+
+/**
+ * The message of a running step's progress, shown at the same moments as in Seqexec.
+ *
+ * @param fileIds
+ *   the files of the step, once known
+ * @param remainingTimeSpan
+ *   the time left, once the instrument reports it
+ * @param stage
+ *   the stage the instrument last reported, if it reported any
+ */
 def renderProgressLabel(
   fileIds:                  Option[NonEmptyChain[ImageFileId]],
   remainingTimeSpan:        Option[TimeSpan],
   isStepInterruptRequested: Boolean,
+  isSequenceHoldRequested:  Boolean,
   isPausedInStep:           Boolean,
-  stage:                    ObserveStage
-): String =
-  val durationStr: String = remainingTimeSpan
-    .map(_.toMicroseconds)
-    .filter(_ > 0)
-    .foldMap: micros =>
-      // s"mm:ss (s s) Remaining"
-      val remainingSecs: Int = (micros / 1000000).toInt
-      val remainingMins: Int = remainingSecs / 60
-      val secsRemainder: Int = remainingSecs % 60
-      val onlySecs: String   = if (remainingMins == 0) "" else s"($remainingSecs s)"
-      List(f"$remainingMins:$secsRemainder%02d", onlySecs, "Remaining")
-        .filterNot(_.isEmpty)
-        .mkString(" ")
+  stage:                    Option[ObserveStage]
+): ProgressLabel =
+  // "mm:ss (s s) Remaining"
+  def duration(remaining: TimeSpan): String =
+    val remainingSecs: Int = (remaining.toMicroseconds / 1000000).toInt
+    val remainingMins: Int = remainingSecs / 60
+    val secsRemainder: Int = remainingSecs % 60
+    val onlySecs: String   = if (remainingMins == 0) "" else s"($remainingSecs s)"
+    List(f"$remainingMins:$secsRemainder%02d", onlySecs, "Remaining")
+      .filterNot(_.isEmpty)
+      .mkString(" ")
 
-  val stageStr: String = (isStepInterruptRequested, isPausedInStep, stage) match
-    case (_, _, ObserveStage.ReadingOut) => "Reading out..."
-    case (true, _, _)                    => "Stopping..."
-    case (_, true, _)                    => "Paused"
-    case (_, _, ObserveStage.Preparing)  => "Preparing"
-    case _                               => ""
+  val left: Option[TimeSpan] = remainingTimeSpan.filter(_.toMicroseconds > 0)
 
-  // if (paused) s"$fileId - Paused$durationStr"
-  // else if (stopping) s"$fileId - Stopping - Reading out..."
-  // else
-  //   stageStr match
-  //     case Some(stage) => s"$fileId - $stage"
-  //     case _           =>
-  //       remainingMillis.fold(fileId.value): millis =>
-  //         if (millis > 0) s"${fileId.value}$durationStr" else s"${fileId.value} - Reading out..."
+  // The step configures its subsystems before its observe starts. Its file may be known only once
+  // it exposes, so the first progress report also marks the start.
+  val files: Option[String] = fileIds.map(_.toList.mkString("/"))
 
-  List(fileIds.foldMap(_.toList.mkString("/")), durationStr, stageStr)
-    .filterNot(_.isEmpty)
-    .mkString(" - ")
+  if files.isEmpty && remainingTimeSpan.isEmpty && stage.isEmpty then
+    ProgressLabel(none, if isSequenceHoldRequested then "Holding..." else "Configuring")
+  else
+    val messages: List[String] =
+      if isPausedInStep then left.map(duration).toList :+ "Paused"
+      else if isStepInterruptRequested then List("Stopping", "Reading out...")
+      else
+        stage match
+          case Some(ObserveStage.Preparing)  => List("Preparing")
+          case Some(ObserveStage.ReadingOut) => List("Reading out...")
+          case Some(ObserveStage.WritingMEF) => List("Writing file...")
+          case _                             =>
+            remainingTimeSpan.map(_ => left.fold("Reading out...")(duration)).toList
+    ProgressLabel(files, messages.mkString(" - "))
 
 extension [D](row: SequenceRow[D])
   def stepType(isNodAndShuffle: Boolean): Option[ExecutionStepType] =

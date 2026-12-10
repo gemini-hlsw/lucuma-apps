@@ -32,9 +32,8 @@ import observe.server.gmos.GmosController.GmosConfig
 import org.typelevel.log4cats.Logger
 
 /**
- * Keep track of the current execution state
- */
-/**
+ * The current execution state.
+ *
  * @param exposureCount
  *   the index of the sub-exposure being taken
  * @param completed
@@ -199,20 +198,16 @@ object GmosControllerSim {
         Stream
           .eval(completed)
           .flatMap: done =>
+            // Which nod this is is known when its progress starts, as Seqexec's simulator did.
             if done === 0 then
               Stream.emit(ObsProgress(total, RemainingTime(total), ObserveStage.Preparing))
                 ++ countdown[F](total, elapsed.value)
-            else
-              Stream.empty
-                ++ countdown[F](total, elapsed.value)
-                ++ Stream
-                  .eval(completed)
-                  .flatMap: done =>
-                    if done + 1 === subexposures then
-                      Stream.emit(
-                        ObsProgress(total, RemainingTime(TimeSpan.Zero), ObserveStage.ReadingOut)
-                      )
-                    else Stream.empty
+            else if done + 1 === subexposures then
+              countdown[F](total, elapsed.value)
+                ++ Stream.emit(
+                  ObsProgress(total, RemainingTime(TimeSpan.Zero), ObserveStage.ReadingOut)
+                )
+            else countdown[F](total, elapsed.value)
           .evalMap(p => now.map(p.toNSProgress))
 
       override def observeProgress(

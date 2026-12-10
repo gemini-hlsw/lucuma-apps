@@ -125,9 +125,15 @@ class GmosInstrumentActions[F[_]: {Temporal, Logger}, A <: GmosController.GmosSi
       // Stop if this was the last subexposure of a cycle
       case (Some(StopGracefully), ObserveCommandResult.Paused)
           if subExp.stageIndex.value === NsSequence.length - 1 =>
-        env.odb.stepStop(env.obsId, stepId) *>
-          controller.stopPaused
-            .flatMap(observeTail(fileId, stepId, env, nsCfg))
+        // The detector is stopped first, so that an ODB failure cannot leave it paused.
+        controller.stopPaused
+          .flatTap: _ =>
+            env.odb
+              .stepStop(env.obsId, stepId)
+              .void
+              .handleErrorWith: e =>
+                Logger[F].error(e)(s"Failed to tell the ODB of the stop of step $stepId")
+          .flatMap(observeTail(fileId, stepId, env, nsCfg))
 
       case (Some(AbortImmediately), ObserveCommandResult.Paused) =>
         controller.abortPaused

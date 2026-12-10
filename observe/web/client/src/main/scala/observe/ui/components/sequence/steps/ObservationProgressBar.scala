@@ -59,9 +59,10 @@ object ObservationProgressBar
             props.fileIds,
             props.runningProgress.as(smooth.remaining),
             props.isStepInterruptRequested,
+            props.sequenceStatus.isSequenceHoldRequested,
             props.isPausedInStep,
-            props.runningProgress.fold(ObserveStage.Preparing)(_.stage)
-          )
+            props.progress.filter(_.stepId === props.stepId).map(_.stage)
+          ).text
 
         SegmentedProgressBar(
           List(label),

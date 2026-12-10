@@ -3,6 +3,7 @@
 
 package observe.ui.components.sequence
 
+import cats.data.NonEmptyChain
 import cats.effect.IO
 import cats.syntax.all.*
 import clue.FetchClient
@@ -256,7 +257,14 @@ trait SequenceTableDefs[D] extends SequenceRowBuilder[D]:
                             obsId = obsId,
                             requests = meta.requests,
                             loadedStepId = meta.executionState.loadedStep.map(_.id),
-                            fileIds = step.fileIds,
+                            // The file of a running step is known to Observe before the ODB records it.
+                            fileIds = NonEmptyChain.fromSeq(
+                              (step.fileIds.foldMap(_.toList) ++
+                                meta.executionState.loadedStep
+                                  .filter(_.id === stepId)
+                                  .flatMap(_.fileId)
+                                  .toList).distinct
+                            ),
                             sequenceStatus = meta.executionState.sequenceStatus,
                             isPausedInStep =
                               meta.executionState.pausedStep.exists(_.value === stepId),

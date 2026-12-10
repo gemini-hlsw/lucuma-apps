@@ -54,25 +54,27 @@ object NodAndShuffleProgressBars
     extends ReactFnComponent[NodAndShuffleProgressBars](props =>
       import NodAndShuffleProgress.*
 
-      // The step stops reporting where it is while paused, so the last place known is kept.
+      // The step stops reporting where it is while paused, so the last place known is kept for then.
       for lastRunning <- useRef(props.running)
       yield
-        val running: Option[NsRunningState] = props.running.orElse(lastRunning.value)
+        val running: Option[NsRunningState] =
+          props.running.orElse(lastRunning.value.filter(_ => props.isPausedInStep))
         lastRunning.value = running
 
         val position: Option[Position] =
           running.map(r => Position(props.cycles, r.sub.cycle.value, r.sub.stageIndex.value))
 
-        def label(remaining: Option[TimeSpan], stage: ObserveStage): String =
+        def label(remaining: Option[TimeSpan], stage: Option[ObserveStage]): ProgressLabel =
           renderProgressLabel(
             props.fileIds,
             remaining,
             props.isStepInterruptRequested,
+            props.sequenceStatus.isSequenceHoldRequested,
             props.isPausedInStep,
             stage
           )
 
-        def still(at: Position, nodFraction: Double, stage: ObserveStage): VdomNode =
+        def still(at: Position, nodFraction: Double, stage: Option[ObserveStage]): VdomNode =
           render(
             at,
             nodFraction,
@@ -99,14 +101,18 @@ object NodAndShuffleProgressBars
               )
             )
           case (Some(NsAction.StageObserveComplete), Some(at)) =>
-            still(at, 1.0, props.progress.fold(ObserveStage.Exposure)(_.stage))
+            still(at, 1.0, props.progress.map(_.stage))
           case (Some(NsAction.Done), Some(at))                 =>
-            still(at.copy(nod = Nods.length - 1), 1.0, ObserveStage.ReadingOut)
+            still(at.copy(nod = Nods.length - 1), 1.0, ObserveStage.ReadingOut.some)
           case (_, Some(at))                                   =>
-            // Before the nod exposes: the telescope is moving to its position.
-            still(at, 0.0, ObserveStage.Preparing)
+            // Between nods, while the telescope moves, the time left is shown, as in Seqexec.
+            still(at, 0.0, none)
           case (_, None)                                       =>
-            still(Position(props.cycles, 0, 0), 0.0, ObserveStage.Preparing)
+            render(
+              Position(props.cycles, 0, 0),
+              0.0,
+              label(none, props.progress.map(_.stage))
+            )
     )
 
 /** The pieces of the nod and shuffle progress. */
@@ -120,9 +126,9 @@ private object NodAndShuffleProgress:
       val pendingNods: Long = (Nods.length - 1 - nod) + Nods.length.toLong * (cycles - 1 - cycle)
       TimeSpan.unsafeFromMicroseconds(nodExposure.toMicroseconds * pendingNods.max(0L))
 
-  def render(at: Position, nodFraction: Double, label: String): VdomNode =
+  def render(at: Position, nodFraction: Double, label: ProgressLabel): VdomNode =
     <.div(ObserveStyles.NodAndShuffleProgress)(
-      <.div(ObserveStyles.NodAndShuffleProgressLabel)(label),
+      <.div(ObserveStyles.NodAndShuffleProgressLabel, ^.title := label.text)(label.text),
       <.div(ObserveStyles.NodAndShuffleProgressBars)(
         <.span("Cycle"),
         SegmentedProgressBar(
@@ -142,7 +148,7 @@ private object NodAndShuffleProgress:
     isRunning:                Boolean,
     isStepInterruptRequested: Boolean,
     isPausedInStep:           Boolean,
-    label:                    (Option[TimeSpan], ObserveStage) => String
+    label:                    (Option[TimeSpan], Option[ObserveStage]) => ProgressLabel
   ) extends ReactFnProps(NodProgress)
 
   object NodProgress
@@ -163,7 +169,7 @@ private object NodAndShuffleProgress:
           report.foldMap(_ => smooth.fraction),
           props.label(
             (smooth.remaining +| props.at.after(props.nodExposure)).some,
-            report.fold(ObserveStage.Preparing)(_.stage)
+            report.map(_.stage)
           )
         )
       )
