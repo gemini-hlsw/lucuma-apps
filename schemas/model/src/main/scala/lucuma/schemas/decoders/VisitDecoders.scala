@@ -9,7 +9,6 @@ import eu.timepit.refined.types.numeric.PosShort
 import eu.timepit.refined.types.string.NonEmptyString
 import io.circe.Decoder
 import io.circe.DecodingFailure
-import io.circe.Json
 import io.circe.refined.given
 import lucuma.core.enums.DatasetQaState
 import lucuma.core.enums.Instrument
@@ -201,22 +200,24 @@ trait VisitDecoders:
   given decoderExecutionVisitsGnirs: Decoder[ExecutionVisits.Gnirs]           =
     executionVisitsDecoder(ExecutionVisits.Gnirs.apply)
 
-  val decoderNoVisits: Decoder[Option[ExecutionVisits]] = Decoder.instance: c =>
+  // Dispatches on the first visit's instrument so that a failure reports the
+  // real cause instead of the last alternative tried.
+  given Decoder[Option[ExecutionVisits]] = Decoder.instance: c =>
     c.downField("visits")
       .downField("matches")
-      .as[List[Json]]
-      .flatMap: list =>
-        if list.isEmpty then Right(none)
-        else Left(DecodingFailure("Expected no visits but found some", c.history))
-
-  given Decoder[Option[ExecutionVisits]] =
-    List(
-      Decoder[ExecutionVisits.GmosNorth].widen,
-      Decoder[ExecutionVisits.GmosSouth].widen,
-      Decoder[ExecutionVisits.Flamingos2].widen,
-      Decoder[ExecutionVisits.Gnirs].widen,
-      Decoder[ExecutionVisits.Igrins2].widen,
-      Decoder[ExecutionVisits.Ghost].widen
-    ).reduceLeft(_ or _)
-      .map(_.some)
-      .or(decoderNoVisits)
+      .downArray
+      .downField("instrument")
+      .success
+      .fold(none[ExecutionVisits].asRight[DecodingFailure]): instrument =>
+        instrument
+          .as[Instrument]
+          .flatMap:
+            case Instrument.GmosNorth  => c.as[ExecutionVisits.GmosNorth]
+            case Instrument.GmosSouth  => c.as[ExecutionVisits.GmosSouth]
+            case Instrument.Flamingos2 => c.as[ExecutionVisits.Flamingos2]
+            case Instrument.Gnirs      => c.as[ExecutionVisits.Gnirs]
+            case Instrument.Igrins2    => c.as[ExecutionVisits.Igrins2]
+            case Instrument.Ghost      => c.as[ExecutionVisits.Ghost]
+            case other                 =>
+              DecodingFailure(s"Visits are not supported for $other", c.history).asLeft
+          .map(_.some)
