@@ -9,14 +9,15 @@ import eu.timepit.refined.cats.*
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.components.ui.ExploreStyles
 import explore.itc.renderRequiredForITCIcon
-import explore.model.ExposureTimeRules
 import explore.model.TimeAndCountModeInfo
 import explore.model.inputCodecs
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.CalibrationRole
 import lucuma.core.enums.Instrument
+import lucuma.core.enums.ObserveClass
 import lucuma.core.model.sequence.exposure.ExposureRule
+import lucuma.core.model.sequence.exposure.ExposureRules
 import lucuma.core.util.TimeSpan
 import lucuma.react.common.ReactFnProps
 import lucuma.react.common.style.Css
@@ -62,12 +63,11 @@ object TimeAndCountFieldsEditor extends ConfigurationFormats:
             .getOrElse(inputCodecs.exposureTimeMilliseconds(props.exposureRules))
         else inputCodecs.exposureTimeMilliseconds(Nil)
 
-      // The codec rejects an illegal typed value, but one stored before the rules were checked
-      // still loads, so errors are flagged here along with warnings.
+      // A stored value, or one the codec lets through without `enforceRules`, can break a rule.
+      // Reported as the ODB does: the errors, or the warnings when there are none.
       val timeProblems: List[String] =
         exposureTime.get.foldMap: t =>
-          ExposureTimeRules.errors(props.exposureRules, t) ++
-            ExposureTimeRules.warnings(props.exposureRules, t)
+          ExposureRules.check(props.exposureRules, t, ObserveClass.Science).map(_.message)
 
       React.Fragment(
         props.controlsWrapper(
@@ -81,7 +81,7 @@ object TimeAndCountFieldsEditor extends ConfigurationFormats:
             codec = timeCodec,
             // A rule the typed value breaks is reported under the field: an error in place of the
             // value, a warning along with it.
-            tooltip = timeProblems.headOption.as(timeProblems.mkString(" ")).orUndefined,
+            tooltip = timeProblems.headOption.as(timeProblems.mkString("\n")).orUndefined,
             tooltipOptions = TooltipOptions(position = Tooltip.Position.Bottom),
             postAddons =
               exposureTime.get.fold(List(props.calibrationRole.renderRequiredForITCIcon))(_ => Nil),
