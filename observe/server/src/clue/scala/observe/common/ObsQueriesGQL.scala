@@ -66,6 +66,9 @@ object ObsQueriesGql:
             timingWindows $TimingWindowSubquery
           }
           calibrationRole
+          observingMode {
+            scorpioLongSlit { repeats }
+          }
         }
 
         executionConfig(observationId: $$obsId, futureLimit: $$futureLimit) $ExecutionConfigSubquery

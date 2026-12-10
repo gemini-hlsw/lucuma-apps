@@ -91,24 +91,24 @@ object Scorpio:
         ctx: StepBuildContext[F, ScorpioStaticConfig, ScorpioDynamicConfig]
       ): Either[ObserveFailure, InstrumentStep[F]] =
         import ctx.*
-        for kind <- ctx.stepKind(Instrument.Scorpio)
-        yield
-          val config: ScorpioConfig = ScorpioConfig(step.instrumentConfig)
-          new InstrumentStep[F]:
-            override def stepType: StepKind = kind
+        for
+          kind   <- ctx.stepKind(Instrument.Scorpio)
+          config <- ScorpioConfig(step.instrumentConfig, scorpioRepeats)
+        yield new InstrumentStep[F]:
+          override def stepType: StepKind = kind
 
-            override def sfName: LightSinkName = LightSinkName.Scorpio
+          override def sfName: LightSinkName = LightSinkName.Scorpio
 
-            override def instrumentHandler(
-              subsystemOverrides: SubsystemOverrides
-            ): InstrumentHandler[F] =
-              Scorpio(services.scorpio(subsystemOverrides), config)
+          override def instrumentHandler(
+            subsystemOverrides: SubsystemOverrides
+          ): InstrumentHandler[F] =
+            Scorpio(services.scorpio(subsystemOverrides), config)
 
-            override def instrumentHeader(client: KeywordsClient[F]): Header[F] =
-              dummyHeader[F]
+          override def instrumentHeader(client: KeywordsClient[F]): Header[F] =
+            dummyHeader[F]
 
-            override def instrument: Instrument = Instrument.Scorpio
+          override def instrument: Instrument = Instrument.Scorpio
 
-            override def centralWavelength: Option[Wavelength] =
-              ReferenceWavelength.some
+          override def centralWavelength: Option[Wavelength] =
+            ReferenceWavelength.some
     }.pure
