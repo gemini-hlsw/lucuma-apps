@@ -74,7 +74,9 @@ class ExecutionVisitsDecoderSuite extends FunSuite:
     summon[Decoder[Option[ExecutionVisits]]]
 
   test("no visits"):
-    assertEquals(decoder.decodeJson(Json.obj("visits" -> Json.obj("matches" -> Json.arr()))), Right(None))
+    assertEquals(decoder.decodeJson(Json.obj("visits" -> Json.obj("matches" -> Json.arr()))),
+                 Right(None)
+    )
 
   test("GMOS North visit"):
     val result: Decoder.Result[Option[ExecutionVisits]] = decoder.decodeJson(
@@ -83,5 +85,6 @@ class ExecutionVisitsDecoderSuite extends FunSuite:
     assertEquals(result.map(_.map(_.instrument)), Right(Some(Instrument.GmosNorth)))
 
   test("a failure reports its cause"):
-    val result: Decoder.Result[Option[ExecutionVisits]] = decoder.decodeJson(execution(s"""{ "offset": $offset, "guiding": "ENABLED" }"""))
+    val result: Decoder.Result[Option[ExecutionVisits]] =
+      decoder.decodeJson(execution(s"""{ "offset": $offset, "guiding": "ENABLED" }"""))
     assert(result.left.exists(_.getMessage.contains("telescopeConfig.purpose")), result.toString)
