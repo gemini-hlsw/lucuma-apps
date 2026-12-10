@@ -364,8 +364,10 @@
     height: 100%;
 
     // No transition: the fill shows the value it is given at every moment.
+    // Rounded as its section, at both ends.
     .p-progressbar-value {
       height: 100%;
+      border-radius: inherit;
       transition: none;
     }
   }

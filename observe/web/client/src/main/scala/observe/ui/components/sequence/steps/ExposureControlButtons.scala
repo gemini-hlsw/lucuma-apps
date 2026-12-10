@@ -3,6 +3,7 @@
 
 package observe.ui.components.sequence.steps
 
+import cats.syntax.all.*
 import crystal.react.*
 import crystal.react.hooks.*
 import japgolly.scalajs.react.*
@@ -16,6 +17,7 @@ import lucuma.react.primereact.*
 import lucuma.typed.primereact.components.ButtonGroup
 import lucuma.ui.sequence.SequenceIcons
 import observe.model.SequenceStatus
+import observe.model.enums.PendingObserveCmd
 import observe.model.operations.*
 import observe.model.operations.Operations.*
 import observe.ui.Icons
@@ -27,19 +29,30 @@ import observe.ui.services.SequenceApi
 
 /**
  * Contains a set of control buttons like stop/abort
+ *
+ * @param isNodAndShuffle
+ *   whether the step nods and shuffles: it can also be paused or stopped at the end of the cycle
+ * @param pendingObserveCmd
+ *   the pause or stop that waits for the end of the cycle
  */
 case class ExposureControlButtons(
-  obsId:          Observation.Id,
-  instrument:     Instrument,
-  sequenceStatus: SequenceStatus,
-  stepId:         Step.Id,
-  isPausedInStep: Boolean,
-  isExposure:     Boolean,
-  isMultiLevel:   Boolean,
-  requests:       ObservationRequests
+  obsId:             Observation.Id,
+  instrument:        Instrument,
+  sequenceStatus:    SequenceStatus,
+  stepId:            Step.Id,
+  isPausedInStep:    Boolean,
+  isExposure:        Boolean,
+  isNodAndShuffle:   Boolean,
+  pendingObserveCmd: Option[PendingObserveCmd],
+  requests:          ObservationRequests
 ) extends ReactFnProps(ExposureControlButtons):
   val operations: List[Operations] =
-    instrument.operations(OperationLevel.Exposure, isPausedInStep, isMultiLevel)
+    instrument.operations(OperationLevel.Exposure, isPausedInStep, isMultiLevel = false)
+
+  // A step that nods and shuffles can also be paused or stopped at the end of the cycle.
+  val endOfCycleOperations: List[Operations] =
+    if isNodAndShuffle then instrument.operations(OperationLevel.NsCycle, isPausedInStep, true)
+    else Nil
 
   val isRunning: Boolean = sequenceStatus.isRunning
 
@@ -50,118 +63,106 @@ case class ExposureControlButtons(
 
   val requestInFlight: Boolean = requests.stepRequestInFlight
 
+  // Nothing can be asked of an exposure that is not exposing, unless it is paused, or that is
+  // already being interrupted. One that waits for the end of the cycle to pause or stop still
+  // exposes, and can be interrupted.
+  val isLocked: Boolean =
+    requestInFlight || !(isExposure || isPausedInStep) ||
+      (isStepInterruptRequested && pendingObserveCmd.isEmpty)
+
+  // Only one pause or stop can wait for the end of the cycle.
+  val isEndOfCycleLocked: Boolean =
+    isLocked || !isExposure || isPausedInStep || pendingObserveCmd.isDefined
+
 object ExposureControlButtons
     extends ReactFnComponent[ExposureControlButtons](props =>
       for
         _           <- useGivenContext(AppContext)
         sequenceApi <- useContext(SequenceApi.ctx)
       yield
-        // val pauseGracefullyIcon: VdomNode =
-        //   props.nsPendingObserveCmd match
-        //     case Some(NodAndShuffleStep.PendingObserveCmd.PauseGracefully) => requestedIcon(Icons.Pause)
-        //     case _                                                         => Icons.Pause
+        def button(operation: Operations): VdomNode =
+          operation match
+            case ResumeExposure                           =>
+              Button(
+                clazz = ObserveStyles.PlayButton,
+                icon = Icons.Play,
+                tooltip = "Resume the current exposure",
+                tooltipOptions = DefaultTooltipOptions,
+                disabled = props.requestInFlight || !props.isPausedInStep,
+                onClickE = _.stopPropagationCB >> sequenceApi.resumeExposure(props.obsId).runAsync
+              )
+            case PauseExposure | PauseExposureImmediately =>
+              Button(
+                clazz = ObserveStyles.PauseButton,
+                icon = Icons.Pause,
+                tooltip = "Pause the current exposure",
+                tooltipOptions = DefaultTooltipOptions,
+                disabled = props.isLocked || props.isPausedInStep,
+                onClickE = _.stopPropagationCB >> sequenceApi.pauseExposure(props.obsId).runAsync
+              )
+            case StopExposure | StopExposureImmediately   =>
+              Button(
+                clazz = ObserveStyles.StopButton,
+                icon = Icons.Stop.withSize(IconSize.LG),
+                tooltip = "Stop the current exposure early",
+                tooltipOptions = DefaultTooltipOptions,
+                disabled = props.isLocked,
+                onClickE = _.stopPropagationCB >> sequenceApi.stopExposure(props.obsId).runAsync
+              )
+            case AbortExposure                            =>
+              Button(
+                clazz = ObserveStyles.AbortButton,
+                icon = SequenceIcons.XMark.withSize(IconSize.LG),
+                tooltip = "Abort the current exposure",
+                tooltipOptions = DefaultTooltipOptions,
+                disabled = props.isLocked,
+                onClickE = _.stopPropagationCB >> sequenceApi.abortExposure(props.obsId).runAsync
+              )
+            case PauseExposureGracefully                  =>
+              Button(
+                clazz = ObserveStyles.PauseButton,
+                icon = Icons.Pause,
+                tooltip = "Pause the current exposure at the end of the cycle",
+                tooltipOptions = DefaultTooltipOptions,
+                loading = props.pendingObserveCmd.contains_(PendingObserveCmd.PauseGracefully),
+                disabled = props.isEndOfCycleLocked,
+                onClickE =
+                  _.stopPropagationCB >> sequenceApi.pauseExposureGracefully(props.obsId).runAsync
+              )
+            case StopExposureGracefully                   =>
+              Button(
+                clazz = ObserveStyles.StopButton,
+                icon = Icons.Stop.withSize(IconSize.LG),
+                tooltip = "Stop the current exposure at the end of the cycle",
+                tooltipOptions = DefaultTooltipOptions,
+                loading = props.pendingObserveCmd.contains_(PendingObserveCmd.StopGracefully),
+                disabled = props.isEndOfCycleLocked,
+                onClickE =
+                  _.stopPropagationCB >> sequenceApi.stopExposureGracefully(props.obsId).runAsync
+              )
 
-        // val stopGracefullyIcon: VdomNode =
-        //   props.nsPendingObserveCmd match
-        //     case Some(NodAndShuffleStep.PendingObserveCmd.StopGracefully) => requestedIcon(Icons.Stop)
-        //     case _                                                        => Icons.Stop
+        val controls: VdomNode =
+          if props.operations.nonEmpty then
+            ButtonGroup(ObserveStyles.ControlButtonStrip)(
+              // ObserveStyles.notInMobile,
+              TagMod.when(props.isRunning)(props.operations.map(button).toTagMod)
+            )
+          else EmptyVdom
 
-        if (props.operations.nonEmpty)
-          ButtonGroup(ObserveStyles.ControlButtonStrip)(
-            // ObserveStyles.notInMobile,
-            TagMod.when(props.isRunning):
-              props.operations
-                .map[VdomNode]:
-                  case ResumeExposure =>
-                    Button(
-                      clazz = ObserveStyles.PlayButton,
-                      icon = Icons.Play,
-                      tooltip = "Resume the current exposure",
-                      tooltipOptions = DefaultTooltipOptions,
-                      disabled = props.requestInFlight || !props.isPausedInStep,
-                      onClickE =
-                        _.stopPropagationCB >> sequenceApi.resumeExposure(props.obsId).runAsync
-                    )
-                  case PauseExposure  =>
-                    Button(
-                      clazz = ObserveStyles.PauseButton,
-                      icon = Icons.Pause,
-                      tooltip = "Pause the current exposure",
-                      tooltipOptions = DefaultTooltipOptions,
-                      disabled =
-                        props.requestInFlight || props.isPausedInStep || !props.isExposure || props.isStepInterruptRequested,
-                      onClickE =
-                        _.stopPropagationCB >> sequenceApi.pauseExposure(props.obsId).runAsync
-                    )
-                  case StopExposure   =>
-                    Button(
-                      clazz = ObserveStyles.StopButton,
-                      icon = Icons.Stop.withSize(IconSize.LG),
-                      tooltip = "Stop the current exposure early",
-                      tooltipOptions = DefaultTooltipOptions,
-                      disabled =
-                        props.requestInFlight || !props.isExposure || props.isStepInterruptRequested,
-                      onClickE =
-                        _.stopPropagationCB >> sequenceApi.stopExposure(props.obsId).runAsync
-                    )
-                  case AbortExposure  =>
-                    Button(
-                      clazz = ObserveStyles.AbortButton,
-                      icon = SequenceIcons.XMark.withSize(IconSize.LG),
-                      tooltip = "Abort the current exposure",
-                      tooltipOptions = DefaultTooltipOptions,
-                      disabled =
-                        props.requestInFlight || !props.isExposure || props.isStepInterruptRequested,
-                      onClickE =
-                        _.stopPropagationCB >> sequenceApi.abortExposure(props.obsId).runAsync
-                    )
-                  // // N&S operations
-                  // case PauseExposureImmediately =>
-                  //   Popup(
-                  //     position = PopupPosition.TopRight,
-                  //     trigger = Button(
-                  //       icon = true,
-                  //       color = Teal,
-                  //       basic = true,
-                  //       onClick = requestObsPause(p.obsId, p.stepId),
-                  //       disabled = p.requestInFlight || p.isObservePaused || isReadingOut
-                  //     )(IconPause)
-                  //   )("Pause the current exposure immediately")
-                  // case PauseExposureGracefully  =>
-                  //   Popup(
-                  //     position = PopupPosition.TopRight,
-                  //     trigger = Button(
-                  //       icon = true,
-                  //       color = Teal,
-                  //       onClick = requestGracefulObsPause(p.obsId, p.stepId),
-                  //       disabled =
-                  //         p.requestInFlight || p.isObservePaused || p.nsPendingObserveCmd.isDefined || isReadingOut
-                  //     )(pauseGracefullyIcon)
-                  //   )("Pause the current exposure at the end of the cycle")
-                  // case StopExposureImmediately  =>
-                  //   Popup(
-                  //     position = PopupPosition.TopRight,
-                  //     trigger = Button(
-                  //       icon = true,
-                  //       color = Orange,
-                  //       basic = true,
-                  //       onClick = requestStop(p.obsId, p.stepId),
-                  //       disabled = p.requestInFlight || isReadingOut
-                  //     )(IconStop)
-                  //   )("Stop the current exposure immediately")
-                  // case StopExposureGracefully   =>
-                  //   Popup(
-                  //     position = PopupPosition.TopRight,
-                  //     trigger = Button(
-                  //       icon = true,
-                  //       color = Orange,
-                  //       onClick = requestGracefulStop(p.obsId, p.stepId),
-                  //       disabled =
-                  //         p.requestInFlight || p.isObservePaused || p.nsPendingObserveCmd.isDefined || isReadingOut
-                  //     )(stopGracefullyIcon)
-                  //   )("Stop the current exposure at the end of the cycle")
-                  case _              => EmptyVdom
-                .toTagMod
-          )
-        else EmptyVdom
+        // Shown disabled when they do not apply, as the other controls, and hidden with them. Kept
+        // in place either way, so that the progress next to it does not move.
+        val endOfCycleControls: VdomNode =
+          if props.endOfCycleOperations.nonEmpty then
+            <.div(
+              ObserveStyles.EndOfCycleControls,
+              ObserveStyles.EndOfCycleControlsHidden.unless(props.isRunning)
+            )(
+              <.span("At cycle end"),
+              ButtonGroup(ObserveStyles.ControlButtonStrip |+| ObserveStyles.EndOfCycleButtonStrip)(
+                props.endOfCycleOperations.map(button).toTagMod
+              )
+            )
+          else EmptyVdom
+
+        React.Fragment(controls, endOfCycleControls)
     )

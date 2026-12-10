@@ -73,7 +73,8 @@ object StepGen:
     config: StepConfig,
     kind: StepKind,
     telescopeConfig: CoreTelescopeConfig,
-    breakpoint: Breakpoint
+    breakpoint: Breakpoint,
+    statusGen: StepStatusGen
   ) => Aux[F, D]
 
   def generate[F[_]](
@@ -84,113 +85,120 @@ object StepGen:
     (EngineStep[F](step.id, step.generator.generate(ctx, subsystemOverrides)), step.breakpoint)
 
   case class GmosNorth[F[_]](
-    atomId:          Atom.Id,
-    sequenceType:    SequenceType,
-    id:              Step.Id,
-    dataId:          DataId,
-    subsystems:      Set[Subsystem],
-    obsControl:      SubsystemOverrides => InstrumentHandler.ObserveControl[F],
-    generator:       StepActionsGen[F],
-    instConfig:      gmos.DynamicConfig.GmosNorth,
-    config:          StepConfig,
-    kind:            StepKind,
-    telescopeConfig: CoreTelescopeConfig,
-    breakpoint:      Breakpoint
+    atomId:                 Atom.Id,
+    sequenceType:           SequenceType,
+    id:                     Step.Id,
+    dataId:                 DataId,
+    subsystems:             Set[Subsystem],
+    obsControl:             SubsystemOverrides => InstrumentHandler.ObserveControl[F],
+    generator:              StepActionsGen[F],
+    instConfig:             gmos.DynamicConfig.GmosNorth,
+    config:                 StepConfig,
+    kind:                   StepKind,
+    telescopeConfig:        CoreTelescopeConfig,
+    breakpoint:             Breakpoint,
+    override val statusGen: StepStatusGen = StepStatusGen.Null
   ) extends StepGen[F]:
     type D = gmos.DynamicConfig.GmosNorth
 
   case class GmosSouth[F[_]](
-    atomId:          Atom.Id,
-    sequenceType:    SequenceType,
-    id:              Step.Id,
-    dataId:          DataId,
-    subsystems:      Set[Subsystem],
-    obsControl:      SubsystemOverrides => InstrumentHandler.ObserveControl[F],
-    generator:       StepActionsGen[F],
-    instConfig:      gmos.DynamicConfig.GmosSouth,
-    config:          StepConfig,
-    kind:            StepKind,
-    telescopeConfig: CoreTelescopeConfig,
-    breakpoint:      Breakpoint
+    atomId:                 Atom.Id,
+    sequenceType:           SequenceType,
+    id:                     Step.Id,
+    dataId:                 DataId,
+    subsystems:             Set[Subsystem],
+    obsControl:             SubsystemOverrides => InstrumentHandler.ObserveControl[F],
+    generator:              StepActionsGen[F],
+    instConfig:             gmos.DynamicConfig.GmosSouth,
+    config:                 StepConfig,
+    kind:                   StepKind,
+    telescopeConfig:        CoreTelescopeConfig,
+    breakpoint:             Breakpoint,
+    override val statusGen: StepStatusGen = StepStatusGen.Null
   ) extends StepGen[F]:
     type D = gmos.DynamicConfig.GmosSouth
 
   case class Flamingos2[F[_]](
-    atomId:          Atom.Id,
-    sequenceType:    SequenceType,
-    id:              Step.Id,
-    dataId:          DataId,
-    subsystems:      Set[Subsystem],
-    obsControl:      SubsystemOverrides => InstrumentHandler.ObserveControl[F],
-    generator:       StepActionsGen[F],
-    instConfig:      Flamingos2DynamicConfig,
-    config:          StepConfig,
-    kind:            StepKind,
-    telescopeConfig: CoreTelescopeConfig,
-    breakpoint:      Breakpoint
+    atomId:                 Atom.Id,
+    sequenceType:           SequenceType,
+    id:                     Step.Id,
+    dataId:                 DataId,
+    subsystems:             Set[Subsystem],
+    obsControl:             SubsystemOverrides => InstrumentHandler.ObserveControl[F],
+    generator:              StepActionsGen[F],
+    instConfig:             Flamingos2DynamicConfig,
+    config:                 StepConfig,
+    kind:                   StepKind,
+    telescopeConfig:        CoreTelescopeConfig,
+    breakpoint:             Breakpoint,
+    override val statusGen: StepStatusGen = StepStatusGen.Null
   ) extends StepGen[F]:
     type D = Flamingos2DynamicConfig
 
   case class Igrins2[F[_]](
-    atomId:          Atom.Id,
-    sequenceType:    SequenceType,
-    id:              Step.Id,
-    dataId:          DataId,
-    subsystems:      Set[Subsystem],
-    obsControl:      SubsystemOverrides => InstrumentHandler.ObserveControl[F],
-    generator:       StepActionsGen[F],
-    instConfig:      Igrins2DynamicConfig,
-    config:          StepConfig,
-    kind:            StepKind,
-    telescopeConfig: CoreTelescopeConfig,
-    breakpoint:      Breakpoint
+    atomId:                 Atom.Id,
+    sequenceType:           SequenceType,
+    id:                     Step.Id,
+    dataId:                 DataId,
+    subsystems:             Set[Subsystem],
+    obsControl:             SubsystemOverrides => InstrumentHandler.ObserveControl[F],
+    generator:              StepActionsGen[F],
+    instConfig:             Igrins2DynamicConfig,
+    config:                 StepConfig,
+    kind:                   StepKind,
+    telescopeConfig:        CoreTelescopeConfig,
+    breakpoint:             Breakpoint,
+    override val statusGen: StepStatusGen = StepStatusGen.Null
   ) extends StepGen[F]:
     type D = Igrins2DynamicConfig
 
   case class Gnirs[F[_]](
-    atomId:          Atom.Id,
-    sequenceType:    SequenceType,
-    id:              Step.Id,
-    dataId:          DataId,
-    subsystems:      Set[Subsystem],
-    obsControl:      SubsystemOverrides => InstrumentHandler.ObserveControl[F],
-    generator:       StepActionsGen[F],
-    instConfig:      GnirsDynamicConfig,
-    config:          StepConfig,
-    kind:            StepKind,
-    telescopeConfig: CoreTelescopeConfig,
-    breakpoint:      Breakpoint
+    atomId:                 Atom.Id,
+    sequenceType:           SequenceType,
+    id:                     Step.Id,
+    dataId:                 DataId,
+    subsystems:             Set[Subsystem],
+    obsControl:             SubsystemOverrides => InstrumentHandler.ObserveControl[F],
+    generator:              StepActionsGen[F],
+    instConfig:             GnirsDynamicConfig,
+    config:                 StepConfig,
+    kind:                   StepKind,
+    telescopeConfig:        CoreTelescopeConfig,
+    breakpoint:             Breakpoint,
+    override val statusGen: StepStatusGen = StepStatusGen.Null
   ) extends StepGen[F]:
     type D = GnirsDynamicConfig
 
   case class Ghost[F[_]](
-    atomId:          Atom.Id,
-    sequenceType:    SequenceType,
-    id:              Step.Id,
-    dataId:          DataId,
-    subsystems:      Set[Subsystem],
-    obsControl:      SubsystemOverrides => InstrumentHandler.ObserveControl[F],
-    generator:       StepActionsGen[F],
-    instConfig:      GhostDynamicConfig,
-    config:          StepConfig,
-    kind:            StepKind,
-    telescopeConfig: CoreTelescopeConfig,
-    breakpoint:      Breakpoint
+    atomId:                 Atom.Id,
+    sequenceType:           SequenceType,
+    id:                     Step.Id,
+    dataId:                 DataId,
+    subsystems:             Set[Subsystem],
+    obsControl:             SubsystemOverrides => InstrumentHandler.ObserveControl[F],
+    generator:              StepActionsGen[F],
+    instConfig:             GhostDynamicConfig,
+    config:                 StepConfig,
+    kind:                   StepKind,
+    telescopeConfig:        CoreTelescopeConfig,
+    breakpoint:             Breakpoint,
+    override val statusGen: StepStatusGen = StepStatusGen.Null
   ) extends StepGen[F]:
     type D = GhostDynamicConfig
 
   case class Scorpio[F[_]](
-    atomId:          Atom.Id,
-    sequenceType:    SequenceType,
-    id:              Step.Id,
-    dataId:          DataId,
-    subsystems:      Set[Subsystem],
-    obsControl:      SubsystemOverrides => InstrumentHandler.ObserveControl[F],
-    generator:       StepActionsGen[F],
-    instConfig:      ScorpioDynamicConfig,
-    config:          StepConfig,
-    kind:            StepKind,
-    telescopeConfig: CoreTelescopeConfig,
-    breakpoint:      Breakpoint
+    atomId:                 Atom.Id,
+    sequenceType:           SequenceType,
+    id:                     Step.Id,
+    dataId:                 DataId,
+    subsystems:             Set[Subsystem],
+    obsControl:             SubsystemOverrides => InstrumentHandler.ObserveControl[F],
+    generator:              StepActionsGen[F],
+    instConfig:             ScorpioDynamicConfig,
+    config:                 StepConfig,
+    kind:                   StepKind,
+    telescopeConfig:        CoreTelescopeConfig,
+    breakpoint:             Breakpoint,
+    override val statusGen: StepStatusGen = StepStatusGen.Null
   ) extends StepGen[F]:
     type D = ScorpioDynamicConfig

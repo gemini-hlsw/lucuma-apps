@@ -1253,16 +1253,20 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
   ): F[Unit] =
     logInfoEvent(s"Sequence $obsId: Stop requested by ${user.displayName}") *>
       setObserver(obsId, user, observer) *>
-      executeEngine.offer(
-        Event.getState: engineState =>
-          EngineState
-            .atSequence(obsId)
-            .andThen(SequenceData.seq)
-            .getOption(engineState)
-            .flatMap(_.loadedStep)
-            .foldMap(step => Stream.eval(services.odb.stepStop(obsId, step.id)))
-            .as(Event.nullEvent)
-      ) *>
+      // A stop at the end of the cycle is told to the ODB when it happens, not when it is asked:
+      // the step goes on until then.
+      executeEngine
+        .offer(
+          Event.getState: engineState =>
+            EngineState
+              .atSequence(obsId)
+              .andThen(SequenceData.seq)
+              .getOption(engineState)
+              .flatMap(_.loadedStep)
+              .foldMap(step => Stream.eval(services.odb.stepStop(obsId, step.id)))
+              .as(Event.nullEvent)
+        )
+        .unlessA(graceful) *>
       executeEngine
         .offer(Event.modifyState(setObsCmd(obsId, StopGracefully)))
         .whenA(graceful) *>

@@ -105,10 +105,11 @@ case class SequenceApiImpl(
       )
 
   override def stopExposureGracefully(obsId: Observation.Id): IO[Unit] =
-    setInFlight(obsId, ObservationRequests.stopExposure) >>
-      client.postNoData(
-        Uri.Path.empty / obsId.toString / client.clientId.value / "stopExposureGracefully" / observer.toString
-      )
+    // Not marked in flight: it waits for the end of the cycle, and the exposure can still be
+    // stopped meanwhile. The server reports it as pending.
+    client.postNoData(
+      Uri.Path.empty / obsId.toString / client.clientId.value / "stopExposureGracefully" / observer.toString
+    )
 
   override def abortExposure(obsId: Observation.Id): IO[Unit] =
     setInFlight(obsId, ObservationRequests.abortExposure) >>
@@ -147,10 +148,11 @@ case class SequenceApiImpl(
       )
 
   override def pauseExposureGracefully(obsId: Observation.Id): IO[Unit] =
-    setInFlight(obsId, ObservationRequests.pauseExposure) >>
-      client.postNoData(
-        Uri.Path.empty / obsId.toString / client.clientId.value / "pauseExposureGracefully" / observer.toString
-      )
+    // Not marked in flight: it waits for the end of the cycle, and the exposure can still be
+    // stopped meanwhile. The server reports it as pending.
+    client.postNoData(
+      Uri.Path.empty / obsId.toString / client.clientId.value / "pauseExposureGracefully" / observer.toString
+    )
 
   override def resumeExposure(obsId: Observation.Id): IO[Unit] =
     setInFlight(obsId, ObservationRequests.resumeExposure) >>

@@ -184,7 +184,8 @@ object SeqTranslate {
           config = step.stepConfig,
           kind = insStep.stepType,
           telescopeConfig = step.telescopeConfig,
-          breakpoint = step.breakpoint
+          breakpoint = step.breakpoint,
+          statusGen = insStep.statusGen
         )
 
       }

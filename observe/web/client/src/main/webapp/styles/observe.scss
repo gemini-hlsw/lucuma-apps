@@ -844,6 +844,18 @@ body {
   width: auto;
 }
 
+// The controls of a nod and shuffle step that act at the end of the cycle, after what they are for.
+.observe-end-of-cycle-controls {
+  display: flex;
+  align-items: center;
+  font-size: smaller;
+  white-space: nowrap;
+
+  &.observe-end-of-cycle-controls-hidden {
+    visibility: hidden;
+  }
+}
+
 .observe-nod-and-shuffle-progress {
   display: flex;
   flex-grow: 2;
@@ -900,6 +912,11 @@ body {
     & > button {
       height: 100%;
       width: 25px;
+    }
+
+    // The pause and the stop at the end of the cycle.
+    &.observe-end-of-cycle-button-strip {
+      width: 59px;
     }
 
     // Resume and pause buttons don't have a large icon, so we pad them.

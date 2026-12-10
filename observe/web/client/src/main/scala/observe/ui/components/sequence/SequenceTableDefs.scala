@@ -30,6 +30,7 @@ import lucuma.ui.table.*
 import lucuma.ui.table.ColumnSize.*
 import lucuma.ui.table.hooks.*
 import observe.model.ExecutionState
+import observe.model.ObserveStep
 import observe.model.StepProgress
 import observe.model.Subsystem
 import observe.model.enums.ActionStatus
@@ -264,9 +265,20 @@ trait SequenceTableDefs[D] extends SequenceRowBuilder[D]:
                             subsystemOverrides = meta.executionState.subsystemOverrides,
                             exposureTime = exposureTime,
                             progress = meta.progress,
-                            nodAndShuffleCycles = meta.gmosNodAndShuffle
+                            nodAndShuffle = meta.gmosNodAndShuffle
                               .filter(_ => step.nodsAndShuffles)
-                              .map(_.shuffleCycles.value),
+                              .map: nodAndShuffle =>
+                                val loaded: Option[ObserveStep.NodAndShuffle] =
+                                  meta.executionState.loadedStep
+                                    .filter(_.id === stepId)
+                                    .flatMap(ObserveStep.nsStepP.getOption)
+                                NodAndShuffleStepState(
+                                  nodAndShuffle.shuffleCycles.value,
+                                  GmosNodAndShuffle.subexposureTime(exposureTime),
+                                  loaded.flatMap(_.nsStatus.state),
+                                  loaded.flatMap(_.pendingObserveCmd)
+                                )
+                            ,
                             isPreview = isPreview
                           )
                       }

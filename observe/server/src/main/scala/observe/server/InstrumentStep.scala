@@ -32,4 +32,7 @@ trait InstrumentStep[F[_]] {
 
   def instrumentHeader(client: KeywordsClient[F]): Header[F]
 
+  /** What the view of the step shows beyond the common, as its nod and shuffle setup. */
+  def statusGen: StepStatusGen = StepStatusGen.Null
+
 }

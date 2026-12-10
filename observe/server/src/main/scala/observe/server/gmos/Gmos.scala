@@ -347,6 +347,8 @@ object Gmos {
             yield new InstrumentStep[F]:
               override def stepType: StepKind = kind
 
+              override def statusGen: StepStatusGen = GmosStatusGen(config.ns)
+
               override def sfName: LightSinkName = LightSinkName.Gmos
 
               override def instrumentHandler(

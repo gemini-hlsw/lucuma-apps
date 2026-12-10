@@ -36,6 +36,7 @@ import lucuma.core.refined.auto.*
 import lucuma.core.syntax.all.*
 import lucuma.core.util.TimeSpan
 import observe.common.test.*
+import observe.model.ActionType
 import observe.model.ClientId
 import observe.model.CurrentConditions
 import observe.model.Observer
@@ -79,7 +80,7 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
         TelescopeConfig(offsetB, StepGuideState.Disabled, OffsetPurpose.Sky),
         UseElectronicOffsetting.False,
         PosInt.unsafeFrom(1392),
-        PosInt.unsafeFrom(2)
+        PosInt.unsafeFrom(3)
       ).some
     )
 
@@ -105,7 +106,7 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
       )
     )
 
-  private def recordingTcs(nods: Ref[IO, Vector[Nod]]): TcsNorthController[IO] =
+  private def recordingTcs(nods: SignallingRef[IO, Vector[Nod]]): TcsNorthController[IO] =
     new TcsNorthController[IO]:
       override def applyConfig(
         subsystems: NonEmptySet[Subsystem],
@@ -122,14 +123,40 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
       )(stage: NodAndShuffleStage, offset: InstrumentOffset, guided: Boolean): IO[Unit] =
         nods.update(_ :+ Nod(stage, offset.toOffset, guided))
 
-  /** Runs a one step sequence to its end, giving its final status and the nods it made. */
-  private def run(
+  /** What a test does to a running sequence: act on the engine and wait for its states. */
+  private case class Driver(
+    engine: ObserveEngine[IO],
+    odb:    TestOdbProxy[IO],
+    nods:   SignallingRef[IO, Vector[Nod]],
+    states: SignallingRef[IO, Option[EngineState[IO]]]
+  ):
+    def await(until: EngineState[IO] => Boolean): IO[Unit] =
+      states.discrete.unNone.filter(until).head.compile.drain
+
+    def awaitNods(count: Int): IO[Unit] =
+      nods.discrete.filter(_.length >= count).head.compile.drain
+
+    val awaitFirstNod: IO[Unit] = awaitNods(1)
+
+    val awaitFinished: IO[Unit] =
+      await(_.sequences.get(seqObsId1).exists(sequence => isFinished(sequence.seq.status)))
+
+    val awaitPaused: IO[Unit] =
+      await:
+        _.sequences
+          .get(seqObsId1)
+          .exists:
+            _.seq.currentExecution.execution
+              .exists(action => action.kind === ActionType.Observe && action.state.runState.paused)
+
+  /** Starts a one step sequence and, once `script` is done, gives its status and its nods. */
+  private def runWith(
     acquisition: Option[Atom[DynamicConfig.GmosNorth]],
     science:     List[Atom[DynamicConfig.GmosNorth]]
-  ): IO[(Option[SequenceStatus], Vector[Nod])] =
+  )(script: Driver => IO[Unit]): IO[(Option[SequenceStatus], Vector[Nod])] =
     TestControl.executeEmbed:
       for
-        nods     <- Ref.of[IO, Vector[Nod]](Vector.empty)
+        nods     <- SignallingRef.of[IO, Vector[Nod]](Vector.empty)
         odb      <-
           TestOdbProxy.buildGmosNorth[IO](seqObsId1, nodAndShuffleStatic, acquisition, science)
         gmos     <- GmosControllerSim.north[IO]
@@ -148,19 +175,32 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
           ObserveEngine.createTranslator(Site.GN, services, rc, ExecutionEnvironment.Development)
         eng      <- Engine.build[IO](ObserveEngine.onStepComplete[IO](services.odb, tr))
         oe        = new ObserveEngineImpl[IO](eng, services, defaultSettings, tr, rc)
-        states   <- SignallingRef.of[IO, Option[SequenceStatus]](none)
-        status   <- oe
+        states   <- SignallingRef.of[IO, Option[EngineState[IO]]](none)
+        _        <- oe
                       .eventResultStream(s0)
                       .evalTap(oe.notifyODB(_).void)
-                      .evalMap((_, s) => states.set(s.sequences.get(seqObsId1).map(_.seq.status)))
+                      .evalMap((_, s) => states.set(s.some))
                       .compile
                       .drain
                       .background
                       .use: _ =>
                         oe.startSequence(seqObsId1, user, observer, clientId, RunOverride.Override) *>
-                          states.discrete.filter(_.exists(isFinished)).head.compile.lastOrError
+                          script(Driver(oe, odb, nods, states))
+        last     <- states.get
         made     <- nods.get
-      yield (status, made)
+      yield (last.flatMap(_.sequences.get(seqObsId1)).map(_.seq.status), made)
+
+  /** Runs a one step sequence to its end, giving its final status and the nods it made. */
+  private def run(
+    acquisition: Option[Atom[DynamicConfig.GmosNorth]],
+    science:     List[Atom[DynamicConfig.GmosNorth]]
+  ): IO[(Option[SequenceStatus], Vector[Nod])] =
+    runWith(acquisition, science)(_.awaitFinished)
+
+  private val scienceStep: List[Atom[DynamicConfig.GmosNorth]] =
+    List(singleStep(StepConfig.Science, ObserveClass.Science))
+
+  private val cycleStages: Vector[NodAndShuffleStage] = Vector(StageB, StageA, StageA, StageB)
 
   test("a science step nods B, A, A, B in each cycle, guiding as each position says"):
     run(none, List(singleStep(StepConfig.Science, ObserveClass.Science))).map: (status, nods) =>
@@ -172,7 +212,7 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
           Nod(StageA, offsetA, guided = true),
           Nod(StageB, offsetB, guided = false)
         )
-      assertEquals(nods, cycle ++ cycle)
+      assertEquals(nods, cycle ++ cycle ++ cycle)
 
   test("a nod and shuffle dark does not nod"):
     run(none, List(singleStep(StepConfig.Dark, ObserveClass.NightCal))).map: (status, nods) =>
@@ -191,3 +231,77 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
     run(none, List(singleStep(flat, ObserveClass.NightCal))).map: (status, nods) =>
       assertEquals(status, SequenceStatus.Completed.some)
       assertEquals(nods, Vector.empty)
+
+  test("a pause at the end of the cycle waits for the four nods of the cycle"):
+    runWith(none, scienceStep): driver =>
+      driver.awaitFirstNod *>
+        driver.engine.pauseExposure(seqObsId1, observer, user, graceful = true) *>
+        driver.awaitPaused
+    .map: (_, nods) =>
+      assertEquals(nods.map(_.stage), cycleStages)
+
+  test("resuming after a pause at the end of the cycle goes on with the next cycle"):
+    runWith(none, scienceStep): driver =>
+      driver.awaitFirstNod *>
+        driver.engine.pauseExposure(seqObsId1, observer, user, graceful = true) *>
+        driver.awaitPaused *>
+        driver.engine.resumeExposure(seqObsId1, observer, user) *>
+        driver.awaitFinished
+    .map: (status, nods) =>
+      assertEquals(status, SequenceStatus.Completed.some)
+      // As the simulator counts its sub-exposures, the resumed step makes the last nod of the
+      // cycle again before going on.
+      assertEquals(
+        nods.map(_.stage),
+        cycleStages ++ Vector(StageB) ++ cycleStages ++ cycleStages
+      )
+
+  test("a stop at the end of the cycle ends the step after the four nods of the cycle"):
+    runWith(none, scienceStep): driver =>
+      driver.awaitFirstNod *>
+        driver.engine.stopExposure(seqObsId1, observer, user, graceful = true) *>
+        driver.awaitFinished
+    .map: (_, nods) =>
+      assertEquals(nods.map(_.stage), cycleStages)
+
+  test("resuming after an immediate pause goes on with the nod it was in"):
+    runWith(none, scienceStep): driver =>
+      driver.awaitFirstNod *>
+        driver.engine.pauseExposure(seqObsId1, observer, user, graceful = false) *>
+        driver.awaitPaused *>
+        driver.engine.resumeExposure(seqObsId1, observer, user) *>
+        driver.awaitFinished
+    .map: (status, nods) =>
+      assertEquals(status, SequenceStatus.Completed.some)
+      // The nod it was paused in may be made again on resuming.
+      assert(nods.map(_.stage).endsWith(cycleStages ++ cycleStages ++ cycleStages), nods)
+      assert(nods.length <= 3 * cycleStages.length + 1, nods)
+
+  test("a stop at the end of the cycle also waits after the step was paused and resumed"):
+    runWith(none, scienceStep): driver =>
+      driver.awaitFirstNod *>
+        driver.engine.pauseExposure(seqObsId1, observer, user, graceful = true) *>
+        driver.awaitPaused *>
+        driver.engine.resumeExposure(seqObsId1, observer, user) *>
+        // The first nod of the second cycle, after the repeated last nod of the first.
+        driver.awaitNods(6) *>
+        driver.engine.stopExposure(seqObsId1, observer, user, graceful = true) *>
+        driver.awaitFinished
+    .map: (_, nods) =>
+      assertEquals(nods.map(_.stage), cycleStages ++ Vector(StageB) ++ cycleStages)
+
+  test("the ODB is told of a stop at the end of the cycle when it happens, not when it is asked"):
+    Ref
+      .of[IO, List[TestOdbProxy.OdbEvent]](Nil)
+      .flatMap: beforeCycleEnd =>
+        runWith(none, scienceStep): driver =>
+          driver.awaitFirstNod *>
+            driver.engine.stopExposure(seqObsId1, observer, user, graceful = true) *>
+            driver.awaitNods(3) *>
+            driver.odb.outCapture.flatMap(beforeCycleEnd.set) *>
+            driver.awaitFinished *>
+            driver.odb.outCapture.flatMap: atEnd =>
+              beforeCycleEnd.get.map: before =>
+                assert(!before.contains(TestOdbProxy.StepStop(seqObsId1)), before)
+                assertEquals(atEnd.count(_ == TestOdbProxy.StepStop(seqObsId1)), 1, atEnd)
+        .void
