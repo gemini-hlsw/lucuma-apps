@@ -102,6 +102,11 @@ trait ArbObservingMode {
   import ArbWavelength.given
   import ArbWavelengthDither.given
 
+  // `stepTime` multiplies these, so unbounded values overflow the TimeSpan.
+  private val genTimePerPosition: Gen[TimeSpan] =
+    Gen.choose(0L, 3_600_000_000L).map(TimeSpan.unsafeFromMicroseconds)
+  private val genShuffleCycles: Gen[PosInt]     = Gen.choose(1, 1000).map(PosInt.unsafeFrom)
+
   given Arbitrary[GmosNodAndShuffleOption] =
     Arbitrary[GmosNodAndShuffleOption](
       for
@@ -113,11 +118,11 @@ trait ArbObservingMode {
         explicitUseElectronicOffsetting <- arbitrary[Option[Boolean]]
         defaultShuffleOffset            <- arbitrary[PosInt]
         explicitShuffleOffset           <- arbitrary[Option[PosInt]]
-        defaultTimePerPosition          <- arbitrary[TimeSpan]
-        explicitTimePerPosition         <- arbitrary[Option[TimeSpan]]
-        timePerPosition                 <- arbitrary[TimeSpan]
-        defaultShuffleCycles            <- arbitrary[PosInt]
-        explicitShuffleCycles           <- arbitrary[Option[PosInt]]
+        defaultTimePerPosition          <- genTimePerPosition
+        explicitTimePerPosition         <- Gen.option(genTimePerPosition)
+        timePerPosition                 <- genTimePerPosition
+        defaultShuffleCycles            <- genShuffleCycles
+        explicitShuffleCycles           <- Gen.option(genShuffleCycles)
       yield GmosNodAndShuffleOption(
         defaultTelescopeConfigA,
         explicitTelescopeConfigA,
