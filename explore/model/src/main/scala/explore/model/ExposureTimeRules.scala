@@ -39,13 +39,9 @@ object ExposureTimeRules:
       case Some(Instrument.Igrins2)    => ExposureRules.igrins2(ObserveClass.Science)
       case _                           => Nil
 
-  /**
-   * What `rules` say of an exposure of `time` that is legal but not recommended. The ODB reports
-   * these on science steps alone, so a field shows them for the exposures it does not cover, e.g.
-   * those of a telluric.
-   */
-  def warnings(rules: List[ExposureRule], time: TimeSpan): List[String] =
-    ExposureRules.check(rules.filterNot(_.isError), time, ObserveClass.Science).map(_.message)
+  /** What `rules` say of an exposure of `time` that is illegal. */
+  def errors(rules: List[ExposureRule], time: TimeSpan): List[String] =
+    ExposureRules.check(rules.filter(_.isError), time, ObserveClass.Science).map(_.message)
 
   def flamingos2(explicitReadMode: Option[Flamingos2ReadMode]): List[ExposureRule] =
     ExposureRules.flamingos2(explicitReadMode.getOrElse(Flamingos2ReadMode.Bright))

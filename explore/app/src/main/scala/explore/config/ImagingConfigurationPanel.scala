@@ -102,7 +102,8 @@ object ImagingConfigurationPanel
           readonly = p.readonly,
           units = p.units,
           calibrationRole = p.calibrationRole,
-          idPrefix = "imagingReq".refined
+          idPrefix = "imagingReq".refined,
+          enforceRules = false
         )
       )
     )

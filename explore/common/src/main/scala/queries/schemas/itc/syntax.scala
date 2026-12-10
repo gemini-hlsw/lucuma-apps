@@ -9,6 +9,7 @@ import cats.data.NonEmptyChain
 import cats.data.NonEmptyList
 import cats.syntax.all.*
 import explore.model.Constants
+import explore.model.ExposureTimeRules
 import explore.model.TargetList
 import explore.model.itc.ItcQueryProblem
 import explore.model.itc.ItcTarget
@@ -232,6 +233,18 @@ trait syntax:
           validateGhostMode(g, targetCount)
         case _                                                                     =>
           ItcQueryProblem.UnsupportedMode.leftNec
+
+    // Rows in the modes tables take the requirements time as is, so it may break a rule the
+    // instrument's own editor would reject. The ODB still computes a configured time that breaks
+    // a rule and flags it, so the ITC graph doesn't check.
+    def checkExposureRules(mode: InstrumentMode): EitherNec[ItcQueryProblem, Unit] =
+      mode.exposureTimeMode match
+        case ExposureTimeMode.TimeAndCountMode(t, _, _) =>
+          NonEmptyChain
+            .fromSeq(ExposureTimeRules.errors(ExposureTimeRules(row.instrument.some), t))
+            .map(_.map(ItcQueryProblem.GenericError(_)))
+            .toLeft(())
+        case _                                          => ().rightNec
 
   // We may consider adjusting this to consider small variations of RV identical for the
   // purpose of doing ITC calculations

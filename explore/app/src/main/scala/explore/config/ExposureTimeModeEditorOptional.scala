@@ -60,6 +60,8 @@ import lucuma.ui.syntax.all.given
  * @param resetToDerived - Shows a reset addon on the exposure mode dropdown that returns a telluric
  *    to its derived exposure time mode. Like the customized addon, it is hidden by `forGridRow`.
  * @param coaddsReadonly - Disables only the coadds control.
+ * @param enforceRules - When false, a time that breaks `exposureRules` is set and only flagged on
+ *    the field. Used by the requirements, where the rules are those of the selected configuration.
  */
 case class ExposureTimeModeEditorOptional(
   instrument:               Option[Instrument],
@@ -80,7 +82,8 @@ case class ExposureTimeModeEditorOptional(
   revertCustomization:      Callback = Callback.empty,
   allowRevertCustomization: Boolean = true,
   resetToDerived:           Option[Callback] = none,
-  coaddsReadonly:           Boolean = false
+  coaddsReadonly:           Boolean = false,
+  enforceRules:             Boolean = true
 ) extends ReactFnProps[ExposureTimeModeEditorOptional](ExposureTimeModeEditorOptional.component)
 
 object ExposureTimeModeEditorOptional:
@@ -231,6 +234,7 @@ object ExposureTimeModeEditorOptional:
               makeId,
               labelClass,
               controlsWrapper,
-              props.coaddsReadonly
+              props.coaddsReadonly,
+              props.enforceRules
             )
         )

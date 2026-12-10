@@ -29,7 +29,7 @@ import queries.schemas.itc.syntax.*
 import workers.*
 
 object ITCRequests:
-  val cacheVersion: CacheVersion = CacheVersion(46)
+  val cacheVersion: CacheVersion = CacheVersion(47)
 
   val itcErrorToQueryProblems: Error => ItcQueryProblem =
     case Error.SourceTooBright(halfWell)  => ItcQueryProblem.SourceTooBright(halfWell)
@@ -79,6 +79,7 @@ object ITCRequests:
       ) *>
         params.mode
           .toItcClientMode(params.asterism.length)
+          .flatTap(params.mode.checkExposureRules)
           .leftMap(_.map(_.toTargetProblem))
           .flatTraverse: mode =>
             val result =

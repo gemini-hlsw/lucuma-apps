@@ -41,7 +41,8 @@ case class TimeAndCountEditor(
   makeId:          NonEmptyString => NonEmptyString,
   labelClass:      Css,
   controlsWrapper: (VdomNode, Css) => VdomNode,
-  coaddsReadonly:  Boolean = false
+  coaddsReadonly:  Boolean = false,
+  enforceRules:    Boolean = true
 ) extends ReactFnProps[TimeAndCountEditor](TimeAndCountEditor.component)
 
 object TimeAndCountEditor extends ConfigurationFormats:
@@ -61,7 +62,8 @@ object TimeAndCountEditor extends ConfigurationFormats:
           props.showCount,
           props.makeId,
           props.labelClass,
-          props.controlsWrapper
+          props.controlsWrapper,
+          props.enforceRules
         ),
         props.coadds.map: coaddsView =>
           props.controlsWrapper(

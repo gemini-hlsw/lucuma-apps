@@ -25,6 +25,12 @@ The table of Configurations matching the current Science Requirements. Its row s
 served by the ODB and narrowed by the Requirements, not chosen by hand.
 _Avoid_: modes table, spectroscopy table
 
+**Exposure Rule**:
+An instrument limit on a single exposure time. An error rule makes the time illegal, a
+warning rule only discourages it. Checked the same way by the Observing Mode editor, Available
+Configurations and the ODB.
+_Avoid_: exposure limit, minimum exposure (a rule can also be a maximum)
+
 ### Focal plane
 
 **Focal Plane**:

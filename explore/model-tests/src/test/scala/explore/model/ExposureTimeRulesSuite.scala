@@ -42,10 +42,13 @@ final class ExposureTimeRulesSuite extends FunSuite:
     assertEquals(errors(codec, "2000"), Nil)
     assertEquals(codec.valid.getValid(""), none[TimeSpan].asRight)
 
-  test("an exposure that is legal but not recommended gets the core warning"):
-    val rules = ExposureTimeRules(Instrument.Igrins2.some)
-    assertEquals(ExposureTimeRules.warnings(rules, 600.secTimeSpan), Nil)
+  test("errors report only the rules that make an exposure illegal"):
+    val rules = ExposureTimeRules(Instrument.Flamingos2.some)
     assertEquals(
-      ExposureTimeRules.warnings(rules, 900.secTimeSpan),
-      List("Exposure times above 600 s are not recommended for IGRINS-2.")
+      ExposureTimeRules.errors(rules, 100.msTimeSpan),
+      List(
+        "Exposure times for Flamingos 2 bright read mode must be at least 2 s.",
+        "Exposure times for Flamingos 2 must be a whole number of seconds."
+      )
     )
+    assertEquals(ExposureTimeRules.errors(rules, 2.secTimeSpan), Nil)
