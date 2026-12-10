@@ -32,13 +32,20 @@ import observe.server.gmos.GmosController.GmosConfig
 import org.typelevel.log4cats.Logger
 
 /**
- * Keep track of the current execution state
+ * The current execution state.
+ *
+ * @param exposureCount
+ *   the index of the sub-exposure being taken
+ * @param completed
+ *   how many sub-exposures finished, as the detector controller counts them in `AExpCount` and
+ *   `BExpCount` ("Completed A/B Nod counts this step")
  */
 final case class NsCurrent(
   fileId:        ImageFileId,
   totalCycles:   Int,
   exposureCount: Int,
-  expTime:       TimeSpan
+  expTime:       TimeSpan,
+  completed:     Int = 0
 ) {
   def lastSubexposure: Boolean =
     (exposureCount + 1) === totalCycles * NsSequence.length
@@ -75,6 +82,9 @@ object NsObsState {
   val exposureCount: Optional[NsObsState, Int] =
     Focus[NsObsState](_.current).andThen(some[NsCurrent]).andThen(Focus[NsCurrent](_.exposureCount))
 
+  val completed: Optional[NsObsState, Int] =
+    Focus[NsObsState](_.current).andThen(some[NsCurrent]).andThen(Focus[NsCurrent](_.completed))
+
   val expTime: Optional[NsObsState, TimeSpan] =
     Focus[NsObsState](_.current).andThen(some[NsCurrent]).andThen(Focus[NsCurrent](_.expTime))
 
@@ -104,10 +114,19 @@ object GmosControllerSim {
           case NsObsState(NsConfig.NodAndShuffle(_, _, _, _), Some(curr)) =>
             sim.log(s"Simulate Gmos N&S observation ${curr.show}") *>
               // Initial N&S obs
-              sim.observe(fileId, expTime).as(ObserveCommandResult.Paused)
+              subexposure(fileId, expTime).as(ObserveCommandResult.Paused)
           case NsObsState(_, _)                                           =>
             sim.observe(fileId, expTime) // Regular observation
         }
+
+      // A sub-exposure that runs to its end counts as completed; one interrupted does not.
+      private def subexposure(fileId: ImageFileId, expTime: TimeSpan): F[ObserveCommandResult] =
+        sim
+          .observe(fileId, expTime)
+          .flatTap: result =>
+            nsConfig
+              .update(NsObsState.completed.modify(_ + 1))
+              .whenA(result === ObserveCommandResult.Success)
 
       override def applyConfig(config: GmosConfig[T]): F[Unit] =
         nsConfig.set(NsObsState.fromConfig(config.ns)) *> // Keep the state of NS Config
@@ -125,9 +144,9 @@ object GmosControllerSim {
         nsConfig.modify {
           case s @ NsObsState(NsConfig.NodAndShuffle(_, _, _, _), Some(curr))
               if !curr.lastSubexposure =>
-            // We should keep track of where on a N&S Sequence are we
-            // Let's just increase the exposure counter
-            val upd = NsObsState.exposureCount.modify(_ + 1)
+            // Goes on with the first sub-exposure that did not finish: the next one, or the same
+            // again after an immediate pause.
+            val upd = NsObsState.exposureCount.replace(curr.completed)
 
             (upd(s), upd(s))
           case s =>
@@ -136,10 +155,10 @@ object GmosControllerSim {
           case NsObsState(NsConfig.NodAndShuffle(_, _, _, _), Some(curr))
               if !curr.lastSubexposure =>
             sim.log(s"Next Nod ${curr.show}") *>
-              sim.observe(curr.fileId, expTime).as(ObserveCommandResult.Paused)
+              subexposure(curr.fileId, expTime).as(ObserveCommandResult.Paused)
           case NsObsState(NsConfig.NodAndShuffle(_, _, _, _), Some(curr)) if curr.lastSubexposure =>
             sim.log(s"Final Nod ${curr.show}") *>
-              sim.observe(curr.fileId, expTime)
+              subexposure(curr.fileId, expTime)
           case _                                                                                  =>
             // Regular observation
             sim.resumePaused
@@ -154,38 +173,56 @@ object GmosControllerSim {
         elapsed: ElapsedTime
       ): Stream[F, Progress] = sim.observeCountdown(total, elapsed)
 
+      /**
+       * The progress of a sub-exposure, as the detector controller reports it: of the nod under way
+       * at each report, which it reads from its counters, from the first nod on.
+       */
       private def nsObserveProgress(
         total:   TimeSpan,
         elapsed: ElapsedTime,
-        curr:    NsCurrent
-      ): Stream[F, Progress] = (
-        if (curr.firstSubexposure)
-          Stream.emit(ObsProgress(total, RemainingTime(total), ObserveStage.Preparing)) ++
-            countdown[F](total, elapsed.value)
-        else if (curr.lastSubexposure)
-          countdown[F](total, elapsed.value) ++
-            Stream.emit(ObsProgress(total, RemainingTime(TimeSpan.Zero), ObserveStage.ReadingOut))
-        else countdown[F](total, elapsed.value)
-      ).map { p =>
-        val sub = NsSubexposure(
-          NsCycles(curr.totalCycles),
-          NsCycles(curr.cycle),
-          NsStageIndex(curr.stageIndex)
-        )
-        p.toNSProgress(sub.getOrElse(NsSubexposure.Zero))
-      }
+        cycles:  Int
+      ): Stream[F, Progress] =
+        val completed: F[Int]     = nsConfig.get.map(_.current.foldMap(_.completed))
+        val now: F[NsSubexposure] =
+          nsConfig.get.map: state =>
+            state.current
+              .flatMap: curr =>
+                NsSubexposure(
+                  NsCycles(curr.totalCycles),
+                  NsCycles(curr.cycle),
+                  NsStageIndex(curr.stageIndex)
+                )
+              .orElse(NsSubexposure(NsCycles(cycles), NsCycles(0), NsStageIndex(0)))
+              .getOrElse(NsSubexposure.Zero)
+        val subexposures: Int     = cycles * NsSequence.length
+        Stream
+          .eval(completed)
+          .flatMap: done =>
+            // Which nod this is is known when its progress starts, as Seqexec's simulator did.
+            if done === 0 then
+              Stream.emit(ObsProgress(total, RemainingTime(total), ObserveStage.Preparing))
+                ++ countdown[F](total, elapsed.value)
+            else if done + 1 === subexposures then
+              countdown[F](total, elapsed.value)
+                ++ Stream.emit(
+                  ObsProgress(total, RemainingTime(TimeSpan.Zero), ObserveStage.ReadingOut)
+                )
+            else countdown[F](total, elapsed.value)
+          .evalMap(p => now.map(p.toNSProgress))
 
       override def observeProgress(
         total:   TimeSpan,
         elapsed: ElapsedTime
       ): Stream[F, Progress] =
         Stream.eval(nsConfig.get).flatMap {
-          case NsObsState(NsConfig.NodAndShuffle(_, _, _, _), Some(curr)) =>
-            nsObserveProgress(total, elapsed, curr)
-          case _                                                          => classicObserveProgress(total, elapsed)
+          // N&S as soon as the controller is set up for it, as it reports from its N&S state.
+          case NsObsState(NsConfig.NodAndShuffle(cycles, _, _, _), _) =>
+            nsObserveProgress(total, elapsed, cycles.value)
+          case _                                                      => classicObserveProgress(total, elapsed)
         }
 
-      override def nsCount: F[Int] = nsConfig.get.map(_.current.foldMap(_.exposureCount))
+      // As the controller reports it: the sub-exposures completed at A and at B.
+      override def nsCount: F[Int] = nsConfig.get.map(_.current.foldMap(_.completed))
     }
 
   def south[F[_]: {Async, Logger}]: F[GmosController[F, GmosController.GmosSite.South.type]] =

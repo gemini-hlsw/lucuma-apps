@@ -100,6 +100,15 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
   private def canLeaveSlot(seqData: SequenceData[F]): Boolean =
     executeEngine.canUnload(seqData.seq) && !ObserveEngine.isBusy(seqData)
 
+  /**
+   * Only a nod and shuffle step whose observe is under way waits for the end of the cycle to stop.
+   * One that is paused, or still configuring, stops at once even when asked to wait.
+   */
+  private def waitsForCycleEnd(step: LoadedStep[F]): Boolean =
+    step.stepGen.statusGen.isNodAndShuffle &&
+      step.focus.execution.exists: action =>
+        action.kind === ActionType.Observe && action.state.runState.started
+
   private def storeSequenceSubsystems(
     obsId:      Observation.Id,
     subsystems: Set[Subsystem]
@@ -1253,6 +1262,8 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
   ): F[Unit] =
     logInfoEvent(s"Sequence $obsId: Stop requested by ${user.displayName}") *>
       setObserver(obsId, user, observer) *>
+      // A stop at the end of the cycle is told to the ODB when it happens, not when it is asked:
+      // the step goes on until then. Any other stop, graceful included, happens now.
       executeEngine.offer(
         Event.getState: engineState =>
           EngineState
@@ -1260,6 +1271,7 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
             .andThen(SequenceData.seq)
             .getOption(engineState)
             .flatMap(_.loadedStep)
+            .filterNot(step => graceful && waitsForCycleEnd(step))
             .foldMap(step => Stream.eval(services.odb.stepStop(obsId, step.id)))
             .as(Event.nullEvent)
       ) *>

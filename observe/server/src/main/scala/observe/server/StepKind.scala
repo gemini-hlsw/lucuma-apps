@@ -9,6 +9,7 @@ import lucuma.core.enums.CalibrationRole
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.ObserveClass
 import lucuma.core.model.sequence.StepConfig
+import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import observe.model.enums.ObservatorySubsystem
 import observe.model.extensions.*
 import observe.server.ObserveFailure.Unexpected
@@ -71,7 +72,12 @@ object StepKind {
     case StepConfig.SmartGcal(_)           => Unexpected("Smart GCAL is not supported").asLeft
   }
 
-  /** The kind of a step: the one rule for the translator and for what a sequence holds. */
+  /**
+   * The kind of a step: the one rule for the translator and for what a sequence holds.
+   *
+   * `isNodAndShuffle` is whether the sequence is set up for nod and shuffle. Only some of its steps
+   * nod and shuffle; the others, as its acquisition, flats and arcs, are plain exposures.
+   */
   def classify(
     inst:            Instrument,
     stepConfig:      StepConfig,
@@ -82,7 +88,7 @@ object StepKind {
     val stdType: Either[ObserveFailure, StepKind] =
       standard(inst, stepConfig, obsClass, calibrationRole)
     val withNs: Either[ObserveFailure, StepKind]  =
-      if (isNodAndShuffle)
+      if (isNodAndShuffle && GmosNodAndShuffle.appliesTo(stepConfig, obsClass))
         stdType.flatMap {
           case DarkOrBias(_)      => DarkOrBiasNS(inst).asRight
           case CelestialObject(_) => NodAndShuffle(inst).asRight

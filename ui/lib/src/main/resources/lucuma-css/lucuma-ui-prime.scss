@@ -349,3 +349,37 @@
   opacity: 0.5;
   visibility: visible;
 }
+
+// A progress bar in sections: a row of PrimeReact progress bars, each with its own label.
+.lucuma-segmented-progress-bar {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 1.5rem;
+
+  .p-progressbar.lucuma-segmented-progress-bar-section {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+
+    // No transition: the fill shows the value it is given at every moment.
+    // Rounded as its section, at both ends.
+    .p-progressbar-value {
+      height: 100%;
+      border-radius: inherit;
+      transition: none;
+    }
+  }
+
+  .lucuma-segmented-progress-bar-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+}

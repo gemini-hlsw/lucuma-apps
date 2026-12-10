@@ -43,6 +43,7 @@ trait ArbObsSummary:
       attachmentIds      <- arbitrary[List[Attachment.Id]]
       maskNames          <- arbitrary[List[(Attachment.Id, NonEmptyString)]]
       observingMode      <- arbitrary[Option[BasicConfiguration]]
+      isNodAndShuffle    <- arbitrary[Boolean]
       observationTime    <- arbitrary[Option[Instant]]
       calRole            <- arbitrary[Option[CalibrationRole]]
       posAngleConstraint <- arbitrary[PosAngleConstraint]
@@ -58,6 +59,7 @@ trait ArbObsSummary:
       SortedSet.from(attachmentIds),
       SortedMap.from(maskNames),
       observingMode,
+      isNodAndShuffle,
       observationTime,
       calRole,
       posAngleConstraint,

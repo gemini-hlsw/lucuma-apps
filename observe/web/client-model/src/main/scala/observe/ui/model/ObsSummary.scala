@@ -11,6 +11,7 @@ import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.string.NonEmptyString
 import io.circe.Decoder
 import io.circe.HCursor
+import io.circe.Json
 import io.circe.generic.semiauto.*
 import io.circe.refined.given
 import lucuma.core.enums.CalibrationRole
@@ -47,6 +48,7 @@ case class ObsSummary(
   attachmentIds:      SortedSet[Attachment.Id],
   maskNames:          SortedMap[Attachment.Id, NonEmptyString],
   observingMode:      Option[BasicConfiguration],
+  isNodAndShuffle:    Boolean,
   observationTime:    Option[Instant],
   calibrationRole:    Option[CalibrationRole],
   posAngleConstraint: PosAngleConstraint,
@@ -58,7 +60,11 @@ case class ObsSummary(
     maskNames.get(attachmentId)
   // TODO This code seems to be duplicated between observe an explore, we should unify.
   // See explore/model/src/main/scala/explore/model/display.scala
+  // A mode with the nod and shuffle option is named as its own kind, like MOS and IFU are.
   lazy val configurationSummary: Option[String]                     =
+    modeSummary.map(summary => if isNodAndShuffle then s"N&S $summary" else summary)
+
+  private lazy val modeSummary: Option[String] =
     observingMode
       .flatMap:
         case BasicConfiguration.GmosNorthLongSlit(grating, _, fpu, _) =>
@@ -166,6 +172,20 @@ object ObsSummary:
   private object AttachmentWrapper:
     given Decoder[AttachmentWrapper] = deriveDecoder
 
+  // Only present, and not null, in a mode with the nod and shuffle option.
+  private case class NodAndShuffleWrapper(nodAndShuffle: Option[Json])
+  private object NodAndShuffleWrapper:
+    given Decoder[NodAndShuffleWrapper] = deriveDecoder
+
+  private case class NodAndShuffleModes(
+    gmosNorthLongSlit: Option[NodAndShuffleWrapper],
+    gmosSouthLongSlit: Option[NodAndShuffleWrapper]
+  ):
+    def isNodAndShuffle: Boolean =
+      List(gmosNorthLongSlit, gmosSouthLongSlit).flatten.exists(_.nodAndShuffle.isDefined)
+  private object NodAndShuffleModes:
+    given Decoder[NodAndShuffleModes] = deriveDecoder
+
   given Decoder[ObsSummary] = Decoder.instance: c =>
     for
       id                 <- c.get[Observation.Id]("id")
@@ -176,6 +196,7 @@ object ObsSummary:
       constraints        <- c.get[ConstraintSet]("constraintSet")
       attachments        <- c.get[List[AttachmentWrapper]]("attachments")
       observingMode      <- c.get[Option[BasicConfiguration]]("observingMode")
+      isNodAndShuffle    <- c.get[Option[NodAndShuffleModes]]("nodAndShuffleMode")
       observationTime    <- c.get[Option[Timestamp]]("observationTime")
       calibrationRole    <- c.get[Option[CalibrationRole]]("calibrationRole")
       posAngleConstraint <- c.get[PosAngleConstraint]("posAngleConstraint")
@@ -198,6 +219,7 @@ object ObsSummary:
         id -> name
       }),
       observingMode,
+      isNodAndShuffle.exists(_.isNodAndShuffle),
       observationTime.map(_.toInstant),
       calibrationRole,
       posAngleConstraint,

@@ -10,6 +10,7 @@ import cats.syntax.all.*
 import lucuma.core.enums.MosPreImaging
 import lucuma.core.math.Angle
 import lucuma.core.math.Offset
+import lucuma.core.model.sequence.gmos.GmosNodAndShuffle
 import monocle.Focus
 import monocle.Getter
 import observe.model.enums.NodAndShuffleStage
@@ -22,30 +23,32 @@ import observe.server.keywords.*
 
 final case class RoiValues(xStart: Int, xSize: Int, yStart: Int, ySize: Int)
 
+/**
+ * @param nodAndShuffle
+ *   set only for a step that nods and shuffles, not for every step of such a sequence
+ */
 final case class GmosObsKeywordsReader[F[_]: MonadThrow, T <: GmosSite](
   staticConfig:  GmosSite.StaticConfig[T],
-  dynamicConfig: GmosSite.DynamicConfig[T]
+  dynamicConfig: GmosSite.DynamicConfig[T],
+  nodAndShuffle: Option[GmosNodAndShuffle]
 )(using getters: Gmos.ParamGetters[T]) {
   def preimage: F[Boolean] =
     (getters.isMosPreimaging.get(staticConfig) === MosPreImaging.IsMosPreImaging).pure[F]
 
   def nodMode: F[String] = "STANDARD".pure[F]
 
-  def nodPix: F[Int] = getters.nodAndShuffle
-    .get(staticConfig)
+  def nodPix: F[Int] = nodAndShuffle
     .map(_.shuffleOffset.value.pure[F])
     .getOrElse(ObserveFailure.Unexpected("Cannot find N&S shuffle parameter.").raiseError[F, Int])
 
-  def nodCount: F[Int] = getters.nodAndShuffle
-    .get(staticConfig)
+  def nodCount: F[Int] = nodAndShuffle
     .map(_.shuffleCycles.value.pure[F])
     .getOrElse(
       ObserveFailure.Unexpected("Cannot find N&S number of cycles parameter.").raiseError[F, Int]
     )
 
   private def extractOffset(stage: NodAndShuffleStage, l: Getter[Offset, Angle]): F[Double] =
-    getters.nodAndShuffle
-      .get(staticConfig)
+    nodAndShuffle
       .map { x =>
         stage match {
           case NodAndShuffleStage.StageA => x.telescopeConfigA.offset
@@ -71,7 +74,7 @@ final case class GmosObsKeywordsReader[F[_]: MonadThrow, T <: GmosSite](
   def nodByOff: F[Double] =
     extractOffset(StageB, Focus[Offset](_.q).asGetter.andThen(Offset.Q.angle))
 
-  def isNS: F[Boolean] = getters.nodAndShuffle.get(staticConfig).isDefined.pure[F]
+  def isNS: F[Boolean] = nodAndShuffle.isDefined.pure[F]
 
   def numberOfROI: F[Int] = 1.pure[F]
 

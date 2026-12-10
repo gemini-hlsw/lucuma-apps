@@ -3,7 +3,9 @@
 
 package observe.server
 
-trait StepStatusGen
+trait StepStatusGen:
+  // Only such a step can wait for the end of a cycle to stop.
+  def isNodAndShuffle: Boolean = false
 
 object StepStatusGen:
   object Null extends StepStatusGen

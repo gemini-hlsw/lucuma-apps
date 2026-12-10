@@ -99,7 +99,15 @@ object ObserveStyles:
   val StepRowFirstInAtom: Css    = Css("observe-stepRow-first-in-atom")
 
   val ObservationStepProgressBar: Css = Css("observe-observation-progress-bar")
+  val NodAndShuffleProgress: Css      = Css("observe-nod-and-shuffle-progress")
+  val NodAndShuffleProgressLabel: Css = Css(
+    "observe-nod-and-shuffle-progress-label"
+  )
+  val NodAndShuffleProgressBars: Css  = Css("observe-nod-and-shuffle-progress-bars")
   val ControlButtonStrip: Css         = Css("observe-control-button-strip")
+  val EndOfCycleControls: Css         = Css("observe-end-of-cycle-controls")
+  val EndOfCycleControlsHidden: Css   = Css("observe-end-of-cycle-controls-hidden")
+  val EndOfCycleButtonStrip: Css      = Css("observe-end-of-cycle-button-strip")
   val PauseButton: Css                = Css("observe-pause-button")
   val SeqControlButtons: Css          = Css("observe-seq-control-buttons")
   val RewindButton: Css               = Css("observe-rewind-button")
@@ -185,7 +193,3 @@ object ObserveStyles:
   val ExternalLink: Css = Css("observe-external-link")
 
   val Popup: Css = Css("observe-popup")
-
-  object Prime:
-    val EmptyProgressBar: Css      = Css("p-progressbar p-component")
-    val EmptyProgressBarLabel: Css = Css("p-progressbar-label")
