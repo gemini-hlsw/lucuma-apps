@@ -148,12 +148,14 @@ object ProgramUsersTable:
       users.get.exists(pu => pu.user.exists(_.id === id) && pu.role === ProgramUserRole.Pi)
     )
 
-    // if they can invite, revoke and delete this program user
+    // if they can invite, revoke and delete this program user. As in the ODB, a
+    // CoI may manage read-only CoIs, but only the PI (or staff) may manage CoIs.
     def canManageUser(pu: ProgramUser): Boolean = mode match
-      case Mode.CoIs(_, proposalIsRo, userIsRoCoi, _)  =>
-        !proposalIsRo && !userIsRoCoi && pu.role =!= ProgramUserRole.Pi
-      case Mode.SupportPrimary | Mode.SupportSecondary => false
-      case Mode.DataSharing(_)                         => userIsPi && pu.role === ProgramUserRole.External
+      case Mode.CoIs(vault, proposalIsRo, userIsRoCoi, _) =>
+        !proposalIsRo && !userIsRoCoi && pu.role =!= ProgramUserRole.Pi &&
+        (pu.role =!= ProgramUserRole.Coi || vault.isStaffOrAdmin || userIsPi)
+      case Mode.SupportPrimary | Mode.SupportSecondary    => false
+      case Mode.DataSharing(_)                            => userIsPi && pu.role === ProgramUserRole.External
 
     def isCurrentUser(pu: ProgramUser): Boolean =
       (userId, pu.user).mapN((uid, p) => uid === p.id).getOrElse(false)
