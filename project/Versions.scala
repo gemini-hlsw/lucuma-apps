@@ -39,7 +39,7 @@ object Versions {
   val lucumaPrimeStyles      = "0.5.0"
   val lucumaReact            = "0.110.0"
   val lucumaRefined          = "0.1.4"
-  val lucumaServers          = "0.119.1-4-5588332-20261209T213709Z-SNAPSHOT"
+  val lucumaServers          = "0.119.2!
   val mouse                  = "1.4.0"
   val monocle                = "3.3.0"
   val mUnit                  = "1.3.6"
