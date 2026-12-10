@@ -8,6 +8,7 @@ import cats.derived.*
 import cats.kernel.Order
 import clue.data.syntax.*
 import eu.timepit.refined.cats.*
+import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import eu.timepit.refined.types.string.NonEmptyString
 import lucuma.core.enums.Flamingos2CustomSlitWidth
@@ -73,6 +74,7 @@ import lucuma.schemas.ObservationDB.Types.VisitorInput
 import lucuma.schemas.model.CentralWavelength
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.ObservingMode
+import lucuma.schemas.model.TelescopeConfigGenerator
 import lucuma.schemas.odb.input.*
 import lucuma.ui.display.given
 import monocle.Lens
@@ -186,11 +188,14 @@ enum ObservingModeSummary derives Order:
     repeats: PosInt
   )                                                        extends ObservingModeSummary
   case ScorpioImaging(
-    stepCount: PosInt,
-    g:         ExposureTimeMode,
-    r:         ExposureTimeMode,
-    i:         ExposureTimeMode,
-    z:         ExposureTimeMode
+    stepCount:  PosInt,
+    g:          ExposureTimeMode,
+    r:          ExposureTimeMode,
+    i:          ExposureTimeMode,
+    z:          ExposureTimeMode,
+    offsets:    Option[TelescopeConfigGenerator],
+    skyCount:   NonNegInt,
+    skyOffsets: Option[TelescopeConfigGenerator]
   )                                                        extends ObservingModeSummary
   case Visitor(
     mode:               VisitorObservingModeType,
@@ -228,7 +233,7 @@ enum ObservingModeSummary derives Order:
     case GnirsSpectroscopy(fpu = GnirsFpu.Spectroscopy.Ifu(_))  => ObservingModeType.GnirsIfu
     case GhostIfu(_, _, _, _)                                   => ObservingModeType.GhostIfu
     case ScorpioLongSlit(_, _, _, _, _, _)                      => ObservingModeType.ScorpioLongSlit
-    case ScorpioImaging(_, _, _, _, _)                          => ObservingModeType.ScorpioImaging
+    case _: ScorpioImaging                                      => ObservingModeType.ScorpioImaging
     case Visitor(mode, _, _, _, _, _)                           => mode
     case KeckExchange(_)                                        => ObservingModeType.ExchangeKeck
     case SubaruExchange(_)                                      => ObservingModeType.ExchangeSubaru
@@ -405,14 +410,17 @@ enum ObservingModeSummary derives Order:
           repeats = repeats.assign
         )
       )
-    case ScorpioImaging(stepCount, g, r, i, z)                                             =>
+    case ScorpioImaging(stepCount, g, r, i, z, offsets, skyCount, skyOffsets)              =>
       ObservingModeInput.ScorpioImaging(
         ScorpioImagingInput(
           stepCount = stepCount.assign,
           g = g.toInput.assign,
           r = r.toInput.assign,
           i = i.toInput.assign,
-          z = z.toInput.assign
+          z = z.toInput.assign,
+          offsets = offsets.map(_.toInput).orUnassign,
+          skyCount = skyCount.assign,
+          skyOffsets = skyOffsets.map(_.toInput).orUnassign
         )
       )
     case Visitor(mode,
@@ -549,7 +557,7 @@ enum ObservingModeSummary derives Order:
         s"GHOST IFU ${resolutionMode.shortName}\n${steps.value} steps\nBlue: ${blue.summary}\nRed: ${red.summary}"
       case ScorpioLongSlit(fpu, g, r, i, z, repeats)                                         =>
         s"SCORPIO Longslit ${fpu.shortName}\n${repeats.value} repeats\ng: ${g.formatSpec}\nr: ${r.formatSpec}\ni: ${i.formatSpec}\nz: ${z.formatSpec}"
-      case ScorpioImaging(stepCount, g, r, i, z)                                             =>
+      case ScorpioImaging(stepCount = stepCount, g = g, r = r, i = i, z = z)                 =>
         s"SCORPIO Imaging\n${stepCount.value} steps\ng: ${g.formatSpec}\nr: ${r.formatSpec}\ni: ${i.formatSpec}\nz: ${z.formatSpec}"
       case Visitor(VisitorObservingModeType.VisitorNorth, _, _, _, Some(name), _)            =>
         s"Gemini North Visitor: ${name.value}"
@@ -698,7 +706,7 @@ object ObservingModeSummary:
       case s: ObservingMode.ScorpioLongSlit    =>
         ScorpioLongSlit(s.fpu, s.g, s.r, s.i, s.z, s.repeats)
       case s: ObservingMode.ScorpioImaging     =>
-        ScorpioImaging(s.stepCount, s.g, s.r, s.i, s.z)
+        ScorpioImaging(s.stepCount, s.g, s.r, s.i, s.z, s.offsets, s.skyCount, s.skyOffsets)
       case v: ObservingMode.Visitor            =>
         Visitor(
           v.mode,
@@ -775,7 +783,7 @@ object ObservingModeSummary:
       s"GHOST IFU ${resolutionMode.shortName}"
     case ScorpioLongSlit(fpu = fpu)                                                      =>
       s"SCORPIO Longslit ${fpu.shortName}"
-    case ScorpioImaging(_, _, _, _, _)                                                   =>
+    case _: ScorpioImaging                                                               =>
       "SCORPIO Imaging"
     case Visitor(VisitorObservingModeType.VisitorNorth, _, _, _, Some(name), _)          =>
       s"Gemini North Visitor: ${name.value}"
@@ -805,6 +813,13 @@ object ObservingModeSummary:
   object GnirsImaging:
     given Order[GnirsImaging] =
       Order.by(x => (x.camera, x.filters.map(_.filter)))
+
+  object ScorpioImaging:
+    private given Order[ExposureTimeMode] = Order.derived
+
+    // Offsets have no Order, so they are left out, as in GMOS imaging.
+    given Order[ScorpioImaging] =
+      Order.by(x => (x.stepCount, x.g, x.r, x.i, x.z, x.skyCount))
 
   object Visitor:
     given Order[Visitor] =
