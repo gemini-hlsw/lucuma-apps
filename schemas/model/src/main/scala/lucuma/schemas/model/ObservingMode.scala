@@ -1769,6 +1769,7 @@ object ObservingMode:
       )
 
   case class ScorpioImaging(
+    stepCount:  PosInt,
     g:          ExposureTimeMode,
     r:          ExposureTimeMode,
     i:          ExposureTimeMode,
@@ -1782,6 +1783,8 @@ object ObservingMode:
   object ScorpioImaging:
     given Decoder[ScorpioImaging] = deriveDecoder
 
+    val stepCount: Lens[ScorpioImaging, PosInt]                            =
+      Focus[ScorpioImaging](_.stepCount)
     val g: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.g)
     val r: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.r)
     val i: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.i)

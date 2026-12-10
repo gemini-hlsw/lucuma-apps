@@ -10,20 +10,26 @@ import clue.data.Input
 import clue.data.syntax.*
 import crystal.react.*
 import crystal.react.hooks.*
+import eu.timepit.refined.cats.given
+import eu.timepit.refined.types.numeric.PosInt
 import explore.common.Aligner
 import explore.components.ui.ExploreStyles
 import explore.model.ScorpioBlockTimeline
 import explore.model.enums.WavelengthUnits
+import explore.model.inputCodecs
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.CalibrationRole
 import lucuma.core.model.ExposureTimeMode
 import lucuma.react.common.ReactFnComponent
 import lucuma.react.common.ReactFnProps
+import lucuma.refined.*
 import lucuma.schemas.ObservationDB.Types.*
 import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.odb.input.*
 import lucuma.ui.primereact.*
+import lucuma.ui.primereact.given
+import lucuma.ui.syntax.all.given
 
 import scala.util.chaining.*
 
@@ -41,6 +47,10 @@ object ScorpioImagingConfigPanel
       for editState <- useStateView(ConfigEditState.View)
       yield
         val readonly: Boolean = !props.permissions.isFullEdit
+
+        val stepCountView: View[PosInt] = props.observingMode
+          .zoom(ObservingMode.ScorpioImaging.stepCount, ScorpioImagingInput.stepCount.modify)
+          .view(_.assign)
 
         val grView: View[ExposureTimeMode] = props.observingMode
           .zoom(
@@ -77,6 +87,16 @@ object ScorpioImagingConfigPanel
         React.Fragment(
           <.div(ExploreStyles.ScorpioUpperGrid)(
             <.div(ExploreStyles.ScorpioExposureColumn)(
+              <.div(LucumaPrimeStyles.FormColumnCompact)(
+                FormInputTextView(
+                  id = "scorpio-imaging-steps".refined,
+                  value = stepCountView,
+                  label = "Steps",
+                  codec = inputCodecs.PositiveInt,
+                  units = "#",
+                  disabled = readonly
+                )(^.autoComplete.off)
+              ),
               ScorpioChannelsEditor(
                 gr = grView,
                 iz = izView,

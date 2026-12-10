@@ -122,9 +122,8 @@ object ScorpioBlockTimeline:
       PosInt.unsafeFrom(mode.telescopeConfigs.specs.length)
     )
 
-  /** One step: imaging offset positions are not counted. */
   def fromMode(mode: ObservingMode.ScorpioImaging): Option[ScorpioBlockTimeline] =
-    fromExposureTimeModes(mode.g, mode.r, mode.i, mode.z, PosInt.unsafeFrom(1))
+    fromExposureTimeModes(mode.g, mode.r, mode.i, mode.z, mode.stepCount)
 
   private def channelSegments(
     channel:   ScorpioFilter,

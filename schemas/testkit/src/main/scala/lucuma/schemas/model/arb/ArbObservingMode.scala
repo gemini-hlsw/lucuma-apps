@@ -1559,6 +1559,7 @@ trait ArbObservingMode {
 
   given Arbitrary[ObservingMode.ScorpioImaging] = Arbitrary[ObservingMode.ScorpioImaging](
     for {
+      stepCount  <- arbitrary[PosInt]
       g          <- arbitrary[ExposureTimeMode]
       r          <- arbitrary[ExposureTimeMode]
       i          <- arbitrary[ExposureTimeMode]
@@ -1566,12 +1567,13 @@ trait ArbObservingMode {
       offsets    <- arbitrary[Option[TelescopeConfigGenerator]]
       skyCount   <- arbitrary[NonNegInt]
       skyOffsets <- arbitrary[Option[TelescopeConfigGenerator]]
-    } yield ObservingMode.ScorpioImaging(g, r, i, z, offsets, skyCount, skyOffsets)
+    } yield ObservingMode.ScorpioImaging(stepCount, g, r, i, z, offsets, skyCount, skyOffsets)
   )
 
   given Cogen[ObservingMode.ScorpioImaging] =
     Cogen[
-      (ExposureTimeMode,
+      (PosInt,
+       ExposureTimeMode,
        ExposureTimeMode,
        ExposureTimeMode,
        ExposureTimeMode,
@@ -1579,7 +1581,7 @@ trait ArbObservingMode {
        NonNegInt,
        Option[TelescopeConfigGenerator]
       )
-    ].contramap(o => (o.g, o.r, o.i, o.z, o.offsets, o.skyCount, o.skyOffsets))
+    ].contramap(o => (o.stepCount, o.g, o.r, o.i, o.z, o.offsets, o.skyCount, o.skyOffsets))
 
   given Arbitrary[ObservingMode.Igrins2LongSlit] = Arbitrary[ObservingMode.Igrins2LongSlit](
     for {

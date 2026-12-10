@@ -95,13 +95,22 @@ class ScorpioBlockTimelineSuite extends FunSuite:
     assertEquals(t.steps.length, 1)
     assertEquals(t.duration, seconds(90))
 
-  test("an imaging mode is a one step block, unknown unless every channel has time and count"):
+  test("an imaging mode has one block per step, unknown unless every channel has time and count"):
     val at: Wavelength                     = Wavelength.fromIntNanometers(500).get
     val tc: ExposureTimeMode               =
       ExposureTimeMode.TimeAndCountMode(seconds(60), PosInt.unsafeFrom(2), at)
     val mode: ObservingMode.ScorpioImaging =
-      ObservingMode.ScorpioImaging(tc, tc, tc, tc, none, NonNegInt.unsafeFrom(0), none)
-    assertEquals(ScorpioBlockTimeline.fromMode(mode).map(_.steps.length), 1.some)
+      ObservingMode.ScorpioImaging(
+        PosInt.unsafeFrom(3),
+        tc,
+        tc,
+        tc,
+        tc,
+        none,
+        NonNegInt.unsafeFrom(0),
+        none
+      )
+    assertEquals(ScorpioBlockTimeline.fromMode(mode).map(_.steps.length), 3.some)
     val sn: ExposureTimeMode               =
       ExposureTimeMode.SignalToNoiseMode(SignalToNoise.unsafeFromBigDecimalExact(10), at)
     assertEquals(ScorpioBlockTimeline.fromMode(mode.copy(z = sn)), none)

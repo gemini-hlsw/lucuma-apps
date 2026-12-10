@@ -884,6 +884,7 @@ extension (o: ObservingMode.ScorpioLongSlit)
 
 extension (o: ObservingMode.ScorpioImaging)
   def toInput: ScorpioImagingInput = ScorpioImagingInput(
+    stepCount = o.stepCount.assign,
     g = o.g.toInput.assign,
     r = o.r.toInput.assign,
     i = o.i.toInput.assign,

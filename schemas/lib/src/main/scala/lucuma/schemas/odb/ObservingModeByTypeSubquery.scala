@@ -500,6 +500,7 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             repeats
           }
           scorpioImaging @include(if: $$includeScorpioImaging) {
+            stepCount
             g $ExposureTimeModeSubquery
             r $ExposureTimeModeSubquery
             i $ExposureTimeModeSubquery
