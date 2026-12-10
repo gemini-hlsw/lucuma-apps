@@ -47,10 +47,7 @@ object ExecutionVisitsSubquery
                       shutter
                     }
                   }
-                  telescopeConfig {
-                    offset $OffsetSubquery
-                    guiding
-                  }
+                  telescopeConfig $TelescopeConfigSubquery
                   observeClass
                   qaState
                   datasets {
