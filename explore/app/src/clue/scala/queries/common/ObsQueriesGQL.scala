@@ -109,6 +109,31 @@ object ObsQueriesGQL:
     """
 
   @GraphQL
+  trait CopyObservationsMutation extends GraphQLOperation[ObservationDB]:
+    val document = gql"""
+      mutation ($$input: CopyObservationsInput!){
+        copyObservations(input: $$input) {
+          copies {
+            newObservation $ObservationSubquery
+          }
+        }
+      }
+    """
+
+  // What a Copy to another program can take from the sources' Materialized Sequences.
+  @GraphQL
+  trait ObservationsSequenceState extends GraphQLOperation[ObservationDB]:
+    val document = gql"""
+      query($$where: WhereObservation!) {
+        observations(WHERE: $$where) {
+          matches {
+            execution $ExecutionSubquery
+          }
+        }
+      }
+    """
+
+  @GraphQL
   trait CreateConfigurationRequestMutation extends GraphQLOperation[ObservationDB]:
     val document = gql"""
       mutation($$input: CreateConfigurationRequestInput!) {

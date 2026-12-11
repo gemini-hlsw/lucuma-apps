@@ -68,6 +68,28 @@ def cloneObs(
     )(observations)
     .void
 
+/** Copies `obsIds`, from another program, into `programId`. */
+def copyObs(
+  programId:    Program.Id,
+  obsIds:       List[Observation.Id],
+  newGroupId:   Option[Group.Id],
+  afterObsId:   Option[Observation.Id],
+  observations: UndoSetter[ObservationList],
+  sequenceCopy: CloneSequenceMode
+)(using AppRouter, ToastCtx[IO], OdbObservationApi[IO]): IO[Unit] =
+  ObsActions
+    .copyObservations(
+      obsIds,
+      programId,
+      newGroupId,
+      afterObsId,
+      sequenceCopy,
+      focusObs = obsId => focusObs(programId, obsId.some),
+      postMessage = ToastCtx[IO].showToast(_)
+    )(observations)
+    .void
+    .withToastDuring(s"Copying obs ${obsIds.mkString(", ")}")
+
 /**
  * Duplicates `obs` right away when there is nothing to ask about its sequence. Otherwise sets
  * `duplicating` to `pending`, which opens the `SequenceCopyDialog`.
