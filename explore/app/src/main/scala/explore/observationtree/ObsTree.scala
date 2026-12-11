@@ -106,6 +106,7 @@ case class ObsTree(
   override def resolveGroupId(groupId: Option[Group.Id]): Option[Group.Id] =
     super.resolveGroupId(groupId)
   override val resolvedActiveGroupId: Option[Group.Id]                     = super.resolvedActiveGroupId
+  override val pasteAfterObsId: Option[Observation.Id]                     = super.pasteAfterObsId
 
   private val focusedObsOrGroup: Option[Either[Observation.Id, Group.Id]] =
     focusedObsId.map(_.asLeft).orElse(focusedGroupId.map(_.asRight))
@@ -163,7 +164,13 @@ case class ObsTree(
       .map(_.idSet.toSortedSet)
       .map(selectedText)
       .map(_ + clipboardObsProgram.map(pid => s" from $pid").orEmpty)
-      .map(_ + resolvedActiveGroupId.map(gid => s" into ${groupText(gid)}").orEmpty)
+      .map: text =>
+        // Only a Copy from another program can go right after the focused observation.
+        clipboardObsProgram
+          .flatMap(_ => pasteAfterObsId)
+          .map(obsId => s"$text after observation $obsId")
+          .orElse(resolvedActiveGroupId.map(gid => s"$text into ${groupText(gid)}"))
+          .getOrElse(text)
   private val deleteText: Option[String]                             =
     selectedObsIdSet.map(observationsText).orElse(focusedGroupId.map(groupText))
 

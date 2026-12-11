@@ -85,6 +85,7 @@ case class ObsTabContents(
   // XXX Workaround for what seems to be a Scala 3.8.2 bug where `ObsGroupHelper` members cannot be otherwise
   // accessed from within the component definition below.
   override val resolvedActiveGroupId: Option[Group.Id]                   = super.resolvedActiveGroupId
+  override val pasteAfterObsId: Option[Observation.Id]                   = super.pasteAfterObsId
 }
 
 object ObsTabContents extends TwoPanels:
@@ -164,8 +165,12 @@ object ObsTabContents extends TwoPanels:
                                         .orUnit
                                         .runAsync
         pasteCallback          <- useCallbackWithDeps(
-                                    (props.observations.get, props.resolvedActiveGroupId, props.readonly)
-                                  ): (_, resolvedActiveGroupId, readonly) =>
+                                    (props.observations.get,
+                                     props.resolvedActiveGroupId,
+                                     props.pasteAfterObsId,
+                                     props.readonly
+                                    )
+                                  ): (_, resolvedActiveGroupId, pasteAfterObsId, readonly) =>
                                     ExploreClipboard.get
                                       .flatMap:
                                         case LocalClipboard.CopiedObservations(pid, obsIdSet)
@@ -188,6 +193,7 @@ object ObsTabContents extends TwoPanels:
                                                   props.programId,
                                                   obsIds,
                                                   resolvedActiveGroupId,
+                                                  pasteAfterObsId,
                                                   props.observations,
                                                   CloneSequenceMode.None
                                                 )
@@ -425,6 +431,7 @@ object ObsTabContents extends TwoPanels:
                     props.programId,
                     oc.obsIds.idSet.toList,
                     props.resolvedActiveGroupId,
+                    props.pasteAfterObsId,
                     props.observations,
                     mode
                   ).runAsync,

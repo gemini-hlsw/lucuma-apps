@@ -73,6 +73,7 @@ def copyObs(
   programId:    Program.Id,
   obsIds:       List[Observation.Id],
   newGroupId:   Option[Group.Id],
+  afterObsId:   Option[Observation.Id],
   observations: UndoSetter[ObservationList],
   sequenceCopy: CloneSequenceMode
 )(using AppRouter, ToastCtx[IO], OdbObservationApi[IO]): IO[Unit] =
@@ -81,6 +82,7 @@ def copyObs(
       obsIds,
       programId,
       newGroupId,
+      afterObsId,
       sequenceCopy,
       focusObs = obsId => focusObs(programId, obsId.some),
       postMessage = ToastCtx[IO].showToast(_)

@@ -328,6 +328,7 @@ object ObsActions:
     idsToCopy:    List[Observation.Id],
     programId:    Program.Id,
     newGroupId:   Option[Group.Id],
+    afterObsId:   Option[Observation.Id],
     sequenceCopy: CloneSequenceMode,
     focusObs:     Observation.Id => Callback = _ => Callback.empty,
     postMessage:  String => IO[Unit] = _ => IO.unit
@@ -335,7 +336,7 @@ object ObsActions:
     odbApi:       OdbObservationApi[IO]
   ): AsyncAction[ObservationList, List[Observation.Id], List[Option[Observation]]] =
     obsCreation(
-      odbApi.copyObservations(idsToCopy, programId, newGroupId, sequenceCopy),
+      odbApi.copyObservations(idsToCopy, programId, newGroupId, afterObsId, sequenceCopy),
       focusObs,
       postMessage,
       Callback.empty
