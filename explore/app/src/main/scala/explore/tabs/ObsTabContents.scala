@@ -51,6 +51,9 @@ import lucuma.ui.undo.UndoSetter
 import lucuma.ui.undo.Undoer
 import monocle.Iso
 import monocle.Optional
+import org.scalajs.dom
+
+import scala.scalajs.js
 
 case class ObsTabContents(
   vault:            Option[UserVault],
@@ -128,12 +131,21 @@ object ObsTabContents extends TwoPanels:
                                       case _                            => Callback.empty
         resize                 <- useResizeDetector
         shadowClipboardObs     <- useState(none[(Program.Id, ObsIdSet)])
-        _                      <- useEffectWithDeps(props.programId): _ =>
-                                    ExploreClipboard.get.flatMap:
-                                      case LocalClipboard.CopiedObservations(pid, idSet) =>
-                                        shadowClipboardObs.setStateAsync((pid, idSet).some)
-                                      case _                                             =>
-                                        shadowClipboardObs.setStateAsync(none)
+        _                      <- useEffectOnMount:
+                                    val syncClipboard: Callback                 =
+                                      ExploreClipboard.get
+                                        .flatMap:
+                                          case LocalClipboard.CopiedObservations(pid, idSet) =>
+                                            shadowClipboardObs.setStateAsync((pid, idSet).some)
+                                          case _                                             =>
+                                            shadowClipboardObs.setStateAsync(none)
+                                        .runAsync
+                                    // A copy in another tab reaches this one as a `storage` event.
+                                    val listener: js.Function1[dom.Event, Unit] =
+                                      _ => syncClipboard.runNow()
+                                    syncClipboard >>
+                                      Callback(dom.window.addEventListener("storage", listener))
+                                        .as(Callback(dom.window.removeEventListener("storage", listener)))
         copying                <- useStateView(none[ObsSequenceCopy])
         selectedObsIds         <- useStateView(List.empty[Observation.Id])
         selectedOrFocusedObsIds =
