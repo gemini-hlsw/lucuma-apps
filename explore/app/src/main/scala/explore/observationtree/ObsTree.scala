@@ -84,6 +84,7 @@ case class ObsTree(
   copyCallback:          Callback,
   pasteCallback:         Callback,
   clipboardObsContents:  Option[ObsIdSet],
+  clipboardObsProgram:   Option[Program.Id],
   allocatedScienceBands: SortedSet[ScienceBand],
   dismissedWarnings:     DismissedWarnings,
   attachments:           AttachmentList,
@@ -161,6 +162,7 @@ case class ObsTree(
     clipboardObsContents
       .map(_.idSet.toSortedSet)
       .map(selectedText)
+      .map(_ + clipboardObsProgram.map(pid => s" from $pid").orEmpty)
       .map(_ + resolvedActiveGroupId.map(gid => s" into ${groupText(gid)}").orEmpty)
   private val deleteText: Option[String]                             =
     selectedObsIdSet.map(observationsText).orElse(focusedGroupId.map(groupText))

@@ -6,6 +6,7 @@ package explore.observationtree
 import cats.syntax.all.*
 import explore.Icons
 import explore.model.Group
+import explore.model.ObsIdSet
 import explore.model.Observation
 import explore.utils.testId
 import japgolly.scalajs.react.*
@@ -21,19 +22,40 @@ import lucuma.ui.primereact.*
 /** A group to duplicate with the choices it had when Duplicate was pressed. */
 case class GroupSequenceCopy(group: Group, choices: List[CloneSequenceMode])
 
+/** Observations from another program to copy, with the choices they had when pasted. */
+case class ObsSequenceCopy(obsIds: ObsIdSet, choices: List[CloneSequenceMode])
+
 /**
- * Asks what a Duplicate of `obs`, or of `groupCopy` when given, takes from its Materialized
- * Sequences. Hidden while there is nothing to duplicate or nothing to ask. Pass them as they were
- * when Duplicate was pressed, so the choices don't shift while the dialog is open.
+ * Asks what a Duplicate of `obs`, or of `groupCopy` when given, or a Copy of `obsCopy` when given,
+ * takes from its Materialized Sequences. Hidden while there is nothing to duplicate or nothing to
+ * ask. Pass them as they were when Duplicate was pressed, so the choices don't shift while the
+ * dialog is open.
  */
 case class SequenceCopyDialog(
   obs:       Option[Observation],
   onChoose:  CloneSequenceMode => Callback,
   onCancel:  Callback,
-  groupCopy: Option[GroupSequenceCopy] = none
+  groupCopy: Option[GroupSequenceCopy] = none,
+  obsCopy:   Option[ObsSequenceCopy] = none
 ) extends ReactFnProps(SequenceCopyDialog):
   val choices: List[CloneSequenceMode] =
-    groupCopy.fold(obs.foldMap(_.execution.sequenceCopyChoices))(_.choices)
+    groupCopy
+      .map(_.choices)
+      .orElse(obsCopy.map(_.choices))
+      .getOrElse(obs.foldMap(_.execution.sequenceCopyChoices))
+
+  val header: String =
+    if groupCopy.isDefined then "Duplicate group"
+    else if obsCopy.isDefined then "Copy observations"
+    else "Duplicate observation"
+
+  val message: String =
+    (groupCopy, obsCopy) match
+      case (Some(gc), _) =>
+        s"Observations in ${groupLabel(gc.group)} have stored sequences. Duplicate with:"
+      case (_, Some(oc)) =>
+        s"Some of ${oc.obsIds.idSet.mkString_(", ")} have stored sequences. Copy with:"
+      case _             => s"${obs.foldMap(_.displayLabel)} has a stored sequence. Duplicate with:"
 
 object SequenceCopyDialog
     extends ReactFnComponent[SequenceCopyDialog](props =>
@@ -66,17 +88,11 @@ object SequenceCopyDialog
       Dialog(
         visible = props.choices.nonEmpty,
         onHide = props.onCancel,
-        header = if props.groupCopy.isDefined then "Duplicate group" else "Duplicate observation",
+        header = props.header,
         footer = footer,
         position = DialogPosition.Top,
         modal = true,
         resizable = false,
         modifiers = List(testId := "explore-sequence-copy-dialog")
-      )(
-        <.div(
-          props.groupCopy.fold(
-            s"${props.obs.foldMap(_.displayLabel)} has a stored sequence. Duplicate with:"
-          )(gc => s"Observations in ${groupLabel(gc.group)} have stored sequences. Duplicate with:")
-        )
-      )
+      )(<.div(props.message))
     )
