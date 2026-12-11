@@ -860,48 +860,18 @@ body {
   display: flex;
   flex-grow: 2;
   align-items: center;
-  gap: 0.75em;
   min-width: 0;
 
-  // A fixed width, so the bars do not move as the text changes. Fits the longest label with one
-  // file, "N20261210S9999 - 99:59 (5999 s) Remaining - Paused"; more files are cut short.
-  .observe-nod-and-shuffle-progress-label {
-    flex: 0 0 44ch;
-
-    // A dark inset, as a readout: the track colour would read as an empty progress bar.
-    height: 100%;
-    border: 1px solid var(--gray-dark);
-    border-radius: var(--border-radius);
-    background: var(--color-background);
-    line-height: calc(1.5rem - 2px);
-    text-align: center;
-    overflow: hidden;
-    font-weight: bold;
-    font-variant-numeric: tabular-nums;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  // Between the bars, with as much space from the bar before as the buttons leave after them.
+  .observe-end-of-cycle-controls {
+    order: 1;
+    margin-left: 0.3em;
   }
 
-  // The cycles over the nods of the current cycle, each after its name.
-  .observe-nod-and-shuffle-progress-bars {
-    display: grid;
-    grid-template-columns: auto 1fr;
-
-    // As tall as the bar of any other step, so the row and its buttons keep their size.
-    grid-template-rows: 1fr 1fr;
-    height: 1.5rem;
-    gap: 2px 0.5em;
-    flex-grow: 1;
-    align-items: center;
-    min-width: 0;
-
-    // Two bars share the height of one, so their text is small enough to fit.
-    font-size: 0.65rem;
-    line-height: 1;
-
-    .lucuma-segmented-progress-bar {
-      height: 100%;
-    }
+  // A fixed width, so that it does not shrink as the label of the whole step grows.
+  .observe-nod-and-shuffle-nod-bar {
+    order: 2;
+    flex: 0 0 16rem;
   }
 }
 
@@ -917,9 +887,37 @@ body {
       width: 25px;
     }
 
-    // The pause and the stop at the end of the cycle.
+    // The pause and the stop at the end of the cycle. Their tooltips show while they are disabled,
+    // so each is wrapped, and the wrappers are laid out as the buttons of the other strips.
     &.observe-end-of-cycle-button-strip {
+      display: inline-flex;
       width: 59px;
+
+      & > .p-tooltip-target-wrapper {
+        display: flex;
+        height: 100%;
+
+        & > button {
+          height: 100%;
+          width: 25px;
+          border-radius: 0;
+        }
+
+        &:first-child > button {
+          border-top-left-radius: var(--border-radius);
+          border-bottom-left-radius: var(--border-radius);
+        }
+
+        &:last-child > button {
+          border-top-right-radius: var(--border-radius);
+          border-bottom-right-radius: var(--border-radius);
+        }
+
+        & > .observe-pause-button > .p-button-icon {
+          padding-left: 2.4px;
+          padding-right: 2.4px;
+        }
+      }
     }
 
     // Resume and pause buttons don't have a large icon, so we pad them.

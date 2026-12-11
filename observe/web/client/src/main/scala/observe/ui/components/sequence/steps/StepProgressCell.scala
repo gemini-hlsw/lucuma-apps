@@ -84,7 +84,7 @@ case class StepProgressCell(
 
 object StepProgressCell
     extends ReactFnComponent[StepProgressCell](props =>
-      val exposureControlButtons: TagMod =
+      def exposureControlButtons(strip: ExposureControlButtons.Strip): VdomNode =
         ExposureControlButtons(
           props.obsId,
           props.instrument,
@@ -96,7 +96,8 @@ object StepProgressCell
           props.nodAndShuffle.exists(_.running.exists(_.action =!= NsAction.Done)),
           props.nodAndShuffleProgress.exists(_.stage === ObserveStage.ReadingOut),
           props.nodAndShuffle.flatMap(_.pendingObserveCmd),
-          props.requests
+          props.requests,
+          strip
         )
 
       <.div(ObserveStyles.ConfiguringRow)(
@@ -111,7 +112,7 @@ object StepProgressCell
           props.clientMode,
           props.isLoadedStep
         ),
-        exposureControlButtons,
+        exposureControlButtons(ExposureControlButtons.Strip.Exposure),
         if (props.isBias)
           // BiasStatus(
           //   props.obsIdName,
@@ -141,7 +142,8 @@ object StepProgressCell
               props.sequenceStatus,
               props.fileIds,
               props.isPausedInStep,
-              nodAndShuffle.pendingObserveCmd.isDefined
+              nodAndShuffle.pendingObserveCmd.isDefined,
+              exposureControlButtons(ExposureControlButtons.Strip.EndOfCycle)
             )
         else EmptyVdom
       )

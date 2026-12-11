@@ -11,8 +11,9 @@ import lucuma.react.common.ReactFnComponent
 import lucuma.react.common.ReactFnProps
 
 /**
- * A progress bar split in sections of equal width that fill in order, each with its own label. It
- * is drawn as a row of PrimeReact progress bars, to look like them.
+ * A progress bar split in sections of equal width that fill in order, each with its own label, and
+ * optionally one label for the whole bar. It is drawn as a row of PrimeReact progress bars, to look
+ * like them.
  *
  * @param sections
  *   the label of each section
@@ -20,12 +21,15 @@ import lucuma.react.common.ReactFnProps
  *   how many sections are complete
  * @param ongoing
  *   how far the section after the complete ones is, from 0 to 1
+ * @param label
+ *   a label centered on the whole bar, over the sections
  */
 case class SegmentedProgressBar(
   sections:  List[String],
   completed: Int,
   ongoing:   Double,
-  clazz:     Css = Css.Empty
+  clazz:     Css = Css.Empty,
+  label:     Option[String] = none
 ) extends ReactFnProps(SegmentedProgressBar)
 
 object SegmentedProgressBar
@@ -43,9 +47,11 @@ object SegmentedProgressBar
               SegmentedProgressBar.Section
             )(
               <.div(SegmentedProgressBar.Value, ^.width := s"${percentage(index)}%"),
-              <.div(SegmentedProgressBar.Label)(label)
+              <.div(SegmentedProgressBar.Label)(<.span(label))
             )
-          .toTagMod
+          .toTagMod,
+        // A label cut short shows whole in its tooltip.
+        props.label.map(label => <.div(SegmentedProgressBar.Label, ^.title := label)(<.span(label)))
       )
     ):
   private val Bar: Css     = Css("lucuma-segmented-progress-bar")

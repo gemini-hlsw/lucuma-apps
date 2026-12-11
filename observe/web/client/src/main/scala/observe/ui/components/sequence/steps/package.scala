@@ -16,10 +16,19 @@ import observe.model.dhs.ImageFileId
 import observe.model.enums.ExecutionStepType
 
 /**
- * The message of a running step's progress: its files, once known, and its status.
+ * The message of a running step's progress: its files, once known, the time left, where in the step
+ * it is, and its status.
  */
-case class ProgressLabel(files: Option[String], status: String):
-  def text: String = (files.toList :+ status).filterNot(_.isEmpty).mkString(" - ")
+case class ProgressLabel(
+  files:     Option[String],
+  remaining: Option[String],
+  status:    List[String],
+  detail:    Option[String] = none
+):
+  def text: String =
+    (files.toList ++ remaining.toList ++ detail.toList ++ status)
+      .filterNot(_.isEmpty)
+      .mkString(" - ")
 
 /**
  * The message of a running step's progress, shown at the same moments as in Seqexec.
@@ -56,19 +65,19 @@ def renderProgressLabel(
   val files: Option[String] = fileIds.map(_.toList.mkString("/"))
 
   if files.isEmpty && remainingTimeSpan.isEmpty && stage.isEmpty then
-    ProgressLabel(none, if isSequenceHoldRequested then "Holding..." else "Configuring")
+    ProgressLabel(none, none, List(if isSequenceHoldRequested then "Holding..." else "Configuring"))
+  else if isPausedInStep then ProgressLabel(files, left.map(duration), List("Paused"))
+  else if isStepInterruptRequested then
+    ProgressLabel(files, none, List("Stopping", "Reading out..."))
   else
-    val messages: List[String] =
-      if isPausedInStep then left.map(duration).toList :+ "Paused"
-      else if isStepInterruptRequested then List("Stopping", "Reading out...")
-      else
-        stage match
-          case Some(ObserveStage.Preparing)  => List("Preparing")
-          case Some(ObserveStage.ReadingOut) => List("Reading out...")
-          case Some(ObserveStage.WritingMEF) => List("Writing file...")
-          case _                             =>
-            remainingTimeSpan.map(_ => left.fold("Reading out...")(duration)).toList
-    ProgressLabel(files, messages.mkString(" - "))
+    stage match
+      case Some(ObserveStage.Preparing)  => ProgressLabel(files, none, List("Preparing"))
+      case Some(ObserveStage.ReadingOut) => ProgressLabel(files, none, List("Reading out..."))
+      case Some(ObserveStage.WritingMEF) => ProgressLabel(files, none, List("Writing file..."))
+      case _                             =>
+        remainingTimeSpan.fold(ProgressLabel(files, none, Nil)): _ =>
+          left.fold(ProgressLabel(files, none, List("Reading out..."))): l =>
+            ProgressLabel(files, duration(l).some, Nil)
 
 extension [D](row: SequenceRow[D])
   def stepType(isNodAndShuffle: Boolean): Option[ExecutionStepType] =

@@ -352,6 +352,7 @@
 
 // A progress bar in sections: a row of PrimeReact progress bars, each with its own label.
 .lucuma-segmented-progress-bar {
+  position: relative;
   display: flex;
   gap: 2px;
   width: 100%;
@@ -381,5 +382,13 @@
     overflow: hidden;
     font-weight: bold;
     white-space: nowrap;
+
+    // Centered while it fits; a longer text keeps its start and ends in an ellipsis.
+    & > span {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 }
