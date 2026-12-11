@@ -352,6 +352,7 @@
 
 // A progress bar in sections: a row of PrimeReact progress bars, each with its own label.
 .lucuma-segmented-progress-bar {
+  position: relative;
   display: flex;
   gap: 2px;
   width: 100%;

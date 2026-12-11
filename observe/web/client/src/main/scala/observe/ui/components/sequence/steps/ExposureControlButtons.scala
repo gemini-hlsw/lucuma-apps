@@ -30,6 +30,8 @@ import observe.ui.services.SequenceApi
 /**
  * Contains a set of control buttons like stop/abort
  *
+ * @param strip
+ *   which of the buttons to show: those that act now, or those that act at the end of the cycle
  * @param isNodAndShuffle
  *   whether the step nods and shuffles: it can also be paused or stopped at the end of the cycle
  * @param pendingObserveCmd
@@ -46,7 +48,8 @@ case class ExposureControlButtons(
   isNodding:         Boolean,
   isReadingOut:      Boolean,
   pendingObserveCmd: Option[PendingObserveCmd],
-  requests:          ObservationRequests
+  requests:          ObservationRequests,
+  strip:             ExposureControlButtons.Strip
 ) extends ReactFnProps(ExposureControlButtons):
   val operations: List[Operations] =
     instrument.operations(OperationLevel.Exposure, isPausedInStep, isMultiLevel = false)
@@ -99,7 +102,7 @@ object ExposureControlButtons
               Button(
                 clazz = ObserveStyles.PauseButton,
                 icon = Icons.Pause,
-                tooltip = "Pause the current exposure",
+                tooltip = "Pause the exposure now",
                 tooltipOptions = DefaultTooltipOptions,
                 // Pausing now would replace the command waiting for the end of the cycle.
                 disabled =
@@ -110,7 +113,7 @@ object ExposureControlButtons
               Button(
                 clazz = ObserveStyles.StopButton,
                 icon = Icons.Stop.withSize(IconSize.LG),
-                tooltip = "Stop the current exposure early",
+                tooltip = "Stop the exposure now",
                 tooltipOptions = DefaultTooltipOptions,
                 disabled = props.isLocked,
                 onClickE = _.stopPropagationCB >> sequenceApi.stopExposure(props.obsId).runAsync
@@ -163,12 +166,17 @@ object ExposureControlButtons
               ObserveStyles.EndOfCycleControls,
               ObserveStyles.EndOfCycleControlsHidden.unless(props.isRunning)
             )(
-              <.span("At cycle end"),
               ButtonGroup(ObserveStyles.ControlButtonStrip |+| ObserveStyles.EndOfCycleButtonStrip)(
                 props.endOfCycleOperations.map(button).toTagMod
               )
             )
           else EmptyVdom
 
-        React.Fragment(controls, endOfCycleControls)
-    )
+        props.strip match
+          case ExposureControlButtons.Strip.Exposure   => controls
+          case ExposureControlButtons.Strip.EndOfCycle => endOfCycleControls
+    ):
+
+  /** The buttons that act on the exposure now, or those that act at the end of the cycle. */
+  enum Strip:
+    case Exposure, EndOfCycle

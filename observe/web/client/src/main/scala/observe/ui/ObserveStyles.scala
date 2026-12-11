@@ -100,10 +100,7 @@ object ObserveStyles:
 
   val ObservationStepProgressBar: Css = Css("observe-observation-progress-bar")
   val NodAndShuffleProgress: Css      = Css("observe-nod-and-shuffle-progress")
-  val NodAndShuffleProgressLabel: Css = Css(
-    "observe-nod-and-shuffle-progress-label"
-  )
-  val NodAndShuffleProgressBars: Css  = Css("observe-nod-and-shuffle-progress-bars")
+  val NodAndShuffleNodBar: Css        = Css("observe-nod-and-shuffle-nod-bar")
   val ControlButtonStrip: Css         = Css("observe-control-button-strip")
   val EndOfCycleControls: Css         = Css("observe-end-of-cycle-controls")
   val EndOfCycleControlsHidden: Css   = Css("observe-end-of-cycle-controls-hidden")
