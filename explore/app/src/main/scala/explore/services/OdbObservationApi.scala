@@ -96,11 +96,15 @@ trait OdbObservationApi[F[_]]:
     sequenceCopy: CloneSequenceMode
   ): F[Observation]
 
-  /** Copies `obsIds` from another program into `programId`, with their attachments. */
+  /**
+   * Copies `obsIds` from another program into `programId`, with their attachments: right after
+   * `afterObsId` when given, otherwise at the end of `newGroupId`.
+   */
   def copyObservations(
     obsIds:       List[Observation.Id],
     programId:    Program.Id,
     newGroupId:   Option[Group.Id],
+    afterObsId:   Option[Observation.Id],
     sequenceCopy: CloneSequenceMode
   ): F[List[Observation]]
 

@@ -3,6 +3,7 @@
 
 package explore
 
+import cats.syntax.all.*
 import explore.model.Group
 import explore.model.GroupList
 import explore.model.Observation
@@ -24,6 +25,10 @@ trait ObsGroupHelper:
 
   def resolvedActiveGroupId: Option[Group.Id] =
     resolveGroupId(activeGroupId)
+
+  /** The focused observation, unless it sits in a group that pasted observations don't go into. */
+  def pasteAfterObsId: Option[Observation.Id] =
+    focusedObsId.filter(id => observations.get.get(id).flatMap(_.groupId) === resolvedActiveGroupId)
 
 object ObsGroupHelper:
   // If it's an observation calibration group, switch to its parent group.

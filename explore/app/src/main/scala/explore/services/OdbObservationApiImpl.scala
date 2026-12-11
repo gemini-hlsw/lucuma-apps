@@ -343,6 +343,7 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
     obsIds:       List[Observation.Id],
     programId:    Program.Id,
     newGroupId:   Option[Group.Id],
+    afterObsId:   Option[Observation.Id],
     sequenceCopy: CloneSequenceMode
   ): F[List[Observation]] =
     CopyObservationsMutation[F]
@@ -350,7 +351,8 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
         CopyObservationsInput(
           observationIds = obsIds,
           destinationProgramId = programId,
-          groupId = newGroupId.orIgnore,
+          groupId = newGroupId.filter(_ => afterObsId.isEmpty).orIgnore,
+          afterObservationId = afterObsId.orIgnore,
           copyFinderCharts = true,
           copyMosMasks = true,
           sequence = sequenceCopy
