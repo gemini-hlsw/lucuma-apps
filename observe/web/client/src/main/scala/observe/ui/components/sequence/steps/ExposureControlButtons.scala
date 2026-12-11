@@ -81,6 +81,15 @@ case class ExposureControlButtons(
     requestInFlight || !isNodding || isReadingOut || isPausedInStep ||
       pendingObserveCmd.isDefined || isStepInterruptRequested
 
+// As `DefaultTooltipOptions`, but shown while the buttons are disabled, which is most of the step.
+private val EndOfCycleTooltipOptions: TooltipOptions =
+  TooltipOptions(
+    position = Tooltip.Position.Top,
+    showDelay = 100,
+    autoHide = false,
+    showOnDisabled = true
+  )
+
 object ExposureControlButtons
     extends ReactFnComponent[ExposureControlButtons](props =>
       for
@@ -132,7 +141,7 @@ object ExposureControlButtons
                 clazz = ObserveStyles.PauseButton,
                 icon = Icons.Pause,
                 tooltip = "Pause the current exposure at the end of the cycle",
-                tooltipOptions = DefaultTooltipOptions,
+                tooltipOptions = EndOfCycleTooltipOptions,
                 loading = props.pendingObserveCmd.contains_(PendingObserveCmd.PauseGracefully),
                 disabled = props.isEndOfCycleLocked,
                 onClickE =
@@ -143,7 +152,7 @@ object ExposureControlButtons
                 clazz = ObserveStyles.StopButton,
                 icon = Icons.Stop.withSize(IconSize.LG),
                 tooltip = "Stop the current exposure at the end of the cycle",
-                tooltipOptions = DefaultTooltipOptions,
+                tooltipOptions = EndOfCycleTooltipOptions,
                 loading = props.pendingObserveCmd.contains_(PendingObserveCmd.StopGracefully),
                 disabled = props.isEndOfCycleLocked,
                 onClickE =

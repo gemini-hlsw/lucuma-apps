@@ -21,7 +21,7 @@ import observe.ui.ObserveStyles
 
 /**
  * The progress of a step that nods and shuffles: a bar of the whole step, with a section for each
- * cycle, then a bar of the nods of the current cycle and the controls that act at the end of the
+ * cycle, then the controls that act at the end of the cycle and a bar of the nods of the current
  * cycle.
  *
  * Which nod is under way comes from the step as Observe runs it. The instrument's progress reports
@@ -148,10 +148,10 @@ private object NodAndShuffleProgress:
         ObserveStyles.ObservationStepProgressBar,
         label.text.some
       ),
+      endOfCycleControls,
       <.div(ObserveStyles.NodAndShuffleNodBar, ^.title := "Nods of the current cycle")(
         SegmentedProgressBar(Nods.map(_.symbol.name), at.nod, nodFraction)
-      ),
-      endOfCycleControls
+      )
     )
 
   case class NodProgress(

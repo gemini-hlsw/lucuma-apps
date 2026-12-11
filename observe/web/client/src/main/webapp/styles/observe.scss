@@ -862,6 +862,11 @@ body {
   align-items: center;
   min-width: 0;
 
+  // As much space from the bar before as the buttons leave after them.
+  .observe-end-of-cycle-controls {
+    margin-left: 0.3em;
+  }
+
   // A fixed width, so that it does not shrink as the label of the whole step grows.
   .observe-nod-and-shuffle-nod-bar {
     flex: 0 0 16rem;
@@ -880,9 +885,37 @@ body {
       width: 25px;
     }
 
-    // The pause and the stop at the end of the cycle.
+    // The pause and the stop at the end of the cycle. Their tooltips show while they are disabled,
+    // so each is wrapped, and the wrappers are laid out as the buttons of the other strips.
     &.observe-end-of-cycle-button-strip {
+      display: inline-flex;
       width: 59px;
+
+      & > .p-tooltip-target-wrapper {
+        display: flex;
+        height: 100%;
+
+        & > button {
+          height: 100%;
+          width: 25px;
+          border-radius: 0;
+        }
+
+        &:first-child > button {
+          border-top-left-radius: var(--border-radius);
+          border-bottom-left-radius: var(--border-radius);
+        }
+
+        &:last-child > button {
+          border-top-right-radius: var(--border-radius);
+          border-bottom-right-radius: var(--border-radius);
+        }
+
+        & > .observe-pause-button > .p-button-icon {
+          padding-left: 2.4px;
+          padding-right: 2.4px;
+        }
+      }
     }
 
     // Resume and pause buttons don't have a large icon, so we pad them.
