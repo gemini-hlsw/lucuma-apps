@@ -38,15 +38,22 @@ import lucuma.ui.syntax.calibration.needsITC
 import lucuma.ui.utils.*
 import monocle.Lens
 
+/**
+ * The filters of an imaging mode, each a separate configuration with its own exposure time mode.
+ *
+ * @param coaddsLens
+ *   supplied by the modes that support coadds (GNIRS); for the others the column isn't rendered
+ * @param readModeColumn
+ *   likewise, supplied by the modes with a read mode per filter (GNIRS, Flamingos 2)
+ */
 case class ImagingFiltersPanel[ImagingFilter, Filter](
   instrument:                   Option[Instrument],
-  exposureRules:                List[ExposureRule],
+  exposureRules:                ImagingFilter => List[ExposureRule],
   filtersView:                  View[NonEmptyList[ImagingFilter]],
   filterLens:                   Lens[ImagingFilter, Filter],
   etmLens:                      Lens[ImagingFilter, ExposureTimeMode],
-  // Only the modes that support coadds (GNIRS) supply this; for the others the
-  // column isn't rendered at all.
   coaddsLens:                   Option[Lens[ImagingFilter, PosInt]],
+  readModeColumn:               Option[ReadModeColumn[ImagingFilter]],
   initialFilters:               NonEmptyList[ImagingFilter],
   allowedFilters:               Set[Filter],
   makeImagingFilter:            (Filter, ExposureTimeMode) => ImagingFilter,
@@ -103,7 +110,8 @@ object ImagingFiltersPanel:
         def editableGrid =
           <.div(
             ExploreStyles.ImagingFilterGrid,
-            ExploreStyles.ImagingFilterGridWithCoadds.when_(props.coaddsLens.isDefined)
+            ExploreStyles.ImagingFilterGridWithCoadds.when_(props.coaddsLens.isDefined),
+            ExploreStyles.ImagingFilterGridWithReadMode.when_(props.readModeColumn.isDefined)
           )(
             <.span(), // the action button
             <.span("Filter", ExploreStyles.ImagingFilterGridHeader),
@@ -113,6 +121,7 @@ object ImagingFiltersPanel:
             <.span("Number of Exp.", ExploreStyles.ImagingFilterGridHeader),
             <.span("Coadds", ExploreStyles.ImagingFilterGridHeader)
               .when(props.coaddsLens.isDefined),
+            props.readModeColumn.map(_.header(ExploreStyles.ImagingFilterGridHeader)),
             localFiltersView.toListOfViews.zipWithIndex
               .toReactFragment(using
                 (imagingFilterView, idx) =>
@@ -141,9 +150,11 @@ object ImagingFiltersPanel:
                     ),
                     ExposureTimeModeEditor(
                       instrument = props.instrument,
-                      exposureRules = props.exposureRules,
+                      exposureRules = props.exposureRules(imagingFilterView.get),
                       wavelength = none,
-                      exposureTimeMode = imagingFilterView.zoom(props.etmLens),
+                      exposureTimeMode = imagingFilterView.zoom(
+                        props.readModeColumn.fold(props.etmLens)(_.etmLens(props.etmLens))
+                      ),
                       coadds = props.coaddsLens.map(imagingFilterView.zoom(_)),
                       scienceMode = ScienceMode.Imaging,
                       readonly = props.readonly,
@@ -151,7 +162,15 @@ object ImagingFiltersPanel:
                       calibrationRole = props.calibrationRole,
                       idPrefix = NonEmptyString.unsafeFrom(s"imgFilter$idx"),
                       forGridRow = true
-                    )
+                    ),
+                    props.readModeColumn.map:
+                      _.cell(
+                        ExploreStyles.ImagingFilterReadMode,
+                        imagingFilterView,
+                        props.etmLens.get(imagingFilterView.get),
+                        NonEmptyString.unsafeFrom(s"imgFilterReadMode$idx"),
+                        props.readonly
+                      )
                   )
               ),
             newFilterView.mapValue((fv: View[Filter]) =>

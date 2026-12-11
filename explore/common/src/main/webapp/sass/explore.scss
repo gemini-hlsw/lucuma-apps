@@ -2681,7 +2681,7 @@ svg.fa-check.explore-success-icon {
     // controls still line up with the headers and with the other rows.
     grid-template-columns:
       [handle] auto [action] auto [wavelength] 1fr [mode] 1fr [sn] 1fr
-      [time] 1fr [count] 1fr [coadds] 1fr [sn-at] 1fr;
+      [time] 1fr [count] 1fr [coadds] 1fr [sn-at] 1fr [read-mode] 1fr;
 
     .explore-gnirs-wavelength-row {
       display: grid;
@@ -2711,6 +2711,12 @@ svg.fa-check.explore-success-icon {
 
     .explore-gnirs-wavelength-center {
       grid-column: wavelength;
+    }
+
+    // Last, so that the columns follow the DOM order: the exposure time mode editor
+    // renders its "λ for S/N" field before the row's read mode.
+    .explore-gnirs-wavelength-read-mode {
+      grid-column: read-mode;
     }
 
     .explore-etm-mode {
@@ -2826,6 +2832,24 @@ svg.fa-check.explore-success-icon {
         grid-template-columns:
           [action] auto [filter] 1fr [mode] 1fr [sn] 1fr [time] 1fr [count] 1fr
           [coadds] 1fr;
+      }
+
+      // Modes with a read mode per filter add a column after all the others.  A
+      // signal-to-noise row shows it as Auto, disabled.
+      &.explore-imaging-filter-grid-with-read-mode {
+        grid-template-columns:
+          [action] auto [filter] 1fr [mode] 1fr [sn] 1fr [time] 1fr [count] 1fr
+          [read-mode] 1fr;
+      }
+
+      &.explore-imaging-filter-grid-with-coadds.explore-imaging-filter-grid-with-read-mode {
+        grid-template-columns:
+          [action] auto [filter] 1fr [mode] 1fr [sn] 1fr [time] 1fr [count] 1fr
+          [coadds] 1fr [read-mode] 1fr;
+      }
+
+      .explore-imaging-filter-read-mode {
+        grid-column: read-mode;
       }
 
       .pl-form-field {

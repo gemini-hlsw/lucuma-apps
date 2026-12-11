@@ -1674,20 +1674,12 @@ object ObservingMode:
   case class Flamingos2Imaging(
     initialFilters:      NonEmptyList[Flamingos2Imaging.ImagingFilter],
     filters:             NonEmptyList[Flamingos2Imaging.ImagingFilter],
-    defaultReadMode:     Flamingos2ReadMode,
-    explicitReadMode:    Option[Flamingos2ReadMode],
-    defaultReads:        Flamingos2Reads,
-    explicitReads:       Option[Flamingos2Reads],
     defaultDecker:       Flamingos2Decker,
     explicitDecker:      Option[Flamingos2Decker],
     defaultReadoutMode:  Flamingos2ReadoutMode,
     explicitReadoutMode: Option[Flamingos2ReadoutMode],
     variant:             ImagingVariant
   ) extends ObservingMode(Instrument.Flamingos2.some) derives Eq:
-    val readMode: Flamingos2ReadMode       =
-      explicitReadMode.getOrElse(defaultReadMode)
-    val reads: Flamingos2Reads             =
-      explicitReads.getOrElse(defaultReads)
     val decker: Flamingos2Decker           =
       explicitDecker.getOrElse(defaultDecker)
     val readoutMode: Flamingos2ReadoutMode =
@@ -1695,29 +1687,38 @@ object ObservingMode:
 
     def isCustomized: Boolean =
       initialFilters =!= filters ||
-        explicitReadMode.exists(_ =!= defaultReadMode) ||
-        explicitReads.exists(_ =!= defaultReads) ||
         explicitDecker.exists(_ =!= defaultDecker) ||
         explicitReadoutMode.exists(_ =!= defaultReadoutMode)
 
     def revertCustomizations: Flamingos2Imaging =
       this.copy(
         filters = this.initialFilters,
-        explicitReadMode = None,
-        explicitReads = None,
         explicitDecker = None,
         explicitReadoutMode = None
       )
 
   object Flamingos2Imaging:
-    case class ImagingFilter(filter: Flamingos2Filter, exposureTimeMode: ExposureTimeMode)
-        derives Decoder,
+    /**
+     * One Flamingos 2 imaging science configuration: a filter with the exposure time mode, read
+     * mode and reads that apply to it. An explicit read mode and reads apply in time-and-count mode
+     * only; when absent the ODB picks them (Auto).
+     */
+    case class ImagingFilter(
+      filter:           Flamingos2Filter,
+      exposureTimeMode: ExposureTimeMode,
+      explicitReadMode: Option[Flamingos2ReadMode] = None,
+      explicitReads:    Option[Flamingos2Reads] = None
+    ) derives Decoder,
           Eq
 
     object ImagingFilter:
-      val filter: Lens[ImagingFilter, Flamingos2Filter]           = Focus[ImagingFilter](_.filter)
-      val exposureTimeMode: Lens[ImagingFilter, ExposureTimeMode] =
+      val filter: Lens[ImagingFilter, Flamingos2Filter]                     = Focus[ImagingFilter](_.filter)
+      val exposureTimeMode: Lens[ImagingFilter, ExposureTimeMode]           =
         Focus[ImagingFilter](_.exposureTimeMode)
+      val explicitReadMode: Lens[ImagingFilter, Option[Flamingos2ReadMode]] =
+        Focus[ImagingFilter](_.explicitReadMode)
+      val explicitReads: Lens[ImagingFilter, Option[Flamingos2Reads]]       =
+        Focus[ImagingFilter](_.explicitReads)
 
     given Decoder[Flamingos2Imaging] = deriveDecoder
 
@@ -1725,14 +1726,6 @@ object ObservingMode:
       Focus[Flamingos2Imaging](_.initialFilters)
     val filters: Lens[Flamingos2Imaging, NonEmptyList[ImagingFilter]]               =
       Focus[Flamingos2Imaging](_.filters)
-    val defaultReadMode: Lens[Flamingos2Imaging, Flamingos2ReadMode]                =
-      Focus[Flamingos2Imaging](_.defaultReadMode)
-    val explicitReadMode: Lens[Flamingos2Imaging, Option[Flamingos2ReadMode]]       =
-      Focus[Flamingos2Imaging](_.explicitReadMode)
-    val defaultReads: Lens[Flamingos2Imaging, Flamingos2Reads]                      =
-      Focus[Flamingos2Imaging](_.defaultReads)
-    val explicitReads: Lens[Flamingos2Imaging, Option[Flamingos2Reads]]             =
-      Focus[Flamingos2Imaging](_.explicitReads)
     val defaultDecker: Lens[Flamingos2Imaging, Flamingos2Decker]                    =
       Focus[Flamingos2Imaging](_.defaultDecker)
     val explicitDecker: Lens[Flamingos2Imaging, Option[Flamingos2Decker]]           =
@@ -1911,7 +1904,6 @@ object ObservingMode:
     initialFilters:    NonEmptyList[GnirsImaging.ImagingFilter],
     filters:           NonEmptyList[GnirsImaging.ImagingFilter],
     camera:            GnirsCamera,
-    explicitReadMode:  Option[GnirsReadMode],
     defaultWellDepth:  GnirsWellDepth,
     explicitWellDepth: Option[GnirsWellDepth],
     variant:           ImagingVariant,
@@ -1922,36 +1914,37 @@ object ObservingMode:
 
     def isCustomized: Boolean =
       initialFilters =!= filters ||
-        explicitReadMode.isDefined ||
         explicitWellDepth.exists(_ =!= defaultWellDepth) ||
         acquisition.isCustomized
 
     def revertCustomizations: GnirsImaging =
       this.copy(
         filters = this.initialFilters,
-        explicitReadMode = None,
         explicitWellDepth = None,
         acquisition = this.acquisition.revertCustomizations
       )
 
   object GnirsImaging:
     /**
-     * One GNIRS imaging science configuration: a filter with the exposure time mode and coadds that
-     * apply to it. Coadds are always 1 for a signal-to-noise exposure time mode, which does not
-     * support them.
+     * One GNIRS imaging science configuration: a filter with the exposure time mode, coadds and
+     * read mode that apply to it. Coadds are always 1 and the read mode always Auto (absent) for a
+     * signal-to-noise exposure time mode, which supports neither.
      */
     case class ImagingFilter(
       filter:           GnirsFilter,
       exposureTimeMode: ExposureTimeMode,
-      coadds:           PosInt
+      coadds:           PosInt,
+      explicitReadMode: Option[GnirsReadMode] = None
     ) derives Decoder,
           Eq
 
     object ImagingFilter:
-      val filter: Lens[ImagingFilter, GnirsFilter]                = Focus[ImagingFilter](_.filter)
-      val exposureTimeMode: Lens[ImagingFilter, ExposureTimeMode] =
+      val filter: Lens[ImagingFilter, GnirsFilter]                     = Focus[ImagingFilter](_.filter)
+      val exposureTimeMode: Lens[ImagingFilter, ExposureTimeMode]      =
         Focus[ImagingFilter](_.exposureTimeMode)
-      val coadds: Lens[ImagingFilter, PosInt]                     = Focus[ImagingFilter](_.coadds)
+      val coadds: Lens[ImagingFilter, PosInt]                          = Focus[ImagingFilter](_.coadds)
+      val explicitReadMode: Lens[ImagingFilter, Option[GnirsReadMode]] =
+        Focus[ImagingFilter](_.explicitReadMode)
 
     /**
      * GNIRS imaging acquisition customization. `exposureTimeMode` is the effective mode: the
@@ -2029,8 +2022,6 @@ object ObservingMode:
       Focus[GnirsImaging](_.filters)
     val camera: Lens[GnirsImaging, GnirsCamera]                         =
       Focus[GnirsImaging](_.camera)
-    val explicitReadMode: Lens[GnirsImaging, Option[GnirsReadMode]]     =
-      Focus[GnirsImaging](_.explicitReadMode)
     val defaultWellDepth: Lens[GnirsImaging, GnirsWellDepth]            =
       Focus[GnirsImaging](_.defaultWellDepth)
     val explicitWellDepth: Lens[GnirsImaging, Option[GnirsWellDepth]]   =
@@ -2042,25 +2033,29 @@ object ObservingMode:
 
   /**
    * One entry in a GNIRS spectroscopy observation's ordered central wavelength list: a central
-   * wavelength with the exposure time mode and coadds that apply there. Shared by the long slit and
-   * the IFU. The order is the user's -- it is the order the sequence executes the wavelengths in,
-   * and the first entry is the one acquisition is sized for -- and a wavelength may appear more
-   * than once, each occurrence being an independent configuration.
+   * wavelength with the exposure time mode, coadds and read mode that apply there. The read mode is
+   * always Auto (absent) for a signal-to-noise exposure time mode. Shared by the long slit and the
+   * IFU. The order is the user's -- it is the order the sequence executes the wavelengths in, and
+   * the first entry is the one acquisition is sized for -- and a wavelength may appear more than
+   * once, each occurrence being an independent configuration.
    */
   case class GnirsCentralWavelengthConfig(
     centralWavelength: CentralWavelength,
     exposureTimeMode:  ExposureTimeMode,
-    coadds:            PosInt
+    coadds:            PosInt,
+    explicitReadMode:  Option[GnirsReadMode] = None
   ) derives Decoder,
         Eq
 
   object GnirsCentralWavelengthConfig:
-    val centralWavelength: Lens[GnirsCentralWavelengthConfig, CentralWavelength] =
+    val centralWavelength: Lens[GnirsCentralWavelengthConfig, CentralWavelength]    =
       Focus[GnirsCentralWavelengthConfig](_.centralWavelength)
-    val exposureTimeMode: Lens[GnirsCentralWavelengthConfig, ExposureTimeMode]   =
+    val exposureTimeMode: Lens[GnirsCentralWavelengthConfig, ExposureTimeMode]      =
       Focus[GnirsCentralWavelengthConfig](_.exposureTimeMode)
-    val coadds: Lens[GnirsCentralWavelengthConfig, PosInt]                       =
+    val coadds: Lens[GnirsCentralWavelengthConfig, PosInt]                          =
       Focus[GnirsCentralWavelengthConfig](_.coadds)
+    val explicitReadMode: Lens[GnirsCentralWavelengthConfig, Option[GnirsReadMode]] =
+      Focus[GnirsCentralWavelengthConfig](_.explicitReadMode)
 
   /**
    * GNIRS spectroscopy acquisition customization, shared by the long slit and the IFU.
@@ -2144,7 +2139,6 @@ object ObservingMode:
     centralWavelengths:        NonEmptyList[GnirsCentralWavelengthConfig],
     defaultDecker:             GnirsDecker,
     explicitDecker:            Option[GnirsDecker],
-    explicitReadMode:          Option[GnirsReadMode],
     defaultWellDepth:          GnirsWellDepth,
     explicitWellDepth:         Option[GnirsWellDepth],
     explicitFocusMotorSteps:   Option[GnirsFocusMotorStepsValue],
@@ -2177,7 +2171,6 @@ object ObservingMode:
         initialCamera =!= camera ||
         initialCentralWavelengths =!= centralWavelengths ||
         explicitDecker.exists(_ =!= defaultDecker) ||
-        explicitReadMode.isDefined ||
         explicitWellDepth.exists(_ =!= defaultWellDepth) ||
         explicitFocusMotorSteps.isDefined ||
         acquisition.isCustomized
@@ -2192,7 +2185,6 @@ object ObservingMode:
         camera = initialCamera,
         centralWavelengths = initialCentralWavelengths,
         explicitDecker = None,
-        explicitReadMode = None,
         explicitWellDepth = None,
         explicitFocusMotorSteps = None,
         acquisition = acquisition.revertCustomizations
@@ -2238,8 +2230,6 @@ object ObservingMode:
       Focus[GnirsLongSlit](_.defaultDecker)
     val explicitDecker: Lens[GnirsLongSlit, Option[GnirsDecker]]                                   =
       Focus[GnirsLongSlit](_.explicitDecker)
-    val explicitReadMode: Lens[GnirsLongSlit, Option[GnirsReadMode]]                               =
-      Focus[GnirsLongSlit](_.explicitReadMode)
     val defaultWellDepth: Lens[GnirsLongSlit, GnirsWellDepth]                                      =
       Focus[GnirsLongSlit](_.defaultWellDepth)
     val explicitWellDepth: Lens[GnirsLongSlit, Option[GnirsWellDepth]]                             =
@@ -2267,7 +2257,6 @@ object ObservingMode:
     centralWavelengths:        NonEmptyList[GnirsCentralWavelengthConfig],
     defaultDecker:             GnirsDecker,
     explicitDecker:            Option[GnirsDecker],
-    explicitReadMode:          Option[GnirsReadMode],
     defaultWellDepth:          GnirsWellDepth,
     explicitWellDepth:         Option[GnirsWellDepth],
     explicitFocusMotorSteps:   Option[GnirsFocusMotorStepsValue],
@@ -2292,7 +2281,6 @@ object ObservingMode:
         initialCamera =!= camera ||
         initialCentralWavelengths =!= centralWavelengths ||
         explicitDecker.exists(_ =!= defaultDecker) ||
-        explicitReadMode.isDefined ||
         explicitWellDepth.exists(_ =!= defaultWellDepth) ||
         explicitFocusMotorSteps.isDefined ||
         acquisition.isCustomized
@@ -2306,7 +2294,6 @@ object ObservingMode:
         camera = initialCamera,
         centralWavelengths = initialCentralWavelengths,
         explicitDecker = None,
-        explicitReadMode = None,
         explicitWellDepth = None,
         explicitFocusMotorSteps = None,
         acquisition = acquisition.revertCustomizations
@@ -2352,8 +2339,6 @@ object ObservingMode:
       Focus[GnirsIfu](_.defaultDecker)
     val explicitDecker: Lens[GnirsIfu, Option[GnirsDecker]]                                   =
       Focus[GnirsIfu](_.explicitDecker)
-    val explicitReadMode: Lens[GnirsIfu, Option[GnirsReadMode]]                               =
-      Focus[GnirsIfu](_.explicitReadMode)
     val defaultWellDepth: Lens[GnirsIfu, GnirsWellDepth]                                      =
       Focus[GnirsIfu](_.defaultWellDepth)
     val explicitWellDepth: Lens[GnirsIfu, Option[GnirsWellDepth]]                             =

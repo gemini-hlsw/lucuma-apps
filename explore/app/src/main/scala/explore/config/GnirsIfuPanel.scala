@@ -90,11 +90,6 @@ case class GnirsIfuPanel(
   def cameraView: View[GnirsCamera] =
     observingMode.zoom(ObservingMode.GnirsIfu.camera, GnirsIfuInput.camera.modify).view(_.assign)
 
-  def readModeView: View[Option[GnirsReadMode]] =
-    observingMode
-      .zoom(ObservingMode.GnirsIfu.explicitReadMode, GnirsIfuInput.explicitReadMode.modify)
-      .view(_.orUnassign)
-
   def wellDepthView: View[Option[GnirsWellDepth]] =
     observingMode
       .zoom(ObservingMode.GnirsIfu.explicitWellDepth, GnirsIfuInput.explicitWellDepth.modify)

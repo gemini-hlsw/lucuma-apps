@@ -69,13 +69,6 @@ object Flamingos2ImagingConfigPanel
             .zoom(ObservingMode.Flamingos2Imaging.variant, Flamingos2ImagingInput.variant.modify)
             .view(_.toInput.assign)
 
-        val readModeView: View[Option[Flamingos2ReadMode]] = props.observingMode
-          .zoom(
-            ObservingMode.Flamingos2Imaging.explicitReadMode,
-            Flamingos2ImagingInput.explicitReadMode.modify
-          )
-          .view(_.orUnassign)
-
         val deckerView: View[Option[Flamingos2Decker]] = props.observingMode
           .zoom(
             ObservingMode.Flamingos2Imaging.explicitDecker,
@@ -110,17 +103,7 @@ object Flamingos2ImagingConfigPanel
                 <.label(^.id := "decker",
                         ExploreStyles.FormValue,
                         deckerView.get.getOrElse(props.mode.defaultDecker).shortName
-                ),
-              CustomizableEnumSelect(
-                id = "read-mode".refined,
-                view = readModeView,
-                defaultValue = None,
-                label = "Read Mode".some,
-                helpId = Some("configuration/f2/read-mode.md".refined),
-                disabled = disableSimpleEdit,
-                showCustomization = showCustomization,
-                allowRevertCustomization = allowRevertCustomization
-              )
+                )
             ),
             <.div(LucumaPrimeStyles.FormColumnCompact)(
               ImagingVariantEditor(variantView, props.readonly, preImagingCheckbox = true)
@@ -129,11 +112,20 @@ object Flamingos2ImagingConfigPanel
           <.div(ExploreStyles.ImagingLowerGrid)(
             ImagingFiltersPanel(
               instrument = props.mode.instrument,
-              exposureRules = ExposureTimeRules.flamingos2(readModeView.get),
+              exposureRules = (f: ObservingMode.Flamingos2Imaging.ImagingFilter) =>
+                ExposureTimeRules.flamingos2(f.explicitReadMode),
               filtersView = filtersView,
               filterLens = ObservingMode.Flamingos2Imaging.ImagingFilter.filter,
               etmLens = ObservingMode.Flamingos2Imaging.ImagingFilter.exposureTimeMode,
               coaddsLens = none,
+              // Explicit reads were set for the explicit read mode, so changing it clears them.
+              readModeColumn = ReadModeColumn
+                .dropdown(
+                  "configuration/f2/read-mode.md".refined,
+                  ObservingMode.Flamingos2Imaging.ImagingFilter.explicitReadMode,
+                  ObservingMode.Flamingos2Imaging.ImagingFilter.explicitReads.replace(None)
+                )
+                .some,
               initialFilters = props.mode.initialFilters,
               allowedFilters = props.allowedFilters,
               makeImagingFilter = (f, e) => ObservingMode.Flamingos2Imaging.ImagingFilter(f, e),

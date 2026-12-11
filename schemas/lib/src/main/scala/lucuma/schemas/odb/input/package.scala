@@ -665,14 +665,17 @@ extension (imagingFilter: ObservingMode.GmosSouthImaging.ImagingFilter)
 extension (imagingFilter: ObservingMode.Flamingos2Imaging.ImagingFilter)
   def toInput: Flamingos2ImagingFilterInput = Flamingos2ImagingFilterInput(
     filter = imagingFilter.filter,
-    exposureTimeMode = imagingFilter.exposureTimeMode.toInput.assign
+    exposureTimeMode = imagingFilter.exposureTimeMode.toInput.assign,
+    explicitReadMode = imagingFilter.explicitReadMode.orUnassign,
+    explicitReads = imagingFilter.explicitReads.orUnassign
   )
 
 extension (imagingFilter: ObservingMode.GnirsImaging.ImagingFilter)
   def toInput: GnirsImagingFilterInput = GnirsImagingFilterInput(
     filter = imagingFilter.filter,
     exposureTimeMode = imagingFilter.exposureTimeMode.toInput.assign,
-    coadds = imagingFilter.coadds.assign
+    coadds = imagingFilter.coadds.assign,
+    explicitReadMode = imagingFilter.explicitReadMode.orUnassign
   )
 
 extension (tcg: TelescopeConfigGenerator)
@@ -769,8 +772,6 @@ extension (o: ObservingMode.Flamingos2Imaging)
   def toInput: Flamingos2ImagingInput = Flamingos2ImagingInput(
     variant = o.variant.toInput.assign,
     filters = o.filters.toList.map(_.toInput).assign,
-    explicitReadMode = o.explicitReadMode.orUnassign,
-    explicitReads = o.explicitReads.orUnassign,
     explicitDecker = o.explicitDecker.orUnassign,
     explicitReadoutMode = o.explicitReadoutMode.orUnassign
   )
@@ -792,7 +793,6 @@ extension (o: ObservingMode.GnirsImaging)
     variant = o.variant.toInput.assign,
     filters = o.filters.toList.map(_.toInput).assign,
     camera = o.camera.assign,
-    explicitReadMode = o.explicitReadMode.orUnassign,
     explicitWellDepth = o.explicitWellDepth.orUnassign,
     acquisition = o.acquisition.toInput.assign
   )
@@ -930,7 +930,6 @@ extension (a: ObservingMode.GnirsLongSlit)
     camera = a.camera.assign,
     centralWavelengths = a.centralWavelengths.toList.map(_.toInput).assign,
     explicitDecker = a.explicitDecker.orUnassign,
-    explicitReadMode = a.explicitReadMode.orUnassign,
     explicitWellDepth = a.explicitWellDepth.orUnassign,
     acquisition = a.acquisition.toInput.assign
   )
@@ -945,7 +944,6 @@ extension (a: ObservingMode.GnirsIfu)
     camera = a.camera.assign,
     centralWavelengths = a.centralWavelengths.toList.map(_.toInput).assign,
     explicitDecker = a.explicitDecker.orUnassign,
-    explicitReadMode = a.explicitReadMode.orUnassign,
     explicitWellDepth = a.explicitWellDepth.orUnassign,
     acquisition = a.acquisition.toInput.assign
   )
@@ -954,7 +952,8 @@ extension (a: ObservingMode.GnirsCentralWavelengthConfig)
   def toInput: GnirsCentralWavelengthConfigInput = GnirsCentralWavelengthConfigInput(
     centralWavelength = a.centralWavelength.value.toInput,
     exposureTimeMode = a.exposureTimeMode.toInput.assign,
-    coadds = a.coadds.assign
+    coadds = a.coadds.assign,
+    explicitReadMode = a.explicitReadMode.orUnassign
   )
 
 extension (cws: List[ObservingMode.GnirsCentralWavelengthConfig])

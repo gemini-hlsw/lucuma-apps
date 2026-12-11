@@ -98,13 +98,6 @@ case class GnirsLongSlitPanel(
       .zoom(ObservingMode.GnirsLongSlit.camera, GnirsLongSlitInput.camera.modify)
       .view(_.assign)
 
-  def readModeView: View[Option[GnirsReadMode]] =
-    observingMode
-      .zoom(ObservingMode.GnirsLongSlit.explicitReadMode,
-            GnirsLongSlitInput.explicitReadMode.modify
-      )
-      .view(_.orUnassign)
-
   def wellDepthView: View[Option[GnirsWellDepth]] =
     observingMode
       .zoom(ObservingMode.GnirsLongSlit.explicitWellDepth,

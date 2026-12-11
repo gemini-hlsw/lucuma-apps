@@ -506,6 +506,9 @@ object ExploreStyles:
   // Added alongside ImagingFilterGrid by the imaging modes that carry per-filter
   // coadds (GNIRS), which need one more column.
   val ImagingFilterGridWithCoadds: Css     = Css("explore-imaging-filter-grid-with-coadds")
+  // Likewise for the imaging modes with a read mode per filter (GNIRS, Flamingos 2).
+  val ImagingFilterGridWithReadMode: Css   = Css("explore-imaging-filter-grid-with-read-mode")
+  val ImagingFilterReadMode: Css           = Css("explore-imaging-filter-read-mode")
   val ImagingFilterGridHeader: Css         = Css("explore-imaging-filter-grid-header")
   val ImagingFilterGridAction: Css         = Css("explore-imaging-filter-grid-action")
   val ReadonlyList: Css                    = Css("explore-readonly-list")
@@ -519,6 +522,7 @@ object ExploreStyles:
   val GnirsWavelengthGridHeader: Css       = Css("explore-gnirs-wavelength-grid-header")
   val GnirsWavelengthGridAction: Css       = Css("explore-gnirs-wavelength-grid-action")
   val GnirsWavelengthCenter: Css           = Css("explore-gnirs-wavelength-center")
+  val GnirsWavelengthReadMode: Css         = Css("explore-gnirs-wavelength-read-mode")
   // Each row is its own subgrid, so it has a box to drag.
   val GnirsWavelengthRow: Css              = Css("explore-gnirs-wavelength-row")
   val GnirsWavelengthDragHandle: Css       = Css("explore-gnirs-wavelength-drag-handle")

@@ -203,11 +203,12 @@ object GmosImagingConfigPanel {
             <.div(ExploreStyles.ImagingLowerGrid)(
               ImagingFiltersPanel(
                 instrument = props.instrument,
-                exposureRules = ExposureTimeRules(props.instrument),
+                exposureRules = (_: ImagingFilter) => ExposureTimeRules(props.instrument),
                 filtersView = filtersView,
                 filterLens = filtersFilterLens,
                 etmLens = filtersEtmLens,
                 coaddsLens = none,
+                readModeColumn = none,
                 initialFilters = initialFilters,
                 allowedFilters = allowedFilters,
                 makeImagingFilter = makeImagingFilter,

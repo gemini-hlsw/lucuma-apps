@@ -479,6 +479,15 @@ enum ObservingModeSummary derives Order:
         case ExposureTimeMode.TimeAndCountMode(time, count, _) =>
           formatCount(time, count)
 
+    // An imaging filter line: the exposure time mode, then any non-default settings that
+    // choosing the entry would copy along with it.
+    def formatImagingFilter(
+      filter: String,
+      etm:    ExposureTimeMode,
+      extras: Option[String]*
+    ): String =
+      s"$filter (${(etm.formatImaging :: extras.toList.flatten).mkString(", ")})"
+
     this match
       case GmosNorthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, etm) =>
         val cwvStr    = formatAt(centralWavelength.value)
@@ -511,14 +520,28 @@ enum ObservingModeSummary derives Order:
       case Flamingos2Imaging(variant, filters)                                               =>
         val filterStr =
           filters
-            .map(i => s"${i.filter.shortName} (${i.exposureTimeMode.formatImaging})")
+            .map(i =>
+              formatImagingFilter(
+                i.filter.shortName,
+                i.exposureTimeMode,
+                i.explicitReadMode.map(_.shortName.capitalize),
+                i.explicitReads.map(r => s"${r.reads} reads")
+              )
+            )
             .toList
             .mkString("\n")
         s"Flamingos2 Imaging ${variant.variantType.name}\n$filterStr"
       case GnirsImaging(variant, filters, camera)                                            =>
         val filterStr =
           filters
-            .map(i => s"${i.filter.shortName} (${i.exposureTimeMode.formatImaging})")
+            .map(i =>
+              formatImagingFilter(
+                i.filter.shortName,
+                i.exposureTimeMode,
+                Option.when(i.coadds.value > 1)(s"${i.coadds} coadds"),
+                i.explicitReadMode.map(_.shortName)
+              )
+            )
             .toList
             .mkString("\n")
         s"GNIRS Imaging ${camera.shortName} ${variant.variantType.name}\n$filterStr"

@@ -264,15 +264,15 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             initialFilters {
               filter
               exposureTimeMode $ExposureTimeModeSubquery
+              explicitReadMode
+              explicitReads
             }
             filters {
               filter
               exposureTimeMode $ExposureTimeModeSubquery
+              explicitReadMode
+              explicitReads
             }
-            defaultReadMode
-            explicitReadMode
-            defaultReads
-            explicitReads
             defaultDecker
             explicitDecker
             defaultReadoutMode
@@ -361,14 +361,15 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
               filter
               exposureTimeMode $ExposureTimeModeSubquery
               coadds
+              explicitReadMode
             }
             filters {
               filter
               exposureTimeMode $ExposureTimeModeSubquery
               coadds
+              explicitReadMode
             }
             camera
-            explicitReadMode
             defaultWellDepth
             explicitWellDepth
             variant $ImagingVariantSubquery
@@ -398,15 +399,16 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
               centralWavelength $WavelengthSubquery
               exposureTimeMode $ExposureTimeModeSubquery
               coadds
+              explicitReadMode
             }
             initialCentralWavelengths {
               centralWavelength $WavelengthSubquery
               exposureTimeMode $ExposureTimeModeSubquery
               coadds
+              explicitReadMode
             }
             defaultDecker
             explicitDecker
-            explicitReadMode
             defaultWellDepth
             explicitWellDepth
             explicitFocusMotorSteps
@@ -440,15 +442,16 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
               centralWavelength $WavelengthSubquery
               exposureTimeMode $ExposureTimeModeSubquery
               coadds
+              explicitReadMode
             }
             initialCentralWavelengths {
               centralWavelength $WavelengthSubquery
               exposureTimeMode $ExposureTimeModeSubquery
               coadds
+              explicitReadMode
             }
             defaultDecker
             explicitDecker
-            explicitReadMode
             defaultWellDepth
             explicitWellDepth
             explicitFocusMotorSteps

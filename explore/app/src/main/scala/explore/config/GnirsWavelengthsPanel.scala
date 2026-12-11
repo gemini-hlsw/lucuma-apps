@@ -15,13 +15,17 @@ import explore.model.Constants
 import explore.model.display.wavelengthDisplay
 import explore.model.enums.WavelengthUnits
 import explore.model.inputCodecs
+import explore.utils.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.CalibrationRole
+import lucuma.core.enums.GnirsReadMode
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.ScienceMode
 import lucuma.core.model.ExposureTimeMode
 import lucuma.core.model.sequence.exposure.ExposureRule
+import lucuma.core.util.Display
+import lucuma.core.util.Enumerated
 import lucuma.react.SizePx
 import lucuma.react.common.ReactFnProps
 import lucuma.react.pragmaticdnd.*
@@ -41,12 +45,12 @@ import lucuma.ui.utils.*
 
 /**
  * The GNIRS spectroscopy central wavelengths. Each row is a separate configuration: its own
- * exposure time mode, coadds, ITC calculation and calibrations. Modeled on `ImagingFiltersPanel`,
- * which does the same for the imaging modes' filters.
+ * exposure time mode, coadds, read mode, ITC calculation and calibrations. Modeled on
+ * `ImagingFiltersPanel`, which does the same for the imaging modes' filters.
  */
 case class GnirsWavelengthsPanel(
   instrument:                   Option[Instrument],
-  exposureRules:                List[ExposureRule],
+  exposureRules:                GnirsCentralWavelengthConfig => List[ExposureRule],
   wavelengthsView:              View[NonEmptyList[GnirsCentralWavelengthConfig]],
   initialWavelengths:           NonEmptyList[GnirsCentralWavelengthConfig],
   requirementsExposureTimeMode: Option[ExposureTimeMode],
@@ -72,6 +76,17 @@ final case class GnirsTelluricEtm(
 object GnirsWavelengthsPanel:
 
   private given Reusability[GnirsCentralWavelengthConfig] = Reusability.byEq
+
+  private given Enumerated[Option[GnirsReadMode]] =
+    deriveOptionalEnumerated[GnirsReadMode]("Auto")
+  private given Display[Option[GnirsReadMode]]    =
+    deriveOptionalDisplay[GnirsReadMode]("Auto")
+
+  private val readModeColumn: ReadModeColumn[GnirsCentralWavelengthConfig] =
+    ReadModeColumn.dropdown(
+      "configuration/gnirs/read-mode.md".refined,
+      GnirsCentralWavelengthConfig.explicitReadMode
+    )
 
   // Roughly a row height, so the gap that opens under the pointer reads as "the row
   // goes here" rather than as a hairline.
@@ -132,6 +147,7 @@ object GnirsWavelengthsPanel:
             <.span("Number of Exp.", ExploreStyles.GnirsWavelengthGridHeader),
             <.span("Coadds", ExploreStyles.GnirsWavelengthGridHeader),
             <.span(Constants.SignalToNoiseAtLabel, ExploreStyles.GnirsWavelengthGridHeader),
+            readModeColumn.header(ExploreStyles.GnirsWavelengthGridHeader),
             // Each row is a subgrid spanning every column, so it is a single element to
             // drag while its controls still line up with the headers and with each other.
             // The rows are identified by position, not by wavelength: a wavelength may
@@ -197,10 +213,12 @@ object GnirsWavelengthsPanel:
                         ),
                         ExposureTimeModeEditor(
                           instrument = props.instrument,
-                          exposureRules = props.exposureRules,
+                          exposureRules = props.exposureRules(swView.get),
                           wavelength = wavelength.value.some,
                           exposureTimeMode = props.telluricEtm.fold(
-                            swView.zoom(GnirsCentralWavelengthConfig.exposureTimeMode)
+                            swView.zoom(
+                              readModeColumn.etmLens(GnirsCentralWavelengthConfig.exposureTimeMode)
+                            )
                           )(_.view(idx)),
                           coadds = swView.zoom(GnirsCentralWavelengthConfig.coadds).some,
                           scienceMode = ScienceMode.Spectroscopy,
@@ -210,6 +228,16 @@ object GnirsWavelengthsPanel:
                           idPrefix = NonEmptyString.unsafeFrom(s"gnirsWavelength$idx"),
                           forGridRow = true,
                           coaddsReadonly = props.telluricEtm.isDefined
+                        ),
+                        readModeColumn.cell(
+                          ExploreStyles.GnirsWavelengthReadMode,
+                          swView,
+                          swView.get.exposureTimeMode,
+                          NonEmptyString.unsafeFrom(s"gnirsWavelengthReadMode$idx"),
+                          props.wavelengthReadonly,
+                          Option.when(props.telluricEtm.isDefined)(
+                            "A telluric standard always uses the automatic read mode."
+                          )
                         )
                       ),
                     getInitialData = _ => Data(idx),
@@ -229,11 +257,13 @@ object GnirsWavelengthsPanel:
               disabled = props.wavelengthReadonly,
               onClick = localView.mod: l =>
                 val last = l.lastOption.getOrElse(props.wavelengthsView.get.last)
+                // There should always be one, but fall back to the last row's.
+                val etm  = props.requirementsExposureTimeMode.getOrElse(last.exposureTimeMode)
                 l :+ GnirsCentralWavelengthConfig(
                   last.centralWavelength,
-                  // There should always be one, but fall back to the last row's.
-                  props.requirementsExposureTimeMode.getOrElse(last.exposureTimeMode),
-                  last.coadds
+                  etm,
+                  last.coadds,
+                  last.explicitReadMode.filter(_ => ReadModeColumn.isTimeAndCount(etm))
                 )
             ).tiny.compact,
             <.span(ExploreStyles.GnirsWavelengthCenter, "Add wavelength")
