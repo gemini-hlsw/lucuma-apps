@@ -382,5 +382,13 @@
     overflow: hidden;
     font-weight: bold;
     white-space: nowrap;
+
+    // Centered while it fits; a longer text keeps its start and ends in an ellipsis.
+    & > span {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 }

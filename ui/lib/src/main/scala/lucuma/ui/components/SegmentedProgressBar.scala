@@ -47,10 +47,11 @@ object SegmentedProgressBar
               SegmentedProgressBar.Section
             )(
               <.div(SegmentedProgressBar.Value, ^.width := s"${percentage(index)}%"),
-              <.div(SegmentedProgressBar.Label)(label)
+              <.div(SegmentedProgressBar.Label)(<.span(label))
             )
           .toTagMod,
-        props.label.map(<.div(SegmentedProgressBar.Label)(_))
+        // A label cut short shows whole in its tooltip.
+        props.label.map(label => <.div(SegmentedProgressBar.Label, ^.title := label)(<.span(label)))
       )
     ):
   private val Bar: Css     = Css("lucuma-segmented-progress-bar")

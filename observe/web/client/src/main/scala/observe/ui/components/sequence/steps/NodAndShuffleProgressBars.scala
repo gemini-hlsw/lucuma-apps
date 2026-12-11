@@ -78,11 +78,8 @@ object NodAndShuffleProgressBars
             stage
           ).copy(detail = position.map(at => s"Cycle ${at.cycle + 1}"))
 
-        def bars(at: Position, nodFraction: Double, label: ProgressLabel): VdomNode =
-          render(at, nodFraction, label, props.endOfCycleControls)
-
         def still(at: Position, nodFraction: Double, stage: Option[ObserveStage]): VdomNode =
-          bars(
+          render(
             at,
             nodFraction,
             label(
@@ -93,7 +90,7 @@ object NodAndShuffleProgressBars
             )
           )
 
-        (running.map(_.action), position) match
+        val progressBars: VdomNode = (running.map(_.action), position) match
           case (Some(NsAction.StageObserveStart), Some(at))    =>
             // Each nod counts down on its own, so the bars restart with it instead of running back.
             React.Fragment.withKey(s"${at.cycle}-${at.nod}")(
@@ -104,8 +101,7 @@ object NodAndShuffleProgressBars
                 props.sequenceStatus.isRunning,
                 props.isStepInterruptRequested,
                 props.isPausedInStep,
-                label,
-                bars
+                label
               )
             )
           case (Some(NsAction.StageObserveComplete), Some(at)) =>
@@ -116,11 +112,15 @@ object NodAndShuffleProgressBars
             // Between nods, while the telescope moves, the time left is shown, as in Seqexec.
             still(at, 0.0, none)
           case (_, None)                                       =>
-            bars(
+            render(
               Position(props.cycles, 0, 0),
               0.0,
               label(none, props.progress.map(_.stage))
             )
+
+        // The controls come first and so stay mounted as the bars change from nod to nod; they are
+        // drawn between the bars by the style.
+        <.div(ObserveStyles.NodAndShuffleProgress)(props.endOfCycleControls, progressBars)
     )
 
 /** The pieces of the nod and shuffle progress. */
@@ -134,13 +134,8 @@ private object NodAndShuffleProgress:
       val pendingNods: Long = (Nods.length - 1 - nod) + Nods.length.toLong * (cycles - 1 - cycle)
       TimeSpan.unsafeFromMicroseconds(nodExposure.toMicroseconds * pendingNods.max(0L))
 
-  def render(
-    at:                 Position,
-    nodFraction:        Double,
-    label:              ProgressLabel,
-    endOfCycleControls: VdomNode
-  ): VdomNode =
-    <.div(ObserveStyles.NodAndShuffleProgress)(
+  def render(at: Position, nodFraction: Double, label: ProgressLabel): VdomNode =
+    React.Fragment(
       SegmentedProgressBar(
         List.fill(at.cycles)(""),
         at.cycle,
@@ -148,7 +143,6 @@ private object NodAndShuffleProgress:
         ObserveStyles.ObservationStepProgressBar,
         label.text.some
       ),
-      endOfCycleControls,
       <.div(ObserveStyles.NodAndShuffleNodBar, ^.title := "Nods of the current cycle")(
         SegmentedProgressBar(Nods.map(_.symbol.name), at.nod, nodFraction)
       )
@@ -161,8 +155,7 @@ private object NodAndShuffleProgress:
     isRunning:                Boolean,
     isStepInterruptRequested: Boolean,
     isPausedInStep:           Boolean,
-    label:                    (Option[TimeSpan], Option[ObserveStage]) => ProgressLabel,
-    bars:                     (Position, Double, ProgressLabel) => VdomNode
+    label:                    (Option[TimeSpan], Option[ObserveStage]) => ProgressLabel
   ) extends ReactFnProps(NodProgress)
 
   object NodProgress
@@ -178,7 +171,7 @@ private object NodAndShuffleProgress:
                           !report.exists(_.stage === ObserveStage.Exposure),
                         props.isStepInterruptRequested
                       )
-        yield props.bars(
+        yield render(
           props.at,
           report.foldMap(_ => smooth.fraction),
           props.label(

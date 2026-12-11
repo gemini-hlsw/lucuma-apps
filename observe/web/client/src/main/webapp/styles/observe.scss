@@ -862,13 +862,15 @@ body {
   align-items: center;
   min-width: 0;
 
-  // As much space from the bar before as the buttons leave after them.
+  // Between the bars, with as much space from the bar before as the buttons leave after them.
   .observe-end-of-cycle-controls {
+    order: 1;
     margin-left: 0.3em;
   }
 
   // A fixed width, so that it does not shrink as the label of the whole step grows.
   .observe-nod-and-shuffle-nod-bar {
+    order: 2;
     flex: 0 0 16rem;
   }
 }
