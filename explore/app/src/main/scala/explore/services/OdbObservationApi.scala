@@ -95,16 +95,27 @@ trait OdbObservationApi[F[_]]:
     newGroupId:   Option[Group.Id],
     sequenceCopy: CloneSequenceMode
   ): F[Observation]
+
+  /** Copies `obsIds` from another program into `programId`, with their attachments. */
+  def copyObservations(
+    obsIds:       List[Observation.Id],
+    programId:    Program.Id,
+    newGroupId:   Option[Group.Id],
+    sequenceCopy: CloneSequenceMode
+  ): F[List[Observation]]
+
+  /** The Sequence Copy choices for copying `obsIds`, empty when none has a stored sequence. */
+  def sequenceCopyChoices(obsIds:  List[Observation.Id]): F[List[CloneSequenceMode]]
   def applyObservation(
     obsId:                   Observation.Id,
     onTargets:               Option[List[Target.Id]] = none,
     onConstraintSet:         Option[ConstraintSet] = none,
     onSchedulingConstraints: Option[SchedulingConstraints] = none
   ): F[Observation]
-  def deleteObservation(obsId:                Observation.Id): F[Unit]
-  def undeleteObservation(obsId:              Observation.Id): F[Unit]
-  def deleteObservations(obsIds:              List[Observation.Id]): F[Unit]
-  def undeleteObservations(obsIds:            List[Observation.Id]): F[Unit]
+  def deleteObservation(obsId:     Observation.Id): F[Unit]
+  def undeleteObservation(obsId:   Observation.Id): F[Unit]
+  def deleteObservations(obsIds:   List[Observation.Id]): F[Unit]
+  def undeleteObservations(obsIds: List[Observation.Id]): F[Unit]
 
   /**
    * @param programId

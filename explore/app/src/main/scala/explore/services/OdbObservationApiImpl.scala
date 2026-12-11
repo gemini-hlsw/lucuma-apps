@@ -19,6 +19,7 @@ import explore.model.ConfigurationRequest
 import explore.model.GuidingConfiguration
 import explore.model.MaskDesign
 import explore.model.Observation
+import explore.model.ObservationsAndGroups
 import explore.model.SchedulingConstraints
 import explore.utils.*
 import lucuma.ags.GuideStarId
@@ -337,6 +338,33 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
       .processNoDataErrors
       .map(_.cloneObservation.newObservation)
       .flatMap(hydrateObservingMode)
+
+  def copyObservations(
+    obsIds:       List[Observation.Id],
+    programId:    Program.Id,
+    newGroupId:   Option[Group.Id],
+    sequenceCopy: CloneSequenceMode
+  ): F[List[Observation]] =
+    CopyObservationsMutation[F]
+      .execute:
+        CopyObservationsInput(
+          observationIds = obsIds,
+          destinationProgramId = programId,
+          groupId = newGroupId.orIgnore,
+          copyFinderCharts = true,
+          copyMosMasks = true,
+          sequence = sequenceCopy
+        )
+      .processNoDataErrors
+      .flatMap(_.copyObservations.copies.traverse(c => hydrateObservingMode(c.newObservation)))
+
+  def sequenceCopyChoices(obsIds: List[Observation.Id]): F[List[CloneSequenceMode]] =
+    ObservationsSequenceState[F]
+      .query(obsIds.toWhereObservation)
+      .processErrors
+      .map: data =>
+        ObservationsAndGroups.mergeSequenceCopyChoices:
+          data.observations.matches.map(_.execution.sequenceCopyChoices)
 
   def applyObservation(
     obsId:                   Observation.Id,
