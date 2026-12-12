@@ -6,12 +6,13 @@ package lucuma.schemas.odb
 import clue.GraphQLSubquery
 import clue.annotation.GraphQLType
 import clue.annotation.GraphQL
-import clue.annotation.GraphQLStub
+import lucuma.core.model.sequence.gmos.GmosCcdMode
+import lucuma.odb.json.gmos.given
 import lucuma.schemas.ObservationDB
 
 @GraphQL
 @GraphQLType("GmosCcdMode")
-abstract class GmosCcdModeSubquery extends GraphQLSubquery[ObservationDB]:
+object GmosCcdModeSubquery extends GraphQLSubquery.Typed[ObservationDB, GmosCcdMode]:
   override val subquery = gql"""
         {
           xBin
@@ -21,6 +22,3 @@ abstract class GmosCcdModeSubquery extends GraphQLSubquery[ObservationDB]:
           ampReadMode
         }
       """
-
-@GraphQLStub
-object GmosCcdModeSubquery

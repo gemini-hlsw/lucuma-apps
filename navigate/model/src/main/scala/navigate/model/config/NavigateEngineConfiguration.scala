@@ -12,8 +12,6 @@ import org.http4s.implicits.uri
 import java.util.concurrent.TimeUnit
 import scala.concurrent.duration.FiniteDuration
 
-trait GpiSettings
-
 /**
  * Configuration of the Navigate Engine
  * @param odb

@@ -28,7 +28,6 @@ import lucuma.core.model.Target
 import lucuma.core.model.sequence.flamingos2.Flamingos2FpuMask
 import lucuma.core.model.sequence.gmos.GmosIfuFpu
 import lucuma.core.model.sequence.gnirs.GnirsFpu
-import lucuma.core.util.NewBoolean
 import lucuma.react.common.Css
 import lucuma.schemas.model.BasicConfiguration
 import lucuma.ui.aladin.Fov
@@ -118,66 +117,6 @@ def clipSegment(
       case (None, _)                => None
     .map: (t0, t1) =>
       (x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy)
-
-object TooltipState extends NewBoolean { inline def Open = True; inline def Closed = False }
-type TooltipState = TooltipState.Type
-
-/**
- * Path for a tooltip located above the point
- * https://medium.com/welldone-software/tooltips-using-svg-path-1bd69cc7becd
- */
-def topTooltipPath(width: Double, height: Double, offset: Double, radius: Double): String =
-  val left   = -width / 2
-  val right  = width / 2
-  val top    = -offset - height
-  val bottom = -offset
-
-  s"""M 0,0
-    L ${-offset},${bottom}
-    H ${left + radius}
-    Q ${left},${bottom} ${left},${bottom - radius}
-    V ${top + radius}
-    Q ${left},${top} ${left + radius},${top}
-    H ${right - radius}
-    Q ${right},${top} ${right},${top + radius}
-    V ${bottom - radius}
-    Q ${right},${bottom} ${right - radius},${bottom}
-    H ${offset}
-    L 0,0 z""".stripMargin
-
-/**
- * Path for a tooltip located below the point
- */
-def bottomTooltipPath(width: Double, height: Double, offset: Double, radius: Double): String =
-  val left   = -width / 2
-  val right  = width / 2
-  val bottom = offset + height
-  val top    = offset
-  s"""M 0,0
-    L ${-offset},${top}
-    H ${left + radius}
-    Q ${left},${top} ${left},${top + radius}
-    V ${bottom - radius}
-    Q ${left},${bottom} ${left + radius},${bottom}
-    H ${right - radius}
-    Q ${right},${bottom} ${right},${bottom - radius}
-    V ${top + radius}
-    Q ${right},${top} ${right - radius},${top}
-    H ${offset}
-    L 0,0 z""".stripMargin
-
-def textDomSize(textValue: String): (Double, Double) =
-  val document = org.scalajs.dom.document
-  val text     = document.createElement("span")
-  document.body.appendChild(text)
-
-  text.innerHTML = textValue;
-
-  val width  = Math.ceil(text.clientWidth)
-  val height = Math.ceil(text.clientHeight)
-
-  document.body.removeChild(text)
-  (width, height)
 
 val ScienceTargetGuideStarLabel: String = "Science Target"
 

@@ -17,7 +17,6 @@ import observe.model.Operator
 import observe.model.QueuePauseId
 import observe.model.Subsystem
 import observe.model.SubsystemEnabled
-import observe.model.enums.ObservatorySubsystem
 import observe.model.enums.QueueOrderingMode
 import observe.model.enums.RunOverride
 import observe.model.given
@@ -32,9 +31,8 @@ trait EnumeratedVar[A: Enumerated]:
   def unapply(str: String): Option[A] =
     Enumerated[A].fromTag(str)
 
-object InstrumentVar           extends EnumeratedVar[Instrument]
-object ObservatorySubsystemVar extends EnumeratedVar[ObservatorySubsystem]
-object SubsystemVar            extends EnumeratedVar[Subsystem]
+object InstrumentVar extends EnumeratedVar[Instrument]
+object SubsystemVar  extends EnumeratedVar[Subsystem]
 
 object ObsIdVar:
   def unapply(str: String): Option[Observation.Id] =
@@ -72,9 +70,6 @@ private trait BooleanBasedVar[A]:
       case _       => none
 
   def item(b: Boolean): A
-
-object BooleanVar extends BooleanBasedVar[Boolean]:
-  def item(b: Boolean) = b
 
 object BreakpointVar extends BooleanBasedVar[Breakpoint]:
   def item(b: Boolean) = if b then Breakpoint.Enabled else Breakpoint.Disabled
