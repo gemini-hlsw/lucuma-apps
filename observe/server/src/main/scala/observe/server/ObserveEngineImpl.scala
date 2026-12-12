@@ -1265,26 +1265,24 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
       executeEngine
         .offer(Event.modifyState(setObsCmd(obsId, StopGracefully)))
         .whenA(graceful) *>
-      // Told in the stream that stops the step, so the ODB cannot hear of its end first.
+      // The ODB is told before the stop, so it cannot hear of the end of the step first. The stop
+      // is its own event, to act on the state of then: a pause may end while the ODB is told.
       executeEngine.offer:
-        Event.actionStop(
-          obsId,
-          engineState =>
-            Stream.exec(
-              EngineState
-                .atSequence(obsId)
-                .andThen(SequenceData.seq)
-                .getOption(engineState)
-                .flatMap(_.loadedStep)
-                .filterNot(step => graceful && waitsForCycleEnd(step))
-                .traverse_ : step =>
-                  // A slow ODB must not hold the stop.
-                  Async[F]
-                    .timeout(services.odb.stepStop(obsId, step.id).void, 5.seconds)
-                    .handleErrorWith: e =>
-                      L.error(e)(s"Failed to tell the ODB of the stop of step ${step.id}")
-            ) ++ translator.stopExposure(obsId, graceful)(engineState)
-        )
+        Event.getState: engineState =>
+          Stream.exec(
+            EngineState
+              .atSequence(obsId)
+              .andThen(SequenceData.seq)
+              .getOption(engineState)
+              .flatMap(_.loadedStep)
+              .filterNot(step => graceful && waitsForCycleEnd(step))
+              .traverse_ : step =>
+                // A slow ODB must not hold the stop.
+                Async[F]
+                  .timeout(services.odb.stepStop(obsId, step.id).void, 5.seconds)
+                  .handleErrorWith: e =>
+                    L.error(e)(s"Failed to tell the ODB of the stop of step ${step.id}")
+          ) ++ Stream.emit(Event.actionStop(obsId, translator.stopExposure(obsId, graceful)))
 
   override def abortExposure(
     obsId:    Observation.Id,

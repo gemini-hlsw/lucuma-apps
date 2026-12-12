@@ -45,6 +45,7 @@ import observe.model.odb.ObsRecordedIds
 import observe.server.TestCommon
 
 import java.time.Instant
+import scala.concurrent.duration.*
 
 trait TestOdbProxy[F[_]] extends OdbProxy[F]:
   def outCapture: F[List[TestOdbProxy.OdbEvent]]
@@ -209,7 +210,8 @@ object TestOdbProxy {
     science:                 List[Atom[gmos.DynamicConfig.GmosNorth]] = List.empty,
     obsData:                 Option[ODBObservation] = None,
     updateStartObserve:      SequenceState => SequenceState = identity,
-    resetAcquisitionFailure: Option[Throwable] = None
+    resetAcquisitionFailure: Option[Throwable] = None,
+    stepStopDelay:           FiniteDuration = Duration.Zero
   ): F[TestOdbProxy[F]] =
     build(
       Map(
@@ -221,7 +223,8 @@ object TestOdbProxy {
       ),
       obsData,
       _.updateObs(obsId)(updateStartObserve),
-      resetAcquisitionFailure
+      resetAcquisitionFailure,
+      stepStopDelay = stepStopDelay
     )
 
   def build[F[_]: Async](
@@ -229,14 +232,16 @@ object TestOdbProxy {
     obsData:                 Option[ODBObservation] = None,
     updateStartObserve:      State => State = identity,
     resetAcquisitionFailure: Option[Throwable] = None, // When set, `resetAcquisition` fails with it
-    remainingStepsModes:     Map[Observation.Id, RemainingStepsMode] = Map.empty
+    remainingStepsModes:     Map[Observation.Id, RemainingStepsMode] = Map.empty,
+    stepStopDelay:           FiniteDuration = Duration.Zero
   ): F[TestOdbProxy[F]] =
     buildMulti(
       sequences.toList,
       obsData,
       updateStartObserve,
       resetAcquisitionFailure,
-      remainingStepsModes = remainingStepsModes
+      remainingStepsModes = remainingStepsModes,
+      stepStopDelay = stepStopDelay
     )
 
   /**
@@ -250,7 +255,8 @@ object TestOdbProxy {
     resetAcquisitionFailure: Option[Throwable] = None,
     calibrationRoles:        Map[Observation.Id, CalibrationRole] = Map.empty,
     remainingStepsModes:     Map[Observation.Id, RemainingStepsMode] = Map.empty,
-    observingModes:          Map[Observation.Id, Option[BasicConfiguration]] = Map.empty
+    observingModes:          Map[Observation.Id, Option[BasicConfiguration]] = Map.empty,
+    stepStopDelay:           FiniteDuration = Duration.Zero
   ): F[TestOdbProxy[F]] =
     Ref
       .of[F, State](State(sequences, List.empty))
@@ -441,7 +447,7 @@ object TestOdbProxy {
             addEvent(StepAbort(obsId)).as(true)
 
           override def stepStop(obsId: Observation.Id, stepId: Step.Id): F[Boolean] =
-            addEvent(StepStop(obsId)).as(true)
+            Async[F].sleep(stepStopDelay) *> addEvent(StepStop(obsId)).as(true)
 
           override def obsContinue(obsId: Observation.Id): F[Boolean] =
             addEvent(ObsContinue(obsId)).as(true)
