@@ -26,8 +26,11 @@ object HelpIcon:
     .withHooks[Props]
     .useContext(HelpContext.ctx)
     .render { (props, help) =>
-      <.span(
+      val page = (help.editUrl / help.user / help.project / "blob" / "main")
+        .addPath(props.id.value)
+      <.a(
         ^.cls :=? props.clazz.map(_.htmlClass),
+        ^.href := page.toString,
         ^.onClick ==> { (e: ReactMouseEvent) =>
           e.stopPropagationCB *> e.preventDefaultCB *> help.displayedHelp.set(props.id.some)
         },
