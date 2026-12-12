@@ -310,4 +310,9 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
         driver.awaitFinished *>
         driver.odb.outCapture.map: events =>
           assertEquals(events.count(_ == TestOdbProxy.StepStop(seqObsId1)), 1, events)
+          assert(
+            events.indexOf(TestOdbProxy.StepStop(seqObsId1)) <
+              events.indexOf(TestOdbProxy.StepEndStep(seqObsId1)),
+            events
+          )
     .void
