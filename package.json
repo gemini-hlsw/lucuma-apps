@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.26.0",
   "devDependencies": {
-    "jsdom": "31.0.1",
+    "jsdom": "31.1.0",
     "postcss-scss": "4.0.9",
     "prettier": "3.10.2",
     "stylelint": "18.2.0",
