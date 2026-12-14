@@ -4,7 +4,7 @@ object Versions {
   val cats                   = "2.13.0"
   val catsEffect             = "3.7.1"
   val catsParse              = "1.1.0"
-  val catsRetry              = "4.0.0"
+  val catsRetry              = "5.0.0"
   val catsTestkitScalaTest   = "2.1.5"
   val catsTime               = "0.6.0"
   val circe                  = "0.14.17"
