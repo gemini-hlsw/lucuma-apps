@@ -5,7 +5,7 @@ package navigate.web.server.http4s
 
 import cats.effect.Async
 import fs2.compression.Compression
-import lucuma.graphql.routes.GraphQLRoutes
+import grackle.http4s.GraphQLRoutes
 import org.http4s.HttpRoutes
 import org.http4s.dsl.Http4sDsl
 import org.http4s.server.middleware.GZip

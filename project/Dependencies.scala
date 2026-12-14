@@ -160,12 +160,9 @@ object Dependencies {
     depsJVM(
       "org.typelevel" %% "grackle-core",
       "org.typelevel" %% "grackle-generic",
-      "org.typelevel" %% "grackle-circe"
+      "org.typelevel" %% "grackle-circe",
+      "org.typelevel" %% "grackle-http4s"
     )(grackle)
-  )
-
-  val GraphQLRoutes = Def.setting(
-    depsJVM("edu.gemini" %% "lucuma-graphql-routes")(graphQLRoutes)
   )
 
   val Http4sCirce = Def.setting(
