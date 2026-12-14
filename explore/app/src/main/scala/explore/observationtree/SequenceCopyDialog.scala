@@ -22,8 +22,13 @@ import lucuma.ui.primereact.*
 /** A group to duplicate with the choices it had when Duplicate was pressed. */
 case class GroupSequenceCopy(group: Group, choices: List[CloneSequenceMode])
 
-/** Observations from another program to copy, with the choices they had when pasted. */
-case class ObsSequenceCopy(obsIds: ObsIdSet, choices: List[CloneSequenceMode])
+/** Observations from another program to copy, with the choices and target they had when pasted. */
+case class ObsSequenceCopy(
+  obsIds:     ObsIdSet,
+  choices:    List[CloneSequenceMode],
+  groupId:    Option[Group.Id],
+  afterObsId: Option[Observation.Id]
+)
 
 /**
  * Asks what a Duplicate of `obs`, or of `groupCopy` when given, or a Copy of `obsCopy` when given,
@@ -51,11 +56,13 @@ case class SequenceCopyDialog(
 
   val message: String =
     (groupCopy, obsCopy) match
-      case (Some(gc), _) =>
+      case (Some(gc), _)                                 =>
         s"Observations in ${groupLabel(gc.group)} have stored sequences. Duplicate with:"
-      case (_, Some(oc)) =>
+      case (_, Some(oc)) if oc.obsIds.idSet.length === 1 =>
+        s"${oc.obsIds.idSet.head} has a stored sequence. Copy with:"
+      case (_, Some(oc))                                 =>
         s"Some of ${oc.obsIds.idSet.mkString_(", ")} have stored sequences. Copy with:"
-      case _             => s"${obs.foldMap(_.displayLabel)} has a stored sequence. Duplicate with:"
+      case _                                             => s"${obs.foldMap(_.displayLabel)} has a stored sequence. Duplicate with:"
 
 object SequenceCopyDialog
     extends ReactFnComponent[SequenceCopyDialog](props =>

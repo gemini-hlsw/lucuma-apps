@@ -28,7 +28,7 @@ trait ObsGroupHelper:
 
   /** The focused observation, unless it sits in a group that pasted observations don't go into. */
   def pasteAfterObsId: Option[Observation.Id] =
-    focusedObsId.filter(id => observations.get.get(id).flatMap(_.groupId) === resolvedActiveGroupId)
+    focusedObsId.filter(id => observations.get.get(id).exists(_.groupId === resolvedActiveGroupId))
 
 object ObsGroupHelper:
   // If it's an observation calibration group, switch to its parent group.

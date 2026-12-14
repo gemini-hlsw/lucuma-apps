@@ -40,6 +40,7 @@ import lucuma.react.common.*
 import lucuma.react.hotkeys.*
 import lucuma.react.hotkeys.hooks.*
 import lucuma.react.primereact.Button
+import lucuma.react.primereact.Message
 import lucuma.react.resizeDetector.*
 import lucuma.react.resizeDetector.hooks.*
 import lucuma.ui.primereact.*
@@ -89,6 +90,8 @@ case class ObsTabContents(
 }
 
 object ObsTabContents extends TwoPanels:
+  private val MaxObsPerCopy: Int = 100 // copyObservations refuses more
+
   private type Props = ObsTabContents
 
   private def flattenScreenOrder(
@@ -183,10 +186,22 @@ object ObsTabContents extends TwoPanels:
                                           ).withToastDuring(
                                             s"Duplicating obs ${obsIdSet.idSet.mkString_(", ")}"
                                           )
+                                        case LocalClipboard.CopiedObservations(_, obsIdSet)
+                                            if obsIdSet.idSet.length > MaxObsPerCopy =>
+                                          ToastCtx[IO].showToast(
+                                            s"At most $MaxObsPerCopy observations can be copied to another program at once",
+                                            Message.Severity.Warning
+                                          )
                                         case LocalClipboard.CopiedObservations(_, obsIdSet) =>
                                           val obsIds = obsIdSet.idSet.toList
                                           ctx.odbApi
                                             .sequenceCopyChoices(obsIds)
+                                            .onError(e =>
+                                              ToastCtx[IO].showToast(
+                                                s"Could not read the sequences to copy: ${e.getMessage}",
+                                                Message.Severity.Error
+                                              )
+                                            )
                                             .flatMap: choices =>
                                               if choices.isEmpty then
                                                 copyObs(
@@ -199,7 +214,12 @@ object ObsTabContents extends TwoPanels:
                                                 )
                                               else
                                                 copying.async.set(
-                                                  ObsSequenceCopy(obsIdSet, choices).some
+                                                  ObsSequenceCopy(
+                                                    obsIdSet,
+                                                    choices,
+                                                    resolvedActiveGroupId,
+                                                    pasteAfterObsId
+                                                  ).some
                                                 )
                                         case _                                              => IO.unit
                                       .runAsync
@@ -430,8 +450,8 @@ object ObsTabContents extends TwoPanels:
                   copyObs(
                     props.programId,
                     oc.obsIds.idSet.toList,
-                    props.resolvedActiveGroupId,
-                    props.pasteAfterObsId,
+                    oc.groupId,
+                    oc.afterObsId,
                     props.observations,
                     mode
                   ).runAsync,

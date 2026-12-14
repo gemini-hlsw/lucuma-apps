@@ -5,6 +5,7 @@ package explore.services
 
 import cats.effect.Async
 import cats.effect.Resource
+import cats.effect.syntax.all.*
 import cats.implicits.*
 import clue.StreamingClient
 import clue.data.*
@@ -358,7 +359,11 @@ trait OdbObservationApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]
           sequence = sequenceCopy
         )
       .processNoDataErrors
-      .flatMap(_.copyObservations.copies.traverse(c => hydrateObservingMode(c.newObservation)))
+      .flatMap:
+        _.copyObservations.copies
+          .map(_.newObservation)
+          // The copies are already committed: a failed hydration must not hide them.
+          .parTraverseN(8)(obs => hydrateObservingMode(obs).handleError(_ => obs))
 
   def sequenceCopyChoices(obsIds: List[Observation.Id]): F[List[CloneSequenceMode]] =
     ObservationsSequenceState[F]
