@@ -139,6 +139,7 @@ object NavigateCommand {
   case object M1Unpark                                                       extends NavigateCommand
   case object M1ZeroFigure                                                   extends NavigateCommand
   case object AltairPark                                                     extends NavigateCommand
+  case object AltairUnpark                                                   extends NavigateCommand
   case object McsPark                                                        extends NavigateCommand
   case object MountUnwrap                                                    extends NavigateCommand
   case object Odgw1Park                                                      extends NavigateCommand

@@ -961,6 +961,7 @@ type Mutation {
   oiwfsProbeTracking(config: ProbeTrackingInput!): OperationOutcome!
   altairFollow(enable: Boolean!): OperationOutcome!
   altairPark: OperationOutcome!
+  altairUnpark: OperationOutcome!
   oiwfsPark: OperationOutcome!
   oiwfsFollow(enable: Boolean!): OperationOutcome!
   oiwfsObserve(period: TimeSpanInput!): OperationOutcome!

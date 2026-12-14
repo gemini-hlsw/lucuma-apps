@@ -133,6 +133,7 @@ trait NavigateEngine[F[_]] {
   def oiwfsPark: F[CommandResult]
   def altairFollow(enable:                           Boolean): F[CommandResult]
   def altairPark: F[CommandResult]
+  def altairUnpark: F[CommandResult]
   def oiwfsFollow(enable:                            Boolean): F[CommandResult]
   def enableGuide(config:                            TelescopeGuideConfig): F[CommandResult]
   def disableGuide: F[CommandResult]
@@ -495,6 +496,12 @@ object NavigateEngine {
       engine,
       AltairPark,
       altairOnlyAtGn(services.tcsNorth.altairPark)
+    )
+
+    override def altairUnpark: F[CommandResult] = simpleCommand(
+      engine,
+      AltairUnpark,
+      altairOnlyAtGn(services.tcsNorth.altairUnpark)
     )
 
     override def oiwfsPark: F[CommandResult] = simpleCommand(

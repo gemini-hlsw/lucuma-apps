@@ -106,6 +106,12 @@ object AltairEpicsSystem {
      */
     def calibrationSourceOff: VerifiedEpics[F, F, ApplyCommandResult]
 
+    /**
+     * Turn on the voltage of the deformable mirror. As in TCC, the CAD record is marked and then
+     * started, and, like the beam splitter, it has no completion status.
+     */
+    def deformableMirrorVoltageOn: VerifiedEpics[F, F, ApplyCommandResult]
+
     /** Move the neutral density filter of the natural guide star wavefront sensor */
     def ngsNdFilter(
       position: AltairNdFilter,
@@ -216,6 +222,13 @@ object AltairEpicsSystem {
         writeCadParam(ch.telltale, ch.calSourceDemand)("OFF") *>
           writeCadParam(ch.telltale, ch.calSourceMode)(CalSourceMode) *>
           writeChannel(ch.telltale, ch.calSourceDir)(CadDirective.START.pure[F]) *>
+          VerifiedEpics.liftF(
+            Temporal[F].sleep(OiwfsEpicsSystem.commandWaitTime).as(ApplyCommandResult.Completed)
+          )
+
+      override def deformableMirrorVoltageOn: VerifiedEpics[F, F, ApplyCommandResult] =
+        writeChannel(ch.telltale, ch.dmVoltDir)(CadDirective.MARK.pure[F]) *>
+          writeChannel(ch.telltale, ch.dmVoltDir)(CadDirective.START.pure[F]) *>
           VerifiedEpics.liftF(
             Temporal[F].sleep(OiwfsEpicsSystem.commandWaitTime).as(ApplyCommandResult.Completed)
           )

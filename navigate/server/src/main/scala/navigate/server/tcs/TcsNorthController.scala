@@ -16,4 +16,7 @@ trait TcsNorthController[F[_]] extends TcsBaseController[F] {
   /** Park Altair */
   def altairPark: F[ApplyCommandResult]
 
+  /** Unpark Altair: turn on the deformable mirror and open the shutters */
+  def altairUnpark: F[ApplyCommandResult]
+
 }

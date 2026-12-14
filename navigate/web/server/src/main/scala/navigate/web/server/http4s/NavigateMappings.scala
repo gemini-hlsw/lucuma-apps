@@ -223,6 +223,7 @@ class NavigateMappings[F[_]: Sync](
     ),
     command("altairFollow", arg("enable", BooleanBinding))(server.altairFollow),
     command("altairPark")(server.altairPark),
+    command("altairUnpark")(server.altairUnpark),
     command("oiwfsPark")(server.oiwfsPark),
     command("oiwfsFollow", arg("enable", BooleanBinding))(server.oiwfsFollow),
     command("oiwfsObserve", arg("period", TimeSpanInput.Binding))(server.oiwfsObserve),

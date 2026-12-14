@@ -27,6 +27,7 @@ case class AltairChannels[F[_]](
   calSourceDemand:   Channel[F, String],
   calSourceMode:     Channel[F, String],
   calSourceDir:      Channel[F, CadDirective],
+  dmVoltDir:         Channel[F, CadDirective],
   ngsNdFilterParams: AltairChannels.NdFilterParamChannels[F],
   lgsNdFilterParams: AltairChannels.NdFilterParamChannels[F],
   useLwfs:           Channel[F, String],
@@ -54,6 +55,9 @@ object AltairChannels {
 
   // Name of the calibration source CAD record, relative to the Altair top
   val CalSourceRecord: String = "selectCalMode"
+
+  // Name of the deformable mirror voltage CAD record, relative to the Altair top
+  val DmVoltRecord: String = "dmVolt"
 
   // Names of the ND filter assemblyControl records, relative to the Altair top
   val NgsNdFilterRecord: String = "cc:ngsNDfiltAssembly"
@@ -87,6 +91,7 @@ object AltairChannels {
     csa <- service.getChannel[String](top, s"$CalSourceRecord.A")
     csm <- service.getChannel[String](top, s"$CalSourceRecord.MODE")
     csd <- service.getChannel[CadDirective](top, s"$CalSourceRecord.DIR")
+    dmd <- service.getChannel[CadDirective](top, s"$DmVoltRecord.DIR")
     ngs <- NdFilterParamChannels.build(service, top, NgsNdFilterRecord)
     lgs <- NdFilterParamChannels.build(service, top, LgsNdFilterRecord)
     ul  <- service.getChannel[String](top, s"$UseLwfsRecord.VALA")
@@ -108,6 +113,7 @@ object AltairChannels {
                          csa,
                          csm,
                          csd,
+                         dmd,
                          ngs,
                          lgs,
                          ul,

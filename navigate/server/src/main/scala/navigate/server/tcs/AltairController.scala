@@ -76,6 +76,13 @@ trait AltairController[F[_]] {
   def park: F[ApplyCommandResult]
 
   /**
+   * Unpark Altair, as TCC does: turn on the voltage of the deformable mirror and open the entrance
+   * and exit shutters. It does not depend on the Altair mode, and it can be called when Altair is
+   * parked and has not been configured.
+   */
+  def unpark: F[ApplyCommandResult]
+
+  /**
    * Put the target filter back as the Altair configuration needs it, after a sky exposure disabled
    * it. Nothing is done if Altair is not in use, or if it has not been configured since Navigate
    * started and the mode is not known.
@@ -379,6 +386,15 @@ object AltairController {
             case mode           =>
               fail(s"Parking Altair is not supported yet in mode $mode")
           }
+
+        override def unpark: F[ApplyCommandResult] =
+          sys.commands.deformableMirrorVoltageOn.verifiedRun(ConnectionTimeout) *>
+            tcs
+              .startCommand(tcsTimeout)
+              .aoConfigCommand
+              .openShutters
+              .post
+              .verifiedRun(ConnectionTimeout)
       }
     }
 
