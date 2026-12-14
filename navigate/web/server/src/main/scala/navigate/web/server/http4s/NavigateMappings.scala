@@ -238,7 +238,9 @@ class NavigateMappings[F[_]: Sync](
     command("acNdFilter", arg("ndFilter", AcNdFilterBinding))(server.acNdFilter),
     command("acWindowSize", arg("size", AcWindowInput.Binding))(server.acWindowSize),
     // Guiding
-    command("guideEnable", arg("config", GuideConfigurationInput.Binding))(server.enableGuide),
+    command("guideEnable", arg("config", GuideConfigurationInput.Binding))((guide, altair) =>
+      server.enableGuide(guide, altair)
+    ),
     command("guideDisable")(server.disableGuide),
     command("wfsSky", args("wfs", GuideProbeBinding, "period", TimeSpanInput.Binding))(
       (wfs, period) => server.wfsSky(wfs, period)

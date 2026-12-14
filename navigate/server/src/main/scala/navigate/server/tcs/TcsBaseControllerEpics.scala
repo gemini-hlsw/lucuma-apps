@@ -47,6 +47,7 @@ import navigate.epics.VerifiedEpics.*
 import navigate.epics.given
 import navigate.model.AcMechsState
 import navigate.model.AcWindow
+import navigate.model.AltairGuideConfig
 import navigate.model.AutoparkAowfs
 import navigate.model.AutoparkGems
 import navigate.model.AutoparkOiwfs
@@ -941,7 +942,22 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   }
 
-  override def enableGuide(config: TelescopeGuideConfig): F[ApplyCommandResult] = {
+  /**
+   * Enable what Altair needs before the guide loops of the telescope. There is no Altair at GS, so
+   * by default nothing is done.
+   */
+  protected def enableAltairGuide(@unused altair: AltairGuideConfig): F[Unit] = ().pure[F]
+
+  /**
+   * Start the Altair loops that go after the guide loops of the telescope. There is no Altair at
+   * GS, so by default nothing is done.
+   */
+  protected def startAltairGuideLoops(@unused altair: AltairGuideConfig): F[Unit] = ().pure[F]
+
+  override def enableGuide(
+    config: TelescopeGuideConfig,
+    altair: Option[AltairGuideConfig]
+  ): F[ApplyCommandResult] = {
     val gains =
       if (config.dayTimeMode.exists(_ === true))
         dayTimeGains
@@ -979,7 +995,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
       case x @ M2GuideConfig.M2GuideOn(_, _) => enableM2Guide(x)
     }
 
-    (gains *>
+    altair.traverse_(enableAltairGuide) *> (gains *>
       m1 *>
       m2 *>
       sys.tcsEpics
@@ -1016,7 +1032,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
             .getOrElse(
               ApplyCommandResult.Completed.pure[F]
             )
-      }
+      } <* altair.traverse_(startAltairGuideLoops)
   }
 
   override def disableGuide: F[ApplyCommandResult] = sys.tcsEpics

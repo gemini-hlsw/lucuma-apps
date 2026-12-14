@@ -18,6 +18,7 @@ import navigate.epics.VerifiedEpics
 import navigate.epics.VerifiedEpics.*
 import navigate.epics.given
 import navigate.model.AltairConfig
+import navigate.model.AltairGuideConfig
 import navigate.model.MechSystemState
 import navigate.model.Target
 import navigate.model.TcsConfig
@@ -118,6 +119,12 @@ class TcsNorthControllerEpics[F[_]: {Async, Parallel, Logger}](
     altairController.configure(config.altair)
 
   override protected def restoreTargetFilter: F[Unit] = altairController.restoreTargetFilter
+
+  override protected def enableAltairGuide(altair: AltairGuideConfig): F[Unit] =
+    altairController.enableGuide(altair)
+
+  override protected def startAltairGuideLoops(altair: AltairGuideConfig): F[Unit] =
+    altairController.startGuideLoops(altair)
 
   override protected def awaitAltairMatrix: F[Unit] = altairController.awaitControlMatrix
 

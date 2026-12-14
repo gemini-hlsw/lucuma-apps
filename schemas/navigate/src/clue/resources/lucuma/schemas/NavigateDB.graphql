@@ -621,11 +621,15 @@ enum TipTiltSource {
   PWFS1
   PWFS2
   OIWFS
+  "Altair"
+  GAOS
 }
 enum M1CorrectionSource {
   PWFS1
   PWFS2
   OIWFS
+  "Altair"
+  GAOS
 }
 type GuideConfigurationState {
   "M2 Tip-Tilt correction sources. An empty array means no corrections"
@@ -660,6 +664,69 @@ input GuideConfigurationInput {
   daytimeMode: Boolean!
   "Probe names to be used for guiding"
   probeGuide: ProbeGuideInput
+  """
+  Altair parameters, with the same meaning as in the Altair panel of TCC. They are applied
+  whether or not GAOS is a source of M2 or M1, so Altair can be started first and its corrections
+  sent to M2 or M1 in a later step. If they are not given, Altair is left untouched.
+  """
+  altair: AltairGuideInput
+}
+"""
+Parameters to guide with Altair. Which of `ngs` and `lgs` can be given depends on the mode, and
+the mode must be the one Altair was configured with. Only the natural guide star mode is applied
+for now, the other parameters are accepted and ignored with a warning in the log.
+"""
+input AltairGuideInput {
+  "Close the Altair loop, so its corrections are applied"
+  correct: Boolean!
+  "Altair mode these parameters are for"
+  mode: AltairMode!
+  "Parameters for the natural guide star mode. They are optional, and only valid in that mode"
+  ngs: AltairNgsGuideInput
+  "Parameters for the laser guide star mode. They are required, and only valid in that mode"
+  lgs: AltairLgsGuideInput
+  """
+  Parameters for the laser guide star mode with PWFS1. They are required, and only valid in that
+  mode
+  """
+  lgsP1: AltairLgsP1GuideInput
+}
+"Altair parameters for the natural guide star mode"
+input AltairNgsGuideInput {
+  "Blend the OIWFS with Altair"
+  oiBlend: Boolean! = false
+}
+"Altair parameters for the laser guide star mode"
+input AltairLgsGuideInput {
+  "The tip/tilt guide star sensor (STRAP) is integrating. If it is not defined it is not used"
+  ttgs: AltairTtgsGuideInput
+  "The focus sensor (SFO) is integrating. If it is not defined it is not used"
+  sfo: AltairSfoGuideInput
+}
+"Altair parameters for the laser guide star mode with PWFS1. STRAP and SFO are not used"
+input AltairLgsP1GuideInput {
+  """
+  Use PWFS1 as the source of tip/tilt and focus. It can be left disabled at first, to check the
+  flux in the sensors with only the high order corrections, and enabled later.
+  """
+  p1TipTiltFocus: Boolean!
+}
+"Tip/tilt guide star sensor (STRAP). Using it includes closing its tip/tilt loop"
+input AltairTtgsGuideInput {
+  """
+  Magnitude of the tip/tilt guide star, between 10 and 19 in steps of 0.5. The exposure time, the
+  gain and the flux mode of STRAP are taken from it, as TCC does. If it is not given, it is
+  derived from the magnitude of the Altair guide star.
+  """
+  magnitude: Float
+}
+"Focus sensor (SFO). Using it includes closing its focus loop"
+input AltairSfoGuideInput {
+  """
+  Exposure time of the focus sensor, 1, 2, 5, 10, 20 or 50 ms. If it is not given, it is the same
+  as the exposure time of STRAP, as TCC does.
+  """
+  exposure: TimeSpanInput
 }
 input ProbeGuideInput {
   from: GuideProbe

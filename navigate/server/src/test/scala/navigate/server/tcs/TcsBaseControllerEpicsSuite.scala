@@ -1398,7 +1398,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     for {
       (st, ctr) <- createController()
       _         <- setWfsTrackingState(st.tcs, Focus[State](_.oiwfsTrackingState))
-      _         <- ctr.enableGuide(guideConfig(TipTiltSource.OIWFS, M1Source.OIWFS))
+      _         <- ctr.enableGuide(guideConfig(TipTiltSource.OIWFS, M1Source.OIWFS), none)
       r1        <- st.tcs.get
       p1_1      <- st.p1.get
       p2_1      <- st.p2.get
@@ -1423,7 +1423,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     for {
       (st, ctr) <- createController(Site.GS)
       _         <- setWfsTrackingState(st.tcs, Focus[State](_.oiwfsTrackingState))
-      _         <- ctr.enableGuide(guideCfg)
+      _         <- ctr.enableGuide(guideCfg, none)
       r1        <- st.tcs.get
       p1_1      <- st.p1.get
       p2_1      <- st.p2.get
@@ -1467,7 +1467,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     for {
       (st, ctr) <- createController(Site.GN)
       _         <- setWfsTrackingState(st.tcs, Focus[State](_.oiwfsTrackingState))
-      _         <- ctr.enableGuide(guideCfg)
+      _         <- ctr.enableGuide(guideCfg, none)
       r1        <- st.tcs.get
       p1_1      <- st.p1.get
       p2_1      <- st.p2.get
@@ -1508,7 +1508,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
   )(using Dispatcher[IO]): IO[Unit] = for {
     (st, ctr) <- createController()
     _         <- setWfsTrackingState(st.tcs, l)
-    _         <- ctr.enableGuide(guideConfig(m2Source, m1Source))
+    _         <- ctr.enableGuide(guideConfig(m2Source, m1Source), none)
     r1        <- st.tcs.get
     _         <- ctr.disableGuide
     r2        <- st.tcs.get
@@ -1536,7 +1536,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
 
     for {
       (st, ctr) <- createController()
-      _         <- ctr.enableGuide(guideCfg)
+      _         <- ctr.enableGuide(guideCfg, none)
       r1        <- st.tcs.get
     } yield {
       assert(r1.probeGuideMode.state.connected)
@@ -1556,7 +1556,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
 
     for {
       (st, ctr) <- createController()
-      _         <- ctr.enableGuide(guideCfg)
+      _         <- ctr.enableGuide(guideCfg, none)
       r1        <- st.tcs.get
     } yield {
       assert(r1.probeGuideMode.state.connected)
@@ -1899,7 +1899,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       _         <- obsCmdL.get(ctr)(testExpTime)
       r00       <- st.tcs.get
       s00       <- z2m2L.get(st)
-      _         <- ctr.enableGuide(guideCfg)
+      _         <- ctr.enableGuide(guideCfg, none)
       r01       <- st.tcs.get
       s01       <- z2m2L.get(st)
       _         <- st.tcs.update(_.focus(_.guideStatus).replace(guideCfgState))
@@ -1910,7 +1910,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       r03       <- st.tcs.get
       s03       <- z2m2L.get(st)
       _         <- st.tcs.update(_.focus(_.guideStatus).replace(defaultGuideState))
-      _         <- ctr.enableGuide(guideCfg)
+      _         <- ctr.enableGuide(guideCfg, none)
       r10       <- st.tcs.get
       s10       <- z2m2L.get(st)
       _         <- st.tcs.update(_.focus(_.guideStatus).replace(guideCfgState))
@@ -2015,7 +2015,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       s0        <- z2m2L.get(st)
       // The WFS is now running, and guiding starts with it using the same settings
       _         <- st.tcs.update(_.focus(_.guideStatus).replace(guideCfgState))
-      _         <- ctr.enableGuide(guideCfg)
+      _         <- ctr.enableGuide(guideCfg, none)
       r1        <- st.tcs.get
       s1        <- z2m2L.get(st)
       _         <- ctr.disableGuide

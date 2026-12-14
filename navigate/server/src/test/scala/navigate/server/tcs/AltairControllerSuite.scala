@@ -11,9 +11,14 @@ import cats.syntax.all.*
 import lucuma.core.enums.AltairMode
 import lucuma.core.enums.AltairNdFilter
 import lucuma.core.enums.FieldLens
+import lucuma.core.util.TimeSpan
 import monocle.syntax.all.focus
 import munit.CatsEffectSuite
 import navigate.model.AltairConfig
+import navigate.model.AltairGuideConfig
+import navigate.model.AltairGuideMode
+import navigate.model.AltairSfoGuideConfig
+import navigate.model.AltairTtgsGuideConfig
 import navigate.server.acm.CadDirective
 import navigate.server.acm.CarState
 import org.typelevel.log4cats.Logger
@@ -176,6 +181,75 @@ class AltairControllerSuite extends CatsEffectSuite {
       _ <- ao.update(_.copy(matrixPrepState = CarState.ERROR))
       _ <- ctrl.configure(none)
       _ <- ctrl.awaitControlMatrix
+    } yield ()
+  }
+
+  private val ngsGuide: AltairGuideConfig =
+    AltairGuideConfig(true, AltairGuideMode.Ngs(false))
+
+  private val lgsGuide: AltairGuideConfig =
+    AltairGuideConfig(
+      true,
+      AltairGuideMode.Lgs(
+        AltairTtgsGuideConfig(15.5.some).some,
+        AltairSfoGuideConfig(TimeSpan.unsafeFromMicroseconds(2000).some).some
+      )
+    )
+
+  private val lgsDerivedGuide: AltairGuideConfig =
+    AltairGuideConfig(
+      true,
+      AltairGuideMode.Lgs(AltairTtgsGuideConfig(none).some, AltairSfoGuideConfig(none).some)
+    )
+
+  private val lgsP1Guide: AltairGuideConfig =
+    AltairGuideConfig(true, AltairGuideMode.LgsP1(true))
+
+  altairTest("Enabling the guide fails if Altair has not been configured") { (ctrl, _, _) =>
+    assertRejected(ctrl.enableGuide(ngsGuide))
+  }
+
+  altairTest("Enabling the guide in NGS mode accepts the NGS parameters") { (ctrl, _, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      _ <- ctrl.enableGuide(ngsGuide)
+      _ <- ctrl.startGuideLoops(ngsGuide)
+    } yield ()
+  }
+
+  altairTest("Enabling the guide in LGS mode accepts the LGS parameters") { (ctrl, _, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Lgs).some)
+      _ <- ctrl.enableGuide(lgsGuide)
+      _ <- ctrl.startGuideLoops(lgsGuide)
+    } yield ()
+  }
+
+  altairTest("Enabling the guide in LGS mode derives what is left out from the guide star") {
+    (ctrl, _, _) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.Lgs).some)
+        _ <- ctrl.enableGuide(lgsDerivedGuide)
+        _ <- ctrl.startGuideLoops(lgsDerivedGuide)
+      } yield ()
+  }
+
+  altairTest("Enabling the guide in LGS with P1 mode accepts the LGS with P1 parameters") {
+    (ctrl, _, _) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.LgsP1).some)
+        _ <- ctrl.enableGuide(lgsP1Guide)
+        _ <- ctrl.startGuideLoops(lgsP1Guide)
+      } yield ()
+  }
+
+  altairTest("The guide parameters must be for the configured Altair mode") { (ctrl, _, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      _ <- assertRejected(ctrl.enableGuide(lgsGuide))
+      _ <- assertRejected(ctrl.startGuideLoops(lgsP1Guide))
+      _ <- ctrl.configure(config(AltairMode.Lgs).some)
+      _ <- assertRejected(ctrl.enableGuide(ngsGuide))
     } yield ()
   }
 
