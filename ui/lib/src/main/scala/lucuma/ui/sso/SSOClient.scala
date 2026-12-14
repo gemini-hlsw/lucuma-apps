@@ -7,6 +7,7 @@ import cats.Applicative
 import cats.effect.*
 import cats.effect.std.Random
 import cats.implicits.*
+import cats.retry.*
 import eu.timepit.refined.*
 import eu.timepit.refined.collection.NonEmpty
 import io.circe.Decoder
@@ -20,7 +21,6 @@ import org.http4s.dom.FetchClientBuilder
 import org.scalajs.dom.RequestCredentials
 import org.scalajs.dom.window
 import org.typelevel.log4cats.Logger
-import retry.*
 
 import java.time.Instant
 import java.util as ju

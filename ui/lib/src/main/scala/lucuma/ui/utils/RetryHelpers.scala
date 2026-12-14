@@ -5,10 +5,10 @@ package lucuma.ui.utils
 
 import cats.Applicative
 import cats.effect.std.Random
+import cats.retry.*
+import cats.retry.RetryDetails.*
+import cats.retry.RetryPolicies.*
 import org.typelevel.log4cats.Logger
-import retry.*
-import retry.RetryDetails.*
-import retry.RetryPolicies.*
 
 import java.util as ju
 import scala.concurrent.duration.*

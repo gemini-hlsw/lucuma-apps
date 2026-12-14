@@ -8,6 +8,7 @@ import cats.effect.Ref
 import cats.effect.Resource
 import cats.effect.std.Dispatcher
 import cats.effect.std.Semaphore
+import cats.retry.*
 import cats.syntax.all.*
 import clue.PersistentClientStatus
 import clue.data.syntax.*
@@ -90,7 +91,6 @@ import org.typelevel.otel4s.Attributes
 import org.typelevel.otel4s.context.ContextManager
 import org.typelevel.otel4s.trace.Tracer
 import org.typelevel.otel4s.trace.TracerProvider
-import retry.*
 import typings.loglevel.mod.LogLevelDesc
 
 import java.time.Instant

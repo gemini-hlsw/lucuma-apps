@@ -51,7 +51,7 @@ object Dependencies {
   )
 
   val CatsRetry = Def.setting(
-    deps("com.github.cb372" %%% "cats-retry")(catsRetry)
+    deps("org.typelevel" %%% "cats-retry")(catsRetry)
   )
 
   val CatsTestkitScalaTest = Def.setting(
