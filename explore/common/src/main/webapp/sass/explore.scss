@@ -4088,6 +4088,10 @@ $help-title-height: 40px;
     text-shadow: none;
     color: black;
   }
+
+  .markdown-body a {
+    text-decoration: underline;
+  }
 }
 
 // make it wider on smaller screens

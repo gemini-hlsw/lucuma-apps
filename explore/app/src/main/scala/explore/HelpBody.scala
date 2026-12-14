@@ -96,28 +96,30 @@ object HelpBody:
             ).mini.compact
           )
         ),
-        <.div(ExploreStyles.HelpBody, ExploreStyles.HelpMarkdownBody, themeAttr := "light")(
-          state.get match
-            case Pot.Ready(a)                                 =>
-              ReactMarkdown(
-                content = a,
-                imageConv,
-                remarkPlugins = List(RemarkPlugin.RemarkMath, RemarkPlugin.RemarkGFM),
-                rehypePlugins = List(RehypePlugin.RehypeExternalLinks, RehypePlugin.RehypeKatex)
-              )
-            case Pot.Pending                                  =>
-              "Loading..."
-            case Pot.Error(o) if o.getMessage.contains("404") =>
-              <.div(
-                "Not found",
-                TagMod.when(props.userVault.isStaffOrAdmin)(
-                  React.Fragment(
-                    ", maybe you want to create it ",
-                    <.a(^.href := props.newPage.toString(), ^.target := "_blank", Icons.Edit)
+        <.div(ExploreStyles.HelpBody, themeAttr := "light")(
+          <.div(ExploreStyles.HelpMarkdownBody)(
+            state.get match
+              case Pot.Ready(a)                                 =>
+                ReactMarkdown(
+                  content = a,
+                  imageConv,
+                  remarkPlugins = List(RemarkPlugin.RemarkMath, RemarkPlugin.RemarkGFM),
+                  rehypePlugins = List(RehypePlugin.RehypeExternalLinks, RehypePlugin.RehypeKatex)
+                )
+              case Pot.Pending                                  =>
+                "Loading..."
+              case Pot.Error(o) if o.getMessage.contains("404") =>
+                <.div(
+                  "Not found",
+                  TagMod.when(props.userVault.isStaffOrAdmin)(
+                    React.Fragment(
+                      ", maybe you want to create it ",
+                      <.a(^.href := props.newPage.toString(), ^.target := "_blank", Icons.Edit)
+                    )
                   )
                 )
-              )
-            case Pot.Error(_)                                 =>
-              "We encountered an error trying to read the help file"
+              case Pot.Error(_)                                 =>
+                "We encountered an error trying to read the help file"
+          )
         )
       )
