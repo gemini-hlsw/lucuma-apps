@@ -30,6 +30,7 @@ import explore.syntax.ui.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.extra.router.SetRouteVia
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.core.enums.CloneSequenceMode
 import lucuma.core.enums.ProgramType
 import lucuma.core.model.Group
 import lucuma.core.model.Program
@@ -39,6 +40,7 @@ import lucuma.react.common.*
 import lucuma.react.hotkeys.*
 import lucuma.react.hotkeys.hooks.*
 import lucuma.react.primereact.Button
+import lucuma.react.primereact.Message
 import lucuma.react.resizeDetector.*
 import lucuma.react.resizeDetector.hooks.*
 import lucuma.ui.primereact.*
@@ -50,6 +52,9 @@ import lucuma.ui.undo.UndoSetter
 import lucuma.ui.undo.Undoer
 import monocle.Iso
 import monocle.Optional
+import org.scalajs.dom
+
+import scala.scalajs.js
 
 case class ObsTabContents(
   vault:            Option[UserVault],
@@ -81,9 +86,12 @@ case class ObsTabContents(
   // XXX Workaround for what seems to be a Scala 3.8.2 bug where `ObsGroupHelper` members cannot be otherwise
   // accessed from within the component definition below.
   override val resolvedActiveGroupId: Option[Group.Id]                   = super.resolvedActiveGroupId
+  override val pasteAfterObsId: Option[Observation.Id]                   = super.pasteAfterObsId
 }
 
 object ObsTabContents extends TwoPanels:
+  private val MaxObsPerCopy: Int = 100 // copyObservations refuses more
+
   private type Props = ObsTabContents
 
   private def flattenScreenOrder(
@@ -126,13 +134,23 @@ object ObsTabContents extends TwoPanels:
                                       case (None, SelectedPanel.Editor) => twoPanelState.set(SelectedPanel.Summary)
                                       case _                            => Callback.empty
         resize                 <- useResizeDetector
-        shadowClipboardObs     <- useState(none[ObsIdSet])
-        _                      <- useEffectWithDeps(props.programId): programId =>
-                                    ExploreClipboard.get.flatMap:
-                                      case LocalClipboard.CopiedObservations(pid, idSet) if pid === programId =>
-                                        shadowClipboardObs.setStateAsync(idSet.some)
-                                      case _                                                                  =>
-                                        shadowClipboardObs.setStateAsync(none)
+        shadowClipboardObs     <- useState(none[(Program.Id, ObsIdSet)])
+        _                      <- useEffectOnMount:
+                                    val syncClipboard: Callback                 =
+                                      ExploreClipboard.get
+                                        .flatMap:
+                                          case LocalClipboard.CopiedObservations(pid, idSet) =>
+                                            shadowClipboardObs.setStateAsync((pid, idSet).some)
+                                          case _                                             =>
+                                            shadowClipboardObs.setStateAsync(none)
+                                        .runAsync
+                                    // A copy in another tab reaches this one as a `storage` event.
+                                    val listener: js.Function1[dom.Event, Unit] =
+                                      _ => syncClipboard.runNow()
+                                    syncClipboard >>
+                                      Callback(dom.window.addEventListener("storage", listener))
+                                        .as(Callback(dom.window.removeEventListener("storage", listener)))
+        copying                <- useStateView(none[ObsSequenceCopy])
         selectedObsIds         <- useStateView(List.empty[Observation.Id])
         selectedOrFocusedObsIds =
           props.focusedObsId.map(ObsIdSet.one(_)).orElse(ObsIdSet.fromList(selectedObsIds.get))
@@ -145,12 +163,17 @@ object ObsTabContents extends TwoPanels:
 
                                           (ExploreClipboard
                                             .set(LocalClipboard.CopiedObservations(programId, obsIdSet)) >>
-                                            shadowClipboardObs.setStateAsync(obsIdSet.some)).withToast(msg)
+                                            shadowClipboardObs.setStateAsync((programId, obsIdSet).some))
+                                            .withToast(msg)
                                         .orUnit
                                         .runAsync
         pasteCallback          <- useCallbackWithDeps(
-                                    (props.observations.get, props.resolvedActiveGroupId, props.readonly)
-                                  ): (_, resolvedActiveGroupId, readonly) =>
+                                    (props.observations.get,
+                                     props.resolvedActiveGroupId,
+                                     props.pasteAfterObsId,
+                                     props.readonly
+                                    )
+                                  ): (_, resolvedActiveGroupId, pasteAfterObsId, readonly) =>
                                     ExploreClipboard.get
                                       .flatMap:
                                         case LocalClipboard.CopiedObservations(pid, obsIdSet)
@@ -163,7 +186,42 @@ object ObsTabContents extends TwoPanels:
                                           ).withToastDuring(
                                             s"Duplicating obs ${obsIdSet.idSet.mkString_(", ")}"
                                           )
-                                        case _ => IO.unit
+                                        case LocalClipboard.CopiedObservations(_, obsIdSet)
+                                            if obsIdSet.idSet.length > MaxObsPerCopy =>
+                                          ToastCtx[IO].showToast(
+                                            s"At most $MaxObsPerCopy observations can be copied to another program at once",
+                                            Message.Severity.Warning
+                                          )
+                                        case LocalClipboard.CopiedObservations(_, obsIdSet) =>
+                                          val obsIds = obsIdSet.idSet.toList
+                                          ctx.odbApi
+                                            .sequenceCopyChoices(obsIds)
+                                            .onError(e =>
+                                              ToastCtx[IO].showToast(
+                                                s"Could not read the sequences to copy: ${e.getMessage}",
+                                                Message.Severity.Error
+                                              )
+                                            )
+                                            .flatMap: choices =>
+                                              if choices.isEmpty then
+                                                copyObs(
+                                                  props.programId,
+                                                  obsIds,
+                                                  resolvedActiveGroupId,
+                                                  pasteAfterObsId,
+                                                  props.observations,
+                                                  CloneSequenceMode.None
+                                                )
+                                              else
+                                                copying.async.set(
+                                                  ObsSequenceCopy(
+                                                    obsIdSet,
+                                                    choices,
+                                                    resolvedActiveGroupId,
+                                                    pasteAfterObsId
+                                                  ).some
+                                                )
+                                        case _                                              => IO.unit
                                       .runAsync
                                       .unless_(readonly)
         _                      <- useGlobalHotkeysWithDeps(
@@ -224,7 +282,8 @@ object ObsTabContents extends TwoPanels:
               showObsTree,
               copyCallback,
               pasteCallback,
-              shadowClipboardObs.value,
+              shadowClipboardObs.value.map(_._2),
+              shadowClipboardObs.value.map(_._1).filterNot(_ === props.programId),
               props.programSummaries.get.allocatedScienceBands,
               props.programSummaries.get.dismissedWarnings,
               props.programSummaries.get.attachments,
@@ -382,14 +441,35 @@ object ObsTabContents extends TwoPanels:
           props.vault.userId.foldMap: userId =>
             GlobalUserPreferences.storeObsTreeWidthPreference[IO](userId, width).runAsync
 
-        makeOneOrTwoPanels(
-          twoPanelState,
-          observationsTree,
-          rightSide,
-          RightSideCardinality.Multi,
-          resize,
-          ExploreStyles.ObsHiddenToolbar.when_(showObsTree.get === Visible.Hidden),
-          // When the deck is hidden the panel collapses to the button, so no inline width.
-          Option.when(showObsTree.get === Visible.Shown)(treeWidth),
-          storeTreeWidth
+        val copyDialog: VdomNode =
+          SequenceCopyDialog(
+            obs = none,
+            onChoose = mode =>
+              copying.get.foldMap: oc =>
+                copying.set(none) >>
+                  copyObs(
+                    props.programId,
+                    oc.obsIds.idSet.toList,
+                    oc.groupId,
+                    oc.afterObsId,
+                    props.observations,
+                    mode
+                  ).runAsync,
+            onCancel = copying.set(none),
+            obsCopy = copying.get
+          )
+
+        React.Fragment(
+          copyDialog,
+          makeOneOrTwoPanels(
+            twoPanelState,
+            observationsTree,
+            rightSide,
+            RightSideCardinality.Multi,
+            resize,
+            ExploreStyles.ObsHiddenToolbar.when_(showObsTree.get === Visible.Hidden),
+            // When the deck is hidden the panel collapses to the button, so no inline width.
+            Option.when(showObsTree.get === Visible.Shown)(treeWidth),
+            storeTreeWidth
+          )
         )

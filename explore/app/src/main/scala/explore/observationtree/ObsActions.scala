@@ -317,10 +317,41 @@ object ObsActions:
   )(using
     odbApi:       OdbObservationApi[IO]
   ): AsyncAction[ObservationList, List[Observation.Id], List[Option[Observation]]] =
+    obsCreation(
+      idsToClone.traverse(odbApi.cloneObservation(_, newGroupId, sequenceCopy)),
+      focusObs,
+      postMessage,
+      onRemoved
+    )
+
+  def copyObservations(
+    idsToCopy:    List[Observation.Id],
+    programId:    Program.Id,
+    newGroupId:   Option[Group.Id],
+    afterObsId:   Option[Observation.Id],
+    sequenceCopy: CloneSequenceMode,
+    focusObs:     Observation.Id => Callback = _ => Callback.empty,
+    postMessage:  String => IO[Unit] = _ => IO.unit
+  )(using
+    odbApi:       OdbObservationApi[IO]
+  ): AsyncAction[ObservationList, List[Observation.Id], List[Option[Observation]]] =
+    obsCreation(
+      odbApi.copyObservations(idsToCopy, programId, newGroupId, afterObsId, sequenceCopy),
+      focusObs,
+      postMessage,
+      Callback.empty
+    )
+
+  private def obsCreation(
+    create:      IO[List[Observation]],
+    focusObs:    Observation.Id => Callback,
+    postMessage: String => IO[Unit],
+    onRemoved:   Callback
+  )(using
+    odbApi:      OdbObservationApi[IO]
+  ): AsyncAction[ObservationList, List[Observation.Id], List[Option[Observation]]] =
     AsyncAction(
-      asyncGet = idsToClone
-        .traverse(odbApi.cloneObservation(_, newGroupId, sequenceCopy))
-        .map(obsList => (obsList.map(_.id), obsList.map(_.some))),
+      asyncGet = create.map(obsList => (obsList.map(_.id), obsList.map(_.some))),
       getter = obsListGetter,
       setter = obsListSetter,
       onSet = obsIds =>
