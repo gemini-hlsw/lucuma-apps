@@ -164,6 +164,15 @@ class NavigateMappingsSuite extends CatsEffectSuite {
     )
   }
 
+  test("Process Altair unpark command") {
+    for {
+      mp <- buildMapping()
+      r  <- mp.compileAndRun("mutation { altairUnpark { result } }")
+    } yield assert(
+      extractResult[OperationOutcome](r, "altairUnpark").exists(_ === OperationOutcome.success)
+    )
+  }
+
   test("Process mount park command") {
     for {
       mp <- buildMapping()
@@ -3436,6 +3445,8 @@ object NavigateMappingsTest {
       CommandResult.CommandSuccess.pure[IO]
 
     override def altairPark: IO[CommandResult] = CommandResult.CommandSuccess.pure[IO]
+
+    override def altairUnpark: IO[CommandResult] = CommandResult.CommandSuccess.pure[IO]
 
     override def oiwfsPark: IO[CommandResult] = CommandResult.CommandSuccess.pure[IO]
 

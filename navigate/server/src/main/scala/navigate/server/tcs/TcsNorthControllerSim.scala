@@ -60,6 +60,15 @@ class TcsNorthControllerSim[F[_]: Async](stateRef: SignallingRef[F, TcsSimState]
       )
       .as(ApplyCommandResult.Completed)
 
+  override def altairUnpark: F[ApplyCommandResult] =
+    stateRef
+      .update(
+        TcsSimState.telescope.modify(
+          _.focus(_.altair).replace(MechSystemState(NotParked, NotFollowing))
+        )
+      )
+      .as(ApplyCommandResult.Completed)
+
 }
 
 object TcsNorthControllerSim {

@@ -100,6 +100,9 @@ trait TcsEpicsSystem[F[_]] {
 
 object TcsEpicsSystem {
 
+  // Demand of the Altair shutters that opens them
+  private val AoShutterOpen: String = "Open"
+
   /**
    * The M1 figure models the TCS can save and load, as it names them. The TCS can have any other
    * model name saved (for example a file for a different instrument), which is not one of these.
@@ -142,6 +145,8 @@ object TcsEpicsSystem {
     val aoFollowCmd: Command1Channels[F, BinaryOnOff]
     val aoParkCmd: Command1Channels[F, Int]
     val aoFlattenCmd: Command1Channels[F, Int]
+    val aoEntShutterCmd: Command1Channels[F, String]
+    val aoExitShutterCmd: Command1Channels[F, String]
     val rotatorConfigCmd: Command4Channels[F, Double, String, String, Double]
     val originCmd: Command6Channels[F, Double, Double, Double, Double, Double, Double]
     val focusOffsetCmd: Command2Channels[F, Double, Double]
@@ -961,6 +966,12 @@ object TcsEpicsSystem {
           addParam(tcsEpics.aoDeployAdcCmd.setParam1(deploy.fold("IN", "OUT")))
 
         override def flatten: TcsCommands[F] = addParam(tcsEpics.aoFlattenCmd.setParam1(1))
+
+        override def openShutters: TcsCommands[F] =
+          addParam(
+            tcsEpics.aoEntShutterCmd.setParam1(AoShutterOpen) *>
+              tcsEpics.aoExitShutterCmd.setParam1(AoShutterOpen)
+          )
 
         override def moveAdc(
           rotator:        Angle,
@@ -1825,6 +1836,12 @@ object TcsEpicsSystem {
     override val aoFlattenCmd: Command1Channels[F, Int] =
       Command1Channels(channels.telltale, channels.aoFlatten)
 
+    override val aoEntShutterCmd: Command1Channels[F, String] =
+      Command1Channels(channels.telltale, channels.aoEntShutter)
+
+    override val aoExitShutterCmd: Command1Channels[F, String] =
+      Command1Channels(channels.telltale, channels.aoExitShutter)
+
     override val aoFieldLensCmd: AoFieldLensCommandChannels[F] =
       AoFieldLensCommandChannels(channels.telltale,
                                  channels.aoFieldLens,
@@ -2431,6 +2448,9 @@ object TcsEpicsSystem {
 
     /** Flatten the deformable mirror. */
     def flatten: S
+
+    /** Open the entrance and exit shutters of Altair. */
+    def openShutters: S
 
     /**
      * Move the corrector for the given cassegrain rotator position and zenith distance. Without a

@@ -109,6 +109,8 @@ class TcsNorthControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   override def altairPark: F[ApplyCommandResult] = altairController.park
 
+  override def altairUnpark: F[ApplyCommandResult] = altairController.unpark
+
   override protected def defaultLightSource(config: TcsConfig): LightSource =
     config.altair.fold(LightSource.Sky)(_ => LightSource.AO)
 

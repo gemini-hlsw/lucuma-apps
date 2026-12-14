@@ -122,6 +122,9 @@ object TestAltairEpicsSystem {
           override def calibrationSourceOff: VerifiedEpics[F, F, ApplyCommandResult] =
             record("calibrationSourceOff")(identity)
 
+          override def deformableMirrorVoltageOn: VerifiedEpics[F, F, ApplyCommandResult] =
+            record("deformableMirrorVoltageOn")(identity)
+
           override def ngsNdFilter(
             position: AltairNdFilter,
             timeout:  FiniteDuration

@@ -351,6 +351,28 @@ class AltairControllerSuite extends CatsEffectSuite {
     } yield assertEquals(s.aoFollow.value, none)
   }
 
+  altairTest("Unpark turns on the mirror voltage and opens the shutters") { (ctrl, tcs, ao) =>
+    for {
+      _  <- ctrl.unpark
+      s  <- tcs.get
+      as <- ao.get
+    } yield {
+      assertEquals(as.commands, List("deformableMirrorVoltageOn"))
+      assert(s.aoEntShutter.connected)
+      assert(s.aoExitShutter.connected)
+      assertEquals(s.aoEntShutter.value, "Open".some)
+      assertEquals(s.aoExitShutter.value, "Open".some)
+    }
+  }
+
+  altairTest("Unpark does not need Altair to be configured, or in any mode") { (ctrl, tcs, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Lgs).some)
+      _ <- ctrl.unpark
+      s <- tcs.get
+    } yield assertEquals(s.aoEntShutter.value, "Open".some)
+  }
+
   altairTest("Park in NGS stops following and parks") { (ctrl, tcs, _) =>
     for {
       _ <- ctrl.configure(config(AltairMode.Ngs).some)
