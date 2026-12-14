@@ -7,11 +7,11 @@ import cats.effect.Ref
 import cats.effect.Temporal
 import cats.syntax.all.*
 import fs2.Stream
+import lucuma.core.enums.StepGuideState
 import lucuma.core.model.sequence.Step
 import lucuma.core.util.TimeSpan
 import observe.model.NsSubexposure
 import observe.model.dhs.*
-import observe.model.enums.Guiding
 import observe.model.enums.NodAndShuffleStage.*
 import observe.model.enums.ObserveCommandResult
 import observe.server.*
@@ -186,7 +186,7 @@ class GmosInstrumentActions[F[_]: {Temporal, Logger}, A <: GmosController.GmosSi
             .nod(
               sub.stage,
               nsPos.offset.toInstrumentOffset,
-              nsPos.guide === Guiding.Guide
+              nsPos.guiding === StepGuideState.Enabled
             )
             .as(Result.Partial(NSTCSNodComplete(sub)))
             .widen[Result]

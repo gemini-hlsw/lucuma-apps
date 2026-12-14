@@ -25,7 +25,6 @@ import lucuma.core.syntax.all.*
 import lucuma.core.util.TimeSpan
 import observe.model.GmosParameters.NsCycles
 import observe.model.GmosParameters.NsRows
-import observe.model.enums.Guiding
 import observe.model.enums.NodAndShuffleStage
 import observe.server.CustomMasks
 import observe.server.ObserveFailure
@@ -126,8 +125,8 @@ class GmosNodAndShuffleSuite extends munit.FunSuite:
         NsCycles(7),
         NsRows(1392),
         Vector(
-          NSPosition(NodAndShuffleStage.StageA, offsetA, Guiding.Guide),
-          NSPosition(NodAndShuffleStage.StageB, offsetB, Guiding.Freeze)
+          NSPosition(NodAndShuffleStage.StageA, offsetA, StepGuideState.Enabled),
+          NSPosition(NodAndShuffleStage.StageB, offsetB, StepGuideState.Disabled)
         ),
         dynamicCfg1.exposure
       )

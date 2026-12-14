@@ -114,9 +114,6 @@ trait ModelLenses {
 //                   ): Fold[Step, Option[Offset.Component[A]]] =
 //    offsetO[T, A].andThen(Getter(signedComponentFormat[A].getOption))
 
-  val stringToGuidingP: Prism[String, Guiding] =
-    Prism(Guiding.fromString)(_.configValue)
-
   // Composite lens to find the step config
 //  val firstScienceTargetNameT: Traversal[ObserveEvent, TargetName] =
 //    sequenceConfigT
