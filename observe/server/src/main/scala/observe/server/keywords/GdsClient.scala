@@ -39,11 +39,11 @@ sealed trait GdsClient[F[_]] extends Http4sClientDsl[F]:
   /**
    * Set the keywords for an image
    */
-  def setKeywords(id: ImageFileId, ks: KeywordBag): F[Unit]
+  def setKeywords(id: ImageFileId, ks: KeywordBag, fileName: Option[String] = None): F[Unit]
 
   def openImage(obsId: Observation.Id, id: ImageFileId, ks: KeywordBag): F[Unit]
 
-  def closeImage(id: ImageFileId): F[Unit]
+  def closeImage(id: ImageFileId, fileName: Option[String] = None): F[Unit]
 
   def abortImage(id: ImageFileId): F[Unit]
 
@@ -60,7 +60,7 @@ object GdsClient:
 
   def loggingClient[F[_]: Logger](name: String) =
     new GdsClient[F]:
-      override def setKeywords(id: ImageFileId, ks: KeywordBag): F[Unit] =
+      override def setKeywords(id: ImageFileId, ks: KeywordBag, fileName: Option[String]): F[Unit] =
         overrideLogMessage(name, "setKeywords")
 
       override def openImage(
@@ -70,7 +70,7 @@ object GdsClient:
       ): F[Unit] =
         overrideLogMessage(name, "openObservation")
 
-      override def closeImage(id: ImageFileId): F[Unit] =
+      override def closeImage(id: ImageFileId, fileName: Option[String]): F[Unit] =
         overrideLogMessage(name, "closeObservation")
 
       override def abortImage(id: ImageFileId): F[Unit] =
@@ -80,7 +80,8 @@ object GdsClient:
     name:        String,
     accumulator: MapRef[F, ImageFileId, Option[KeywordBag]]
   ): GdsClient[F] = new GdsClient[F] {
-    override def setKeywords(id: ImageFileId, ks: KeywordBag): F[Unit] =
+    // shortcut: fileName is ignored, split by file once the Scorpio simulator emits events
+    override def setKeywords(id: ImageFileId, ks: KeywordBag, fileName: Option[String]): F[Unit] =
       accumulator(id).flatModify { oldKeywordBag =>
         val newKeywordBag: KeywordBag = oldKeywordBag.fold(ks)(_.combine(ks))
 
@@ -96,7 +97,7 @@ object GdsClient:
       ks:    KeywordBag
     ): F[Unit] = debug"Simulated GDS $name for file [$id], Opening observation"
 
-    override def closeImage(id: ImageFileId): F[Unit] =
+    override def closeImage(id: ImageFileId, fileName: Option[String]): F[Unit] =
       accumulator(id).flatModify { kso =>
         val finalKeywords: SortedMap[String, String] = kso
           .map(ks =>
@@ -139,8 +140,12 @@ object GdsClient:
         /**
          * Set the keywords for an image
          */
-        override def setKeywords(id: ImageFileId, ks: KeywordBag): F[Unit] =
-          makeRequest("keywords", KeywordRequest(id, ks).asJson)
+        override def setKeywords(
+          id:       ImageFileId,
+          ks:       KeywordBag,
+          fileName: Option[String]
+        ): F[Unit] =
+          makeRequest("keywords", KeywordRequest(id, ks, fileName).asJson)
 
         override def openImage(
           obsId: Observation.Id,
@@ -150,8 +155,8 @@ object GdsClient:
           // Maybe this should be a no-op
           makeRequest("open-observation", OpenObservationRequest(obsId, id, ks).asJson)
 
-        override def closeImage(id: ImageFileId): F[Unit] =
-          makeRequest("close-observation", IdRequest(id).asJson)
+        override def closeImage(id: ImageFileId, fileName: Option[String]): F[Unit] =
+          makeRequest("close-observation", IdRequest(id, fileName).asJson)
 
         override def abortImage(id: ImageFileId): F[Unit] =
           makeRequest("abort-observation", IdRequest(id).asJson)
@@ -168,17 +173,22 @@ object GdsClient:
         }
       }
 
-    case class KeywordRequest(id: ImageFileId, ks: KeywordBag)
+    case class KeywordRequest(id: ImageFileId, ks: KeywordBag, fileName: Option[String] = None)
     case class OpenObservationRequest(obsId: Observation.Id, id: ImageFileId, ks: KeywordBag)
-    case class IdRequest(id: ImageFileId)
+    case class IdRequest(id: ImageFileId, fileName: Option[String] = None)
 
     given Encoder[InternalKeyword] =
       Encoder.forProduct3("keyword", "value_type", "value")(ikw =>
         (ikw.name.name, KeywordType.gdsKeywordType(ikw.keywordType), ikw.value)
       )
 
+    // file_name is left out when empty, as GDS instruments with one file per label expect
     given Encoder[KeywordRequest] =
-      Encoder.forProduct2("data_label", "keywords")(kwr => (kwr.id, kwr.ks.keywords))
+      Encoder
+        .forProduct3("data_label", "file_name", "keywords")((kwr: KeywordRequest) =>
+          (kwr.id, kwr.fileName, kwr.ks.keywords)
+        )
+        .mapJson(_.dropNullValues)
 
     given Encoder[OpenObservationRequest] =
       Encoder.forProduct3("program_id", "data_label", "keywords")(oor =>
@@ -186,7 +196,9 @@ object GdsClient:
       )
 
     given Encoder[IdRequest] =
-      Encoder.forProduct1("data_label")(_.id.value)
+      Encoder
+        .forProduct2("data_label", "file_name")((r: IdRequest) => (r.id.value, r.fileName))
+        .mapJson(_.dropNullValues)
 
   object xmlrpc:
     def apply[F[_]: Async](base: Client[F], gdsUri: Uri): GdsClient[F] =
@@ -197,7 +209,11 @@ object GdsClient:
         /**
          * Set the keywords for an image
          */
-        override def setKeywords(id: ImageFileId, ks: KeywordBag): F[Unit] =
+        override def setKeywords(
+          id:       ImageFileId,
+          ks:       KeywordBag,
+          fileName: Option[String]
+        ): F[Unit] =
           makeRequest(storeKeywords(id, ks))
 
         override def openImage(
@@ -207,7 +223,7 @@ object GdsClient:
         ): F[Unit] =
           makeRequest(openObservationRPC(obsId, id, ks))
 
-        override def closeImage(id: ImageFileId): F[Unit] =
+        override def closeImage(id: ImageFileId, fileName: Option[String]): F[Unit] =
           makeRequest(closeObservationRPC(id))
 
         override def abortImage(id: ImageFileId): F[Unit] =
