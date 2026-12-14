@@ -555,12 +555,18 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
       .compose(setRotatorTrackingConfig(config.rotatorTrackConfig))
       .compose(setOrigin(config.instrumentSpecifics.origin))
 
-  private val TcsConfigTimeout    = FiniteDuration(60, SECONDS)
+  private val TcsConfigTimeout      = FiniteDuration(60, SECONDS)
   // Maximum time to wait for the telescope to get in position after a configuration change,
   // as in Observe
-  private val InPositionTimeout   = FiniteDuration(90, SECONDS)
+  private val InPositionTimeout     = FiniteDuration(90, SECONDS)
   // Maximum time to wait for the A&G mechanisms to get in position, as in Observe
-  private val AgInPositionTimeout = FiniteDuration(90, SECONDS)
+  private val AgInPositionTimeout   = FiniteDuration(90, SECONDS)
+  // The AO light path also waits for the PWFS probes to park, which can take well over 90 s in
+  // total: the TCS autoparks PWFS1, Navigate parks PWFS2, and then the AO fold moves in.
+  private val AoAgInPositionTimeout = FiniteDuration(180, SECONDS)
+
+  private def agInPositionTimeout(from: LightSource): FiniteDuration =
+    if (from === LightSource.AO) AoAgInPositionTimeout else AgInPositionTimeout
 
   // Added a 1.5 s wait between selecting the OIWFS and setting targets, to copy TCC
   override def tcsConfig(config: TcsConfig)(guide: GuideConfig): F[ApplyCommandResult] = for {
@@ -1951,7 +1957,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   override def lightPath(from: LightSource, to: LightSink): F[ApplyCommandResult] =
     sendLightPath(from, to).flatMap { case (r, moved) =>
-      waitAGInPositionAfterConfig(AgInPositionTimeout).whenA(moved).as(r)
+      waitAGInPositionAfterConfig(agInPositionTimeout(from)).whenA(moved).as(r)
     }
 
   private val hrwfsStream: String = "hrwfsScience"
@@ -2496,9 +2502,12 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
                                 waitInPositionAfterConfig(t, offsetSettleTime(oiInstrument, guide.tcsGuide))
                               )
                             case None    =>
-                              logStep("wait for AG in position", AgInPositionTimeout.toString)(
-                                waitAGInPositionAfterConfig(AgInPositionTimeout)
-                              ).whenA(lpResult.exists(_._2))
+                              lightPath.traverse_ { lp =>
+                                val t = agInPositionTimeout(lp.from)
+                                logStep("wait for AG in position", t.toString)(
+                                  waitAGInPositionAfterConfig(t)
+                                ).whenA(lpResult.exists(_._2))
+                              }
                           }
       _                <- logStep("resume probe tracking", timeout.toString)(
                             resumeWfsTracking(pg, wfsTracking).verifiedRun(ConnectionTimeout)

@@ -45,7 +45,9 @@ import org.http4s.server.middleware.Logger as Http4sLogger
 import org.http4s.server.websocket.WebSocketBuilder2
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
+import org.typelevel.otel4s.metrics.Meter
 import org.typelevel.otel4s.metrics.Meter.Implicits.noop
+import org.typelevel.otel4s.trace.Tracer
 import org.typelevel.otel4s.trace.Tracer.Implicits.noop
 import pureconfig.ConfigObjectSource
 import pureconfig.ConfigSource
@@ -130,6 +132,10 @@ object WebServerLauncher extends IOApp with LogInitialization {
   ): Resource[F, Server] = {
     val ssl: F[Option[TLSContext[F]]] = conf.webServer.tls.traverse(makeContext[F])
     val routesConfig                  = RoutesConfig(graphQLPath = "graphql", wsPath = "ws".some)
+    // The GraphQL routes log every subscription message at debug level. They get their own
+    // logger so its level can be set in the logback configuration.
+    val routesLogger: Logger[F]       =
+      Slf4jLogger.getLoggerFromName[F]("navigate.web.server.http4s.GraphQlRoutes")
 
     val hsts: Endo[HttpApp[F]] =
       if conf.webServer.tls.isDefined then HSTS(_, HstsMiddleware.Header) else identity
@@ -166,7 +172,12 @@ object WebServerLauncher extends IOApp with LogInitialization {
     for
       proxyService  <- ProxyBuilder.buildService[F](conf.webServer.proxyBaseUri, ProxyRoute)
       mapping       <- NavigateMappings[F](conf, se, topics).toResource
-      graphQLRoutes <- GraphQLRoutes[F](mapping, Authenticator.open, routesConfig).toResource
+      graphQLRoutes <- GraphQLRoutes[F](mapping, Authenticator.open, routesConfig)(using
+                         summon[Async[F]],
+                         routesLogger,
+                         summon[Tracer[F]],
+                         summon[Meter[F]]
+                       ).toResource
       build          = builder(proxyService, graphQLRoutes)
       server        <- ssl.toResource.flatMap(_.fold(build)(build.withTLS(_)).build)
     yield server
