@@ -14,6 +14,7 @@ import lucuma.core.model.sequence.ghost.GhostDynamicConfig
 import lucuma.core.model.sequence.gmos
 import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
+import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
 import lucuma.core.util.TimestampInterval
 import lucuma.schemas.model.enums.AtomExecutionState
 import monocle.Focus
@@ -80,6 +81,15 @@ enum AtomRecord[+D]:
     sequenceType:   SequenceType,
     steps:          List[StepRecord.Gnirs]
   ) extends AtomRecord[GnirsDynamicConfig]
+
+  case Scorpio protected[schemas] (
+    id:             Atom.Id,
+    description:    Option[NonEmptyString],
+    executionState: AtomExecutionState,
+    interval:       Option[TimestampInterval],
+    sequenceType:   SequenceType,
+    steps:          List[StepRecord.Scorpio]
+  ) extends AtomRecord[ScorpioDynamicConfig]
 
 object AtomRecord:
   given [A]: Eq[AtomRecord[A]] = Eq.derived
@@ -206,3 +216,24 @@ object AtomRecord:
 
     val steps: Lens[Gnirs, List[StepRecord.Gnirs]] =
       Focus[Gnirs](_.steps)
+
+  object Scorpio:
+    given Eq[Scorpio] = Eq.derived
+
+    val id: Lens[Scorpio, Atom.Id] =
+      Focus[Scorpio](_.id)
+
+    val description: Lens[Scorpio, Option[NonEmptyString]] =
+      Focus[Scorpio](_.description)
+
+    val executionState: Lens[Scorpio, AtomExecutionState] =
+      Focus[Scorpio](_.executionState)
+
+    val interval: Lens[Scorpio, Option[TimestampInterval]] =
+      Focus[Scorpio](_.interval)
+
+    val sequenceType: Lens[Scorpio, SequenceType] =
+      Focus[Scorpio](_.sequenceType)
+
+    val steps: Lens[Scorpio, List[StepRecord.Scorpio]] =
+      Focus[Scorpio](_.steps)

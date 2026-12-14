@@ -39,6 +39,8 @@ enum ExecutionVisits(val instrument: Instrument) derives Eq:
         Ghost(removeDuplicateVisitOverlap(leftVisits, rightVisits))
       case (Gnirs(leftVisits), Gnirs(rightVisits))           =>
         Gnirs(removeDuplicateVisitOverlap(leftVisits, rightVisits))
+      case (Scorpio(leftVisits), Scorpio(rightVisits))       =>
+        Scorpio(removeDuplicateVisitOverlap(leftVisits, rightVisits))
       case (left, right)                                     =>
         throw new Exception:
           s"Attempted to join ExecutionVisits for different instruments: ${left.instrument} and ${right.instrument}"
@@ -58,6 +60,8 @@ enum ExecutionVisits(val instrument: Instrument) derives Eq:
 
   case Gnirs(visits: NonEmptyList[Visit.Gnirs]) extends ExecutionVisits(Instrument.Gnirs)
 
+  case Scorpio(visits: NonEmptyList[Visit.Scorpio]) extends ExecutionVisits(Instrument.Scorpio)
+
 object ExecutionVisits:
   val gmosNorth: Prism[ExecutionVisits, ExecutionVisits.GmosNorth] =
     GenPrism[ExecutionVisits, ExecutionVisits.GmosNorth]
@@ -76,6 +80,9 @@ object ExecutionVisits:
 
   val gnirs: Prism[ExecutionVisits, ExecutionVisits.Gnirs] =
     GenPrism[ExecutionVisits, ExecutionVisits.Gnirs]
+
+  val scorpio: Prism[ExecutionVisits, ExecutionVisits.Scorpio] =
+    GenPrism[ExecutionVisits, ExecutionVisits.Scorpio]
 
   object GmosNorth:
     val visits: Lens[GmosNorth, NonEmptyList[Visit.GmosNorth]] =
@@ -100,3 +107,7 @@ object ExecutionVisits:
   object Gnirs:
     val visits: Lens[Gnirs, NonEmptyList[Visit.Gnirs]] =
       Focus[Gnirs](_.visits)
+
+  object Scorpio:
+    val visits: Lens[Scorpio, NonEmptyList[Visit.Scorpio]] =
+      Focus[Scorpio](_.visits)

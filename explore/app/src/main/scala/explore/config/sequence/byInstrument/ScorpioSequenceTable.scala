@@ -35,7 +35,7 @@ final case class ScorpioSequenceTable(
     with SequenceTable[ScorpioStaticConfig, ScorpioDynamicConfig]
     with SpectroscopySequenceTable[ScorpioDynamicConfig]:
 
-  // The ODB generates no SCORPIO acquisition, has no SCORPIO visits and can't replace its sequence.
+  // The ODB generates no SCORPIO acquisition and can't replace its sequence.
   override val acquisition                             = View(List.empty, (_, _) => Callback.empty)
   override val acquisitionItc: Option[ItcResultValues] = None
   override val scienceItc                              = ItcResultValues.Empty
@@ -46,7 +46,8 @@ final case class ScorpioSequenceTable(
   ] = _ =>
     _ => IO.raiseError(new UnsupportedOperationException("SCORPIO sequences can't be edited"))
 
-  override val toInstrumentVisits = PartialFunction.empty
+  override val toInstrumentVisits =
+    case ExecutionVisits.Scorpio(visits) => visits
 
 object ScorpioSequenceTable
     extends SequenceTableBuilder[ScorpioStaticConfig, ScorpioDynamicConfig](Instrument.Scorpio)

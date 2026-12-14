@@ -67,6 +67,7 @@ object ExecutionVisitsSubquery
                   igrins2 $Igrins2DynamicConfigSubquery
                   ghost $GhostDynamicConfigSubquery
                   gnirs $GnirsDynamicConfigSubquery
+                  scorpio $ScorpioDynamicConfigSubquery
                 }
               }
             }
