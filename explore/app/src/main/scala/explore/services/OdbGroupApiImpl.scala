@@ -20,6 +20,7 @@ import lucuma.schemas.ObservationDB.Enums.Existence
 import lucuma.schemas.ObservationDB.Types.*
 import lucuma.schemas.odb.input.*
 import queries.common.GroupQueriesGQL.*
+import queries.common.ProgramQueriesGQL.GroupCalculationUpdateSubscription
 import queries.common.ProgramQueriesGQL.GroupEditSubscription
 import queries.common.ProgramQueriesGQL.ProgramGroupsQuery
 import queries.common.ProgramSummaryQueriesGQL.GroupTimeRangeQuery
@@ -142,3 +143,11 @@ trait OdbGroupApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]):
       .subscribe[F](programId.toGroupEditInput)
       .processErrors("GroupEditSubscription")
       .map(_.map(_.groupEdit))
+
+  def programGroupCalculationUpdates(
+    programId: Program.Id
+  ): Resource[F, fs2.Stream[F, GroupCalculationUpdateSubscription.Data.GroupCalculationUpdate]] =
+    GroupCalculationUpdateSubscription
+      .subscribe[F](GroupCalculationUpdateInput(programId = programId.assign))
+      .processErrors("GroupCalculationUpdateSubscription")
+      .map(_.map(_.groupCalculationUpdate))

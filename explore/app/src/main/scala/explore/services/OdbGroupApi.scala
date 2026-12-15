@@ -10,6 +10,7 @@ import explore.model.GroupClone
 import lucuma.core.enums.CloneSequenceMode
 import lucuma.core.model.Program
 import lucuma.schemas.ObservationDB.Types.*
+import queries.common.ProgramQueriesGQL.GroupCalculationUpdateSubscription
 import queries.common.ProgramQueriesGQL.GroupEditSubscription
 import queries.common.ProgramSummaryQueriesGQL.GroupTimeRangeQuery
 
@@ -44,3 +45,6 @@ trait OdbGroupApi[F[_]]:
   def programGroupsDeltaEdits(
     programId: Program.Id
   ): Resource[F, fs2.Stream[F, GroupEditSubscription.Data.GroupEdit]]
+  def programGroupCalculationUpdates(
+    programId: Program.Id
+  ): Resource[F, fs2.Stream[F, GroupCalculationUpdateSubscription.Data.GroupCalculationUpdate]]

@@ -8,6 +8,8 @@ import clue.annotation.GraphQL
 import lucuma.schemas.ObservationDB
 
 import GroupQueriesGQL.*
+// gql: import lucuma.odb.json.groupprogress.given
+// gql: import lucuma.schemas.decoders.given
 
 object ProgramQueriesGQL:
   @GraphQL
@@ -65,6 +67,21 @@ object ProgramQueriesGQL:
           meta:value { existence }
           groupId
           editType
+        }
+      }
+    """
+
+  // Recalculations of the groups' progress and standing, which groupEdit doesn't report.
+  @GraphQL
+  trait GroupCalculationUpdateSubscription extends GraphQLOperation[ObservationDB]:
+    val document = gql"""
+      subscription($$input: GroupCalculationUpdateInput!) {
+        groupCalculationUpdate(input: $$input) {
+          groupId
+          value {
+            progress $CalculatedGroupProgressSubquery
+            standing $CalculatedGroupStandingSubquery
+          }
         }
       }
     """
