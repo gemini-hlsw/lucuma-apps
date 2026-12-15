@@ -27,7 +27,6 @@ object SequenceStyles:
   val VisitStepExtra                = Css("lucuma-sequence-visit-extra-row")
   val VisitStepExtraDatetime        = Css("lucuma-sequence-visit-extra-row-datetime")
   val VisitStepExtraStatus          = Css("lucuma-sequence-visit-extra-row-status")
-  val VisitStepExtraDatasets        = Css("lucuma-sequence-visit-extra-row-datasets")
   val VisitStepExtraDatasetItem     = Css("lucuma-sequence-visit-extra-row-dataset-item")
   val VisitStepExtraDatasetQAStatus = Css("lucuma-sequence-visit-extra-row-dataset-qa-status")
 

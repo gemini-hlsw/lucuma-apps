@@ -265,9 +265,13 @@ private trait SequenceTableBuilder[S, D: Eq](instrument: Instrument)
               estimateSize = index =>
                 table.getRowModel().rows.get(index).map(_.original.value) match
                   case Some(
-                        Right(SequenceIndexedRow(SequenceRow.Executed.ExecutedStep(_, _, _, _), _))
+                        Right(
+                          SequenceIndexedRow(SequenceRow.Executed.ExecutedStep(stepRecord = step),
+                                             _
+                          )
+                        )
                       ) =>
-                    SequenceRowHeight.WithExtra
+                    SequenceRowHeight.withExtraLines(step.datasets.length)
                   case _ =>
                     SequenceRowHeight.Regular,
               overscan = 8,
@@ -291,11 +295,15 @@ private trait SequenceTableBuilder[S, D: Eq](instrument: Instrument)
                     TagMod(
                       testId := "explore-sequence-step",
                       step match
-                        case SequenceRow.Executed.ExecutedStep(_, step, _, _)                    =>
-                          SequenceStyles.RowHasExtra |+|
-                            ExploreStyles.SequenceRowDone.unless_(
-                              step.executionState === StepExecutionState.Ongoing
-                            )
+                        case SequenceRow.Executed.ExecutedStep(stepRecord = step)                =>
+                          TagMod(
+                            SequenceStyles.RowHasExtra |+|
+                              ExploreStyles.SequenceRowDone.unless_(
+                                step.executionState === StepExecutionState.Ongoing
+                              ),
+                            ^.height :=
+                              s"${SequenceRowHeight.withExtraLines(step.datasets.length).value}px"
+                          )
                         case SequenceRow.FutureStep(_, _, firstOf, _, _, _) if firstOf.isDefined =>
                           ExploreStyles.SequenceRowFirstInAtom
                         case _                                                                   => TagMod.empty,
