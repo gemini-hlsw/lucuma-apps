@@ -320,12 +320,12 @@ object ProgramCacheController
             val updateGroups: Resource[IO, Stream[IO, ProgramSummaries => ProgramSummaries]] =
               props.odbApi
                 .programGroupsDeltaEdits(props.programId)
-                .evalTap(_ => queryProgramTimes)
                 .map:
-                  _.broadcastThrough(
-                    _.map(modifyGroups(_)),
-                    groupEditParentIdPipe.andThen(groupTimeRangeUpdate)
-                  )
+                  _.evalTap(_ => queryProgramTimes)
+                    .broadcastThrough(
+                      _.map(modifyGroups(_)),
+                      groupEditParentIdPipe.andThen(groupTimeRangeUpdate)
+                    )
 
             val updateConfigurationRequests
               : Resource[IO, Stream[IO, ProgramSummaries => ProgramSummaries]] =
