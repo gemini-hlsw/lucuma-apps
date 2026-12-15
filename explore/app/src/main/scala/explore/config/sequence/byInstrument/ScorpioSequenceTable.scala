@@ -3,6 +3,7 @@
 
 package explore.config.sequence.byInstrument
 
+import cats.data.NonEmptyList
 import cats.effect.IO
 import crystal.react.View
 import explore.config.sequence.SequenceTable
@@ -17,6 +18,7 @@ import lucuma.core.model.sequence.scorpio.ScorpioStaticConfig
 import lucuma.react.common.ReactFnProps
 import lucuma.schemas.model.ExecutionVisits
 import lucuma.schemas.model.ItcResultValues
+import lucuma.schemas.model.Visit
 import lucuma.ui.sequence.IsEditEnabled
 import lucuma.ui.sequence.IsEditing
 import lucuma.ui.sequence.SequenceColumnProfile
@@ -36,17 +38,19 @@ final case class ScorpioSequenceTable(
     with SpectroscopySequenceTable[ScorpioDynamicConfig]:
 
   // The ODB generates no SCORPIO acquisition and can't replace its sequence.
-  override val acquisition                             = View(List.empty, (_, _) => Callback.empty)
-  override val acquisitionItc: Option[ItcResultValues] = None
-  override val scienceItc                              = ItcResultValues.Empty
-  override val isEditEnabled                           = IsEditEnabled.False
+  override val acquisition: View[List[Atom[ScorpioDynamicConfig]]] =
+    View(List.empty, (_, _) => Callback.empty)
+  override val acquisitionItc: Option[ItcResultValues]             = None
+  override val scienceItc: ItcResultValues                         = ItcResultValues.Empty
+  override val isEditEnabled: IsEditEnabled                        = IsEditEnabled.False
 
   override val remoteReplace: SequenceType => List[Atom[ScorpioDynamicConfig]] => IO[
     List[Atom[ScorpioDynamicConfig]]
   ] = _ =>
     _ => IO.raiseError(new UnsupportedOperationException("SCORPIO sequences can't be edited"))
 
-  override val toInstrumentVisits =
+  override val toInstrumentVisits
+    : PartialFunction[ExecutionVisits, NonEmptyList[Visit[ScorpioDynamicConfig]]] =
     case ExecutionVisits.Scorpio(visits) => visits
 
 object ScorpioSequenceTable
