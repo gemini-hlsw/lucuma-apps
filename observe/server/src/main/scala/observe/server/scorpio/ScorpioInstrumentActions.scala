@@ -14,11 +14,14 @@ import fs2.Stream
 import fs2.concurrent.SignallingRef
 import giapi.client.ObsEvent
 import lucuma.core.model.sequence.Step
+import observe.common.EventsGQL.RecordDatasetMutation.Data.RecordDataset.Dataset
 import observe.model.Observation
 import observe.model.dhs.ImageFileId
 import observe.model.enums.KeywordName
+import observe.model.enums.ObserveCommandResult
 import observe.server.*
 import observe.server.engine.ParallelActions
+import observe.server.engine.Response
 import observe.server.engine.Result
 import observe.server.keywords.GdsClient
 import observe.server.keywords.GdsInstrument
@@ -26,21 +29,25 @@ import observe.server.keywords.KeywordBag
 import observe.server.keywords.KeywordsBundler
 import observe.server.keywords.KeywordsClient
 import observe.server.keywords.StringKeyword
+import observe.server.odb.OdbCommands
 import org.typelevel.log4cats.Logger
 
 import scala.concurrent.duration.*
 
-/** The files of one dataset label: those that reported an event and those already closed. */
-final case class ScorpioFiles(seen: Set[String], ended: Set[String]):
-  def pending: Set[String] = seen -- ended
+/**
+ * The files of one dataset label: those that reported an event, those closed in GDS and those the
+ * instrument finished writing.
+ */
+final case class ScorpioFiles(seen: Set[String], ended: Set[String], written: Set[String]):
+  def pending: Set[String] = seen -- written
 
 object ScorpioFiles:
-  val Empty: ScorpioFiles = ScorpioFiles(Set.empty, Set.empty)
+  val Empty: ScorpioFiles = ScorpioFiles(Set.empty, Set.empty, Set.empty)
 
 /**
  * Scorpio writes several files for one observe command and reports each one with observation
- * events. The keywords of the dataset label go out as for any instrument. On top of that each file
- * gets its own keywords and its own close while the observe command runs.
+ * events. Each file is a dataset in the ODB, with its own keywords and its own close in GDS. The
+ * dataset label only groups the files: it gets the keywords they share and no dataset.
  */
 object ScorpioInstrumentActions:
   // Time allowed after the observe command for the last files to report the end of their exposure
@@ -57,38 +64,66 @@ object ScorpioInstrumentActions:
 
       def keywordsBundler: KeywordsBundler[F] = GdsInstrument.kb[F]
 
+  private def fileKeywords(file: String, dataset: Option[Dataset.Reference]): KeywordBag =
+    KeywordBag(StringKeyword(KeywordName.ORIGNAME, s"$file.fits")) |+|
+      dataset.foldMap: d =>
+        KeywordBag(
+          StringKeyword(KeywordName.GEMPRGID, d.observation.label.programReference.label),
+          StringKeyword(KeywordName.OBSID, d.observation.label.label),
+          StringKeyword(KeywordName.DATALAB, d.label.label)
+        )
+
   /**
-   * Handles one observation event of the label. The first event of a file sends its name. The end
-   * of its exposure sends the end keywords and closes the file. A failure is logged and does not
-   * stop the observation: GDS then writes the file with the keywords of the label.
+   * Handles one observation event of the label. The first event of a file records its dataset and
+   * sends its name and reference. Later events record the stages of the dataset. The end of the
+   * exposure also sends the end keywords and closes the file in GDS. A GDS failure is logged and
+   * does not stop the observation: GDS then writes the file with the keywords of the label. An ODB
+   * failure is raised.
    */
-  def onEvent[F[_]: {MonadCancelThrow, Logger}](
+  def onEvent[F[_]: {MonadCancelThrow as F, Logger}](
+    obsId:     Observation.Id,
+    stepId:    Step.Id,
     label:     ImageFileId,
+    odb:       OdbCommands[F],
     gds:       GdsClient[F],
     files:     Ref[F, ScorpioFiles],
     sendAfter: KeywordsClient[F] => F[Unit]
   )(e: ObsEvent): F[Unit] =
-    val file: String               = e.fileName
-    val client: KeywordsClient[F]  = fileClient(gds, file)
+    val file: String                 = e.fileName
+    val fileId: ImageFileId          = ImageFileId(file)
+    val client: KeywordsClient[F]    = fileClient(gds, file)
     def logged(fa: F[Unit]): F[Unit] =
       fa.handleErrorWith(t => Logger[F].error(t)(s"Could not send the keywords of file $file"))
 
+    // shortcut: the exposure start is the first event of the file, split it if OBS_PREP comes early
     val before: F[Unit] =
       files.update(f => f.copy(seen = f.seen + file)) *>
-        logged:
-          client.setKeywords(
-            label,
-            KeywordBag(StringKeyword(KeywordName.ORIGNAME, s"$file.fits")),
-            finalFlag = false
-          )
+        odb
+          .datasetStartExposure(obsId, stepId, fileId)
+          .flatMap: d =>
+            logged(client.setKeywords(label, fileKeywords(file, d.reference), finalFlag = false))
 
     val after: F[Unit] =
       logged(sendAfter(client) *> client.closeImage(label))
         .guarantee(files.update(f => f.copy(ended = f.ended + file)))
 
+    val stage: F[Unit] = e.event match
+      case ObservationEvent.OBS_END_ACQ          => odb.datasetEndExposure(obsId, fileId).void
+      case ObservationEvent.OBS_START_READOUT    => odb.datasetStartReadout(obsId, fileId).void
+      case ObservationEvent.OBS_END_READOUT      => odb.datasetEndReadout(obsId, fileId).void
+      case ObservationEvent.OBS_START_DSET_WRITE => odb.datasetStartWrite(obsId, fileId).void
+      case ObservationEvent.OBS_END_DSET_WRITE   =>
+        odb
+          .datasetEndWrite(obsId, fileId)
+          .void
+          .guarantee(files.update(f => f.copy(written = f.written + file)))
+      case _                                     => F.unit
+
     files.get.flatMap: st =>
-      before.unlessA(st.seen(file)) *>
-        after.whenA(e.event == ObservationEvent.OBS_END_ACQ && !st.ended(file))
+      (before.unlessA(st.seen(file)) *>
+        stage *>
+        after.whenA(e.event == ObservationEvent.OBS_END_ACQ && !st.ended(file)))
+        .unlessA(st.written(file))
 
   def apply[F[_]: {Temporal, Logger}](controller: ScorpioController[F]): InstrumentActions[F] =
     new InstrumentActions[F]:
@@ -105,9 +140,39 @@ object ScorpioInstrumentActions:
             DrainTimeout,
             files.get.flatMap: f =>
               Logger[F].warn(
-                s"Scorpio files not closed one by one: ${f.pending.toList.sorted.mkString(", ")}"
+                s"Scorpio files not reported as written: ${f.pending.toList.sorted.mkString(", ")}"
               )
           )
+
+      private def preamble(
+        fileId: ImageFileId,
+        env:    ObserveEnvironment[F]
+      ): F[ObserveCommandResult] =
+        ObserveActions.notifyObserveStart(env) *>
+          env.inst.keywordsClient.openImage(env.obsId, fileId) *>
+          env.headers(env.ctx).traverse_(_.sendBefore(env.obsId, fileId, none, env.environment)) *>
+          Logger[F].info(s"Start Scorpio observation ${env.obsId} with label $fileId") *>
+          env.inst.observe(fileId) <*
+          Logger[F].info(s"Completed Scorpio observation ${env.obsId} with label $fileId")
+
+      private def tail(
+        fileId: ImageFileId,
+        stepId: Step.Id,
+        env:    ObserveEnvironment[F]
+      ): ObserveCommandResult => F[Result] =
+        case ObserveCommandResult.Aborted =>
+          ObserveActions.abortTail(env.odb, env.obsId, stepId, fileId)
+        case ObserveCommandResult.Paused  =>
+          ObserveFailure.Unexpected("Scorpio cannot pause an observation").raiseError
+        case r                            =>
+          ObserveActions.notifyObserveEnd(env) *>
+            env.headers(env.ctx).reverseIterator.toList.traverse_(_.sendAfter(fileId)) *>
+            ObserveActions
+              .closeImage(fileId, env)
+              .as:
+                if r === ObserveCommandResult.Stopped then
+                  Result.OKStopped(Response.Observed(fileId))
+                else Result.OK(Response.Observed(fileId))
 
       // The subscription is live before the observe command is sent, no event of a file is lost
       private def observe(
@@ -122,7 +187,10 @@ object ScorpioInstrumentActions:
                       .filter(_.dataLabel === fileId.value)
                       .evalMap(
                         onEvent(
+                          env.obsId,
+                          stepId,
                           fileId,
+                          env.odb,
                           controller.gdsClient,
                           files,
                           client =>
@@ -133,10 +201,17 @@ object ScorpioInstrumentActions:
                               .traverse_(_.sendAfter(fileId))
                         )
                       )
+          // Datasets of files that were not written are forgotten, as for an aborted exposure
+          release =
+            files.get.flatMap:
+              _.pending.toList.traverse_(f => env.odb.datasetAbort(env.obsId, ImageFileId(f)))
           result <- Stream
-                      .eval(ObserveActions.observePreamble(fileId, stepId, env) <* drain(files))
+                      .eval:
+                        preamble(fileId, env)
+                          .flatTap(r => drain(files).whenA(r === ObserveCommandResult.Success))
+                          <* release
                       .concurrently(perFile)
-          ret    <- ObserveActions.observeTail(fileId, stepId, env)(result)
+          ret    <- Stream.eval(tail(fileId, stepId, env)(result))
         yield ret
 
       override def observeActions(
