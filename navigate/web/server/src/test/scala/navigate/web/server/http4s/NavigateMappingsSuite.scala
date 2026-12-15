@@ -53,6 +53,7 @@ import navigate.model.AcMechsState
 import navigate.model.AcWindow
 import navigate.model.AcquisitionAdjustment
 import navigate.model.AltairGuideConfig
+import navigate.model.AltairGuideState
 import navigate.model.BafflesState
 import navigate.model.CommandResult
 import navigate.model.Distance
@@ -1267,7 +1268,8 @@ class NavigateMappingsSuite extends CatsEffectSuite {
         false,
         false,
         true,
-        false
+        false,
+        none
       ),
       GuideState(MountGuideOption.MountGuideOff,
                  M1GuideConfig.M1GuideOff,
@@ -1276,7 +1278,8 @@ class NavigateMappingsSuite extends CatsEffectSuite {
                  false,
                  false,
                  false,
-                 false
+                 false,
+                 none
       ),
       GuideState(
         MountGuideOption.MountGuideOff,
@@ -1286,7 +1289,8 @@ class NavigateMappingsSuite extends CatsEffectSuite {
         false,
         false,
         true,
-        false
+        false,
+        none
       ),
       GuideState(
         MountGuideOption.MountGuideOff,
@@ -1296,7 +1300,8 @@ class NavigateMappingsSuite extends CatsEffectSuite {
         false,
         false,
         true,
-        false
+        false,
+        AltairGuideState(true, true, false, false, false, false, false, true, false, false).some
       )
     )
 
@@ -1321,6 +1326,18 @@ class NavigateMappingsSuite extends CatsEffectSuite {
             |     p2Integrating
             |     oiIntegrating
             |     acIntegrating
+            |     altair {
+            |       aoLoopClosed
+            |       aoLoopSettled
+            |       laserMode
+            |       strapOn
+            |       sfoOn
+            |       strapLoopClosed
+            |       sfoLoopClosed
+            |       oiBlend
+            |       lgsP1Source
+            |       lgsOiSource
+            |     }
             |   }
             | }
             |""".stripMargin
@@ -4049,6 +4066,20 @@ object NavigateMappingsTest {
       to   <- h.downField("to").as[GuideProbe]
     } yield ProbeGuide(from, to)
 
+  given Decoder[AltairGuideState] = h =>
+    (
+      h.downField("aoLoopClosed").as[Boolean],
+      h.downField("aoLoopSettled").as[Boolean],
+      h.downField("laserMode").as[Boolean],
+      h.downField("strapOn").as[Boolean],
+      h.downField("sfoOn").as[Boolean],
+      h.downField("strapLoopClosed").as[Boolean],
+      h.downField("sfoLoopClosed").as[Boolean],
+      h.downField("oiBlend").as[Boolean],
+      h.downField("lgsP1Source").as[Boolean],
+      h.downField("lgsOiSource").as[Boolean]
+    ).mapN(AltairGuideState.apply)
+
   given Decoder[GuideState] = h =>
     h.downField("mountOffload").as[Boolean].map { mnt =>
       val m2 = h
@@ -4079,7 +4110,8 @@ object NavigateMappingsTest {
         p1,
         p2,
         oi,
-        ac
+        ac,
+        h.downField("altair").as[AltairGuideState].toOption
       )
     }
 

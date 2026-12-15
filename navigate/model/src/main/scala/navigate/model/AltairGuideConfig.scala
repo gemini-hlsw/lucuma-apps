@@ -10,7 +10,7 @@ import lucuma.core.util.TimeSpan
 
 /**
  * The tip/tilt guide star sensor (STRAP), which in the laser guide star modes receives the light of
- * the natural guide star. Using it includes closing its tip/tilt loop.
+ * the natural guide star. Using it includes closing its tip/tilt correction.
  *
  * @param magnitude
  *   magnitude of the tip/tilt guide star. TCC takes the exposure time, the gain and the flux mode
@@ -21,7 +21,7 @@ case class AltairTtgsGuideConfig(magnitude: Option[Double]) derives Eq
 
 /**
  * The focus sensor (SFO), which in the laser guide star modes receives the light of the natural
- * guide star. Using it includes closing its focus loop.
+ * guide star. Using it includes closing its focus correction.
  *
  * @param exposure
  *   exposure time of the focus sensor. If it is not defined, it is derived from the magnitude of
@@ -72,7 +72,7 @@ enum AltairGuideMode derives Eq {
  * The parameters that TCC sets in the Altair panel to guide with it.
  *
  * @param correct
- *   close the Altair loop, that is, apply its corrections
+ *   close the AO loop, that is, apply its corrections
  * @param mode
  *   the parameters that depend on the Altair mode
  */

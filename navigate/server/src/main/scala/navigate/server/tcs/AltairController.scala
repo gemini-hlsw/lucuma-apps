@@ -17,6 +17,7 @@ import navigate.epics.given
 import navigate.model.AltairConfig
 import navigate.model.AltairGuideConfig
 import navigate.model.AltairGuideMode
+import navigate.model.AltairGuideState
 import navigate.model.RotatorAngle.toDoubleDegrees
 import navigate.model.ShortcircuitTargetFilter
 import navigate.server.ApplyCommandResult
@@ -85,22 +86,45 @@ trait AltairController[F[_]] {
   def unpark: F[ApplyCommandResult]
 
   /**
-   * The Altair part of enabling the guide loops that has to be done before the loops of the
-   * telescope: the OI blending and the sources for the laser modes, and then the wavefront sensors
-   * and the Altair loop, as `startAltairWFS` does in TCC. Parameters that are not supported yet are
-   * logged and ignored.
+   * The Altair part of enabling the guide that has to be done before the M1 and M2 guide (the outer
+   * loop): the OI blending and the sources for the laser modes, and then the wavefront sensors and
+   * the AO loop (the inner one), as `startAltairWFS` does in TCC. Parameters that are not supported
+   * yet are logged and ignored.
+   *
+   * In the natural guide star mode, the AO loop is closed or opened as `config` asks. To close it,
+   * `stopGuiding` is run first, which must stop the wavefront sensors and turn off the M1 and M2
+   * guide (the outer loop), as TCC does before it closes the AO loop. It is not run if the AO loop
+   * is already closed. The mirror is flattened before the AO loop is closed, and after it is
+   * opened.
    *
    * It fails if the Altair mode is not known, or if it needs the laser parameters and they are not
    * given.
    */
-  def enableGuide(config: AltairGuideConfig): F[Unit]
+  def enableGuide(config: AltairGuideConfig, stopGuiding: F[Unit]): F[Unit]
 
   /**
-   * The Altair part of enabling the guide loops that has to be done after the loops of the
-   * telescope, which are the loops of the tip/tilt and focus for the laser modes, as
-   * `startAltairLoops` does in TCC. Parameters that are not supported yet are logged and ignored.
+   * The Altair part of disabling the guide, which has to be done after the M1 and M2 guide (the
+   * outer loop) was turned off, as `disable` does in TCC: open the AO loop (the inner one, between
+   * the Altair wavefront sensor and its deformable mirror), if it is closed, and flatten the
+   * mirror. Only the natural guide star mode is supported, in the others it is logged that the AO
+   * loop is left as it is. If the observation does not use Altair, nothing is done, and Altair is
+   * not even read, so its absence does not get in the way.
    */
-  def startGuideLoops(config: AltairGuideConfig): F[Unit]
+  def disableGuide: F[Unit]
+
+  /**
+   * The state of Altair that TCC shows in its guide picture and in its Altair panel. It fails if
+   * Altair cannot be read.
+   */
+  def guideState: F[AltairGuideState]
+
+  /**
+   * The Altair part of enabling the guide that has to be done after the M1 and M2 guide (the outer
+   * loop) was turned on: the STRAP (tip/tilt) and SFO (focus) corrections, which are subsystems
+   * inside Altair that are used only with the laser star, as `startAltairLoops` does in TCC.
+   * Parameters that are not supported yet are logged and ignored.
+   */
+  def startLgsCorrections(config: AltairGuideConfig): F[Unit]
 
   /**
    * Put the target filter back as the Altair configuration needs it, after a sky exposure disabled
@@ -141,6 +165,10 @@ object AltairController {
   // How long, and how often, to check that the probe and Altair are idle when parking, as in TCC
   private val IdleTimeout       = FiniteDuration(10, SECONDS)
   private val IdleCheckInterval = FiniteDuration(200, MILLISECONDS)
+
+  // How long to wait for the mirror to be flattened, and for the AO loop to change state, as in TCC
+  private val FlattenTimeout = FiniteDuration(15, SECONDS)
+  private val AoLoopTimeout  = FiniteDuration(20, SECONDS)
 
   /**
    * @param tcs
@@ -356,12 +384,54 @@ object AltairController {
               ).unlessA(config.mode.altairMode === mode)
             }
 
-          override def enableGuide(config: AltairGuideConfig): F[Unit] =
+          private val waitForFlatten: F[Unit] =
+            waitWhileBusy("Altair to flatten the mirror",
+                          sys.status.flattenBusy.verifiedRun(ConnectionTimeout),
+                          FlattenTimeout
+            )
+
+          private def tcsCorrect(enable: Boolean): F[Unit] =
+            tcs
+              .startCommand(tcsTimeout)
+              .aoConfigCommand
+              .correct(enable)
+              .post
+              .verifiedRun(ConnectionTimeout)
+              .void
+
+          private def waitForAoLoop(closed: Boolean): F[Unit] =
+            waitWhileBusy(
+              s"the AO loop to be ${closed.fold("closed", "opened")}",
+              sys.status.aoLoopRunning.verifiedRun(ConnectionTimeout).map(_ =!= closed),
+              AoLoopTimeout
+            )
+
+          private val aoLoopClosed: F[Boolean] =
+            sys.status.aoLoopRunning.verifiedRun(ConnectionTimeout)
+
+          /**
+           * As TCC does: the wavefront sensors are stopped and the M1 and M2 guide (the outer loop)
+           * is turned off, the mirror is flattened, and only then the AO loop is closed. TCC
+           * prepares the control matrix before that, which `configure` already did, so it is only
+           * checked.
+           */
+          private def closeAoLoop(stopGuiding: F[Unit]): F[Unit] =
+            checkControlMatrix *> stopGuiding *> flattenMirror *> waitForFlatten *>
+              tcsCorrect(true) *> waitForAoLoop(true)
+
+          private val openAoLoop: F[Unit] =
+            tcsCorrect(false) *> waitForAoLoop(false) *> flattenMirror
+
+          override def enableGuide(config: AltairGuideConfig, stopGuiding: F[Unit]): F[Unit] =
             checkMode(config) *> guideStarMagnitude.flatMap { magnitude =>
               // What the client leaves out is derived from the magnitude of the guide star
               val modeParameters = config.mode match {
                 case AltairGuideMode.Ngs(oiBlend)   =>
-                  notImplemented("the OI blending").whenA(oiBlend)
+                  notImplemented("the OI blending").whenA(oiBlend) *>
+                    aoLoopClosed.flatMap { closed =>
+                      if (config.correct) closeAoLoop(stopGuiding).unlessA(closed)
+                      else openAoLoop.whenA(closed)
+                    }
                 case AltairGuideMode.Lgs(ttgs, sfo) =>
                   ttgs.traverse_ { t =>
                     val m = t.magnitude.getOrElse(AltairGuideDefaults.ttgsMagnitude(magnitude))
@@ -373,23 +443,54 @@ object AltairController {
                     sfo.traverse_ { s =>
                       val e = s.exposure.getOrElse(AltairGuideDefaults.sfoExposure(magnitude))
                       notImplemented(s"the SFO configuration (exposure $e)")
-                    }
+                    } *>
+                    notImplemented(
+                      s"the ${config.correct.fold("closing", "opening")} of the AO loop"
+                    )
                 case AltairGuideMode.LgsP1(p1)      =>
-                  notImplemented("the use of PWFS1 as tip/tilt and focus source").whenA(p1)
+                  notImplemented("the use of PWFS1 as tip/tilt and focus source").whenA(p1) *>
+                    notImplemented(
+                      s"the ${config.correct.fold("closing", "opening")} of the AO loop"
+                    )
               }
 
-              modeParameters *>
-                notImplemented(
-                  s"the ${config.correct.fold("closing", "opening")} of the Altair loop"
-                )
+              modeParameters
             }
 
-          override def startGuideLoops(config: AltairGuideConfig): F[Unit] =
+          override def guideState: F[AltairGuideState] = (
+            sys.status.aoLoopRunning,
+            sys.status.aoLoopSettled,
+            sys.status.usingLaserWfs,
+            sys.status.strapOn,
+            sys.status.sfoOn,
+            sys.status.strapLoopClosed,
+            sys.status.sfoLoopClosed,
+            sys.status.oiBlend,
+            sys.status.lgsP1Source,
+            sys.status.lgsOiSource
+          ).mapN(AltairGuideState.apply).verifiedRun(ConnectionTimeout)
+
+          override def disableGuide: F[Unit] =
+            modeRef.get.flatMap {
+              case None                 => ().pure[F]
+              case Some(AltairMode.Ngs) => aoLoopClosed.flatMap(openAoLoop.whenA)
+              case Some(_)              =>
+                aoLoopClosed.flatMap { closed =>
+                  Logger[F]
+                    .warn(
+                      "Altair guide: the AO loop is closed and its mode is not natural guide star, " +
+                        "so it is left closed"
+                    )
+                    .whenA(closed)
+                }
+            }
+
+          override def startLgsCorrections(config: AltairGuideConfig): F[Unit] =
             checkMode(config) *> {
               config.mode match {
                 case AltairGuideMode.Lgs(ttgs, sfo) =>
-                  ttgs.traverse_(_ => notImplemented("closing the STRAP loop")) *>
-                    sfo.traverse_(_ => notImplemented("closing the SFO loop"))
+                  ttgs.traverse_(_ => notImplemented("closing the STRAP correction")) *>
+                    sfo.traverse_(_ => notImplemented("closing the SFO correction"))
                 case _                              => ().pure[F]
               }
             }
@@ -437,7 +538,11 @@ object AltairController {
             }
 
           /** Wait, as long as TCC does, while `busy` is true. */
-          private def waitWhileBusy(what: String, busy: F[Boolean]): F[Unit] =
+          private def waitWhileBusy(
+            what:    String,
+            busy:    F[Boolean],
+            timeout: FiniteDuration = IdleTimeout
+          ): F[Unit] =
             Async[F]
               .tailRecM(())(_ =>
                 busy.flatMap(
@@ -446,7 +551,7 @@ object AltairController {
                   )
                 )
               )
-              .timeoutTo(IdleTimeout, fail[Unit](s"Timed out waiting for $what"))
+              .timeoutTo(timeout, fail[Unit](s"Timed out waiting for $what"))
 
           private val waitForProbeToStop: F[Unit] =
             waitWhileBusy("Altair to stop following",

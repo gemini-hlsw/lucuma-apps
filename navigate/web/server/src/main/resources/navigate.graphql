@@ -234,6 +234,32 @@ enum M1CorrectionSource {
     GAOS
 }
 
+"""
+State of Altair, with the values TCC shows in its guide picture and its Altair panel
+"""
+type AltairGuideState {
+    """Is the AO loop closed? It is the inner loop, where the Altair wavefront sensor drives its deformable mirror"""
+    aoLoopClosed: Boolean!
+    """Has the AO loop settled?"""
+    aoLoopSettled: Boolean!
+    """Is Altair set up to use the laser wavefront sensor? Otherwise it uses the natural guide star"""
+    laserMode: Boolean!
+    """Is STRAP, the tip-tilt sensor of the laser mode, on?"""
+    strapOn: Boolean!
+    """Is the slow focus sensor integrating?"""
+    sfoOn: Boolean!
+    """Is the STRAP tip/tilt correction closed? Used only with the laser star"""
+    strapLoopClosed: Boolean!
+    """Is the SFO focus correction closed? Used only with the laser star"""
+    sfoLoopClosed: Boolean!
+    """Is the OI wavefront sensor blended into the Altair correction?"""
+    oiBlend: Boolean!
+    """Is PWFS1 the source of the tip-tilt in the laser mode?"""
+    lgsP1Source: Boolean!
+    """Is the OIWFS the source of the tip-tilt in the laser mode?"""
+    lgsOiSource: Boolean!
+}
+
 type GuideConfigurationState {
     """M2 Tip-Tilt correction sources. An empty array means no corrections"""
     m2Inputs: [TipTiltSource!]
@@ -253,6 +279,8 @@ type GuideConfigurationState {
     oiIntegrating: Boolean!
     """Is the AC/HRWFS integrating?"""
     acIntegrating: Boolean!
+    """Altair state. It is only present at the sites that have Altair"""
+    altair: AltairGuideState
 }
 
 input GuideConfigurationInput {
@@ -282,7 +310,7 @@ the mode must be the one Altair was configured with. Only the natural guide star
 for now, the other parameters are accepted and ignored with a warning in the log.
 """
 input AltairGuideInput {
-    """Close the Altair loop, so its corrections are applied"""
+    """Close the AO loop, so its corrections are applied"""
     correct: Boolean!
     """Altair mode these parameters are for"""
     mode: AltairMode!
@@ -320,7 +348,7 @@ input AltairLgsP1GuideInput {
     p1TipTiltFocus: Boolean!
 }
 
-"""Tip/tilt guide star sensor (STRAP). Using it includes closing its tip/tilt loop"""
+"""Tip/tilt guide star sensor (STRAP). Using it includes closing its tip/tilt correction"""
 input AltairTtgsGuideInput {
     """
     Magnitude of the tip/tilt guide star, between 10 and 19 in steps of 0.5. The exposure time, the
@@ -330,7 +358,7 @@ input AltairTtgsGuideInput {
     magnitude: Float
 }
 
-"""Focus sensor (SFO). Using it includes closing its focus loop"""
+"""Focus sensor (SFO). Using it includes closing its focus correction"""
 input AltairSfoGuideInput {
     """
     Exposure time of the focus sensor, 1, 2, 5, 10, 20 or 50 ms. If it is not given, it is the same

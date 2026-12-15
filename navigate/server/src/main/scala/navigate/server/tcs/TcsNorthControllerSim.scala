@@ -7,8 +7,13 @@ import cats.effect.Async
 import cats.syntax.all.*
 import fs2.concurrent.SignallingRef
 import lucuma.core.enums.Instrument
+import lucuma.core.model.TelescopeGuideConfig
 import monocle.syntax.all.focus
 import mouse.boolean.*
+import navigate.model.AltairGuideConfig
+import navigate.model.AltairGuideMode
+import navigate.model.AltairGuideState
+import navigate.model.GuideState
 import navigate.model.MechSystemState
 import navigate.model.enums.AcNdFilter
 import navigate.model.enums.FollowStatus.Following
@@ -68,6 +73,45 @@ class TcsNorthControllerSim[F[_]: Async](stateRef: SignallingRef[F, TcsSimState]
         )
       )
       .as(ApplyCommandResult.Completed)
+
+  /**
+   * Besides the M1 and M2 guide, the Altair state follows the Altair parameters, if there are any.
+   * Everything settles at once and the sensors the parameters ask for are on and closed, as if the
+   * real ones had done it.
+   */
+  override def enableGuide(
+    config: TelescopeGuideConfig,
+    altair: Option[AltairGuideConfig]
+  ): F[ApplyCommandResult] =
+    super.enableGuide(config, altair) <*
+      altair.traverse_(a => stateRef.update(TcsSimState.altair.replace(altairGuideState(a))))
+
+  override def altairDisableGuide: F[ApplyCommandResult] =
+    stateRef
+      .update(
+        TcsSimState.altair.modify(_.copy(aoLoopClosed = false, aoLoopSettled = false))
+      )
+      .as(ApplyCommandResult.Completed)
+
+  override def getGuideState: F[GuideState] =
+    (super.getGuideState, stateRef.get.map(_.altair)).mapN((g, a) => g.copy(altair = a.some))
+
+  private def altairGuideState(config: AltairGuideConfig): AltairGuideState = {
+    val default = AltairGuideState.default
+    val base    = default.copy(aoLoopClosed = config.correct, aoLoopSettled = config.correct)
+    config.mode match {
+      case AltairGuideMode.Ngs(oiBlend)   => base.copy(oiBlend = oiBlend)
+      case AltairGuideMode.Lgs(ttgs, sfo) =>
+        base.copy(
+          laserMode = true,
+          strapOn = ttgs.isDefined,
+          sfoOn = sfo.isDefined,
+          strapLoopClosed = ttgs.isDefined,
+          sfoLoopClosed = sfo.isDefined
+        )
+      case AltairGuideMode.LgsP1(p1)      => base.copy(laserMode = true, lgsP1Source = p1)
+    }
+  }
 
 }
 

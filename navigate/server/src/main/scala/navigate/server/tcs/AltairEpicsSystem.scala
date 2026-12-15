@@ -71,6 +71,41 @@ object AltairEpicsSystem {
     /** Message of the `prepareCm` taskControl record, which tells why it failed */
     def matrixPreparationMessage: VerifiedEpics[F, F, String]
 
+    /** Is the deformable mirror being flattened? It is the BUSY field of Altair's `flatten`. */
+    def flattenBusy: VerifiedEpics[F, F, Boolean]
+
+    /** Is the AO loop (the inner one, of the deformable mirror) closed? */
+    def aoLoopRunning: VerifiedEpics[F, F, Boolean]
+
+    /** Has the AO loop settled? It is the `wfcs:settled` status, a double that is 0 if not. */
+    def aoLoopSettled: VerifiedEpics[F, F, Boolean]
+
+    /**
+     * Is STRAP, the tip-tilt sensor of the laser mode, on? It is on if its gate level is 1 or more.
+     */
+    def strapOn: VerifiedEpics[F, F, Boolean]
+
+    /** Is the slow focus sensor integrating? It is the `sfo:observing` status. */
+    def sfoOn: VerifiedEpics[F, F, Boolean]
+
+    /** Is the STRAP tip/tilt correction, used only with the laser star, closed? */
+    def strapLoopClosed: VerifiedEpics[F, F, Boolean]
+
+    /**
+     * Is the SFO focus correction, used only with the laser star, closed? It is `enabled` in the
+     * `lgszoomSfoLoop` status.
+     */
+    def sfoLoopClosed: VerifiedEpics[F, F, Boolean]
+
+    /** Is the OI wavefront sensor blended into the Altair correction? */
+    def oiBlend: VerifiedEpics[F, F, Boolean]
+
+    /** Is PWFS1 the source of the tip-tilt in the LGS mode? */
+    def lgsP1Source: VerifiedEpics[F, F, Boolean]
+
+    /** Is the OIWFS the source of the tip-tilt in the LGS mode? */
+    def lgsOiSource: VerifiedEpics[F, F, Boolean]
+
     /** Is the AOWFS probe following its guide star? It is the `followS` status of Altair. */
     def follow: VerifiedEpics[F, F, FollowStatus]
 
@@ -181,6 +216,36 @@ object AltairEpicsSystem {
       override def matrixPreparationMessage: VerifiedEpics[F, F, String] =
         read(ch.matrixPrepMessage)
 
+      override def flattenBusy: VerifiedEpics[F, F, Boolean] =
+        read(ch.flattenBusy).map(_ === CarState.BUSY)
+
+      override def aoLoopRunning: VerifiedEpics[F, F, Boolean] =
+        read(ch.aoLoopRunning).map(_ =!= 0)
+
+      override def aoLoopSettled: VerifiedEpics[F, F, Boolean] =
+        read(ch.aoLoopSettled).map(_ =!= 0.0)
+
+      override def strapOn: VerifiedEpics[F, F, Boolean] =
+        read(ch.strapGate).map(_ >= 1)
+
+      override def sfoOn: VerifiedEpics[F, F, Boolean] =
+        read(ch.sfoObserving).map(_ === 1)
+
+      override def strapLoopClosed: VerifiedEpics[F, F, Boolean] =
+        read(ch.strapLoop).map(_ === 1)
+
+      override def sfoLoopClosed: VerifiedEpics[F, F, Boolean] =
+        read(ch.sfoLoop).map(_.trim.equalsIgnoreCase("enabled"))
+
+      override def oiBlend: VerifiedEpics[F, F, Boolean] =
+        read(ch.oiBlend).map(_ === 1)
+
+      override def lgsP1Source: VerifiedEpics[F, F, Boolean] =
+        read(ch.lgsP1Source).map(_ === 1)
+
+      override def lgsOiSource: VerifiedEpics[F, F, Boolean] =
+        read(ch.lgsOiSource).map(_ === 1)
+
       override def follow: VerifiedEpics[F, F, FollowStatus] =
         read(ch.follow).map(f => f.trim.equalsIgnoreCase("ON").fold(Following, NotFollowing))
 
@@ -261,9 +326,10 @@ object AltairEpicsSystem {
 
   def build[F[_]: {Dispatcher, Temporal}](
     service: EpicsService[F],
-    top:     NonEmptyString
+    top:     NonEmptyString,
+    sfoTop:  NonEmptyString
   ): Resource[F, AltairEpicsSystem[F]] = for {
-    ch  <- AltairChannels.build(service, top)
+    ch  <- AltairChannels.build(service, top, sfoTop)
     ul  <- TaskControlCommand.build(
              service,
              ch.telltale,

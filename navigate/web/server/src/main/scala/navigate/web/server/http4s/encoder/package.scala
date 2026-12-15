@@ -19,6 +19,7 @@ import lucuma.odb.json.offset.query.given
 import lucuma.odb.json.time.query.given
 import navigate.model.AcMechsState
 import navigate.model.AcquisitionAdjustment
+import navigate.model.AltairGuideState
 import navigate.model.BafflesState
 import navigate.model.Distance
 import navigate.model.EnclosureState
@@ -53,6 +54,20 @@ package object encoder {
       "to"   -> s.to.asJson
     )
 
+  given Encoder[AltairGuideState] = s =>
+    Json.obj(
+      "aoLoopClosed"    -> s.aoLoopClosed.asJson,
+      "aoLoopSettled"   -> s.aoLoopSettled.asJson,
+      "laserMode"       -> s.laserMode.asJson,
+      "strapOn"         -> s.strapOn.asJson,
+      "sfoOn"           -> s.sfoOn.asJson,
+      "strapLoopClosed" -> s.strapLoopClosed.asJson,
+      "sfoLoopClosed"   -> s.sfoLoopClosed.asJson,
+      "oiBlend"         -> s.oiBlend.asJson,
+      "lgsP1Source"     -> s.lgsP1Source.asJson,
+      "lgsOiSource"     -> s.lgsOiSource.asJson
+    )
+
   given Encoder[GuideState] = s => {
     val m2fields: List[(String, Json)] = s.m2Guide match {
       case M2GuideConfig.M2GuideOff               =>
@@ -78,7 +93,8 @@ package object encoder {
         "p1Integrating" -> s.p1Integrating.asJson,
         "p2Integrating" -> s.p2Integrating.asJson,
         "oiIntegrating" -> s.oiIntegrating.asJson,
-        "acIntegrating" -> s.acIntegrating.asJson
+        "acIntegrating" -> s.acIntegrating.asJson,
+        "altair"        -> s.altair.map(_.asJson).getOrElse(Json.Null)
       )
     )
   }

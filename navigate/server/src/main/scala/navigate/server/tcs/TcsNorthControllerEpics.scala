@@ -19,6 +19,7 @@ import navigate.epics.VerifiedEpics.*
 import navigate.epics.given
 import navigate.model.AltairConfig
 import navigate.model.AltairGuideConfig
+import navigate.model.GuideState
 import navigate.model.MechSystemState
 import navigate.model.Target
 import navigate.model.TcsConfig
@@ -112,6 +113,23 @@ class TcsNorthControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   override def altairUnpark: F[ApplyCommandResult] = altairController.unpark
 
+  /**
+   * The guide state with the state of Altair. If Altair cannot be read, the rest of the guide state
+   * is still given, and it has no Altair state.
+   */
+  override def getGuideState: F[GuideState] =
+    for {
+      g <- super.getGuideState
+      a <- altairController.guideState.attempt.flatMap {
+             case Right(s) => s.some.pure[F]
+             case Left(e)  =>
+               Logger[F].debug(e)("Cannot read the Altair state").as(none)
+           }
+    } yield g.copy(altair = a)
+
+  override def altairDisableGuide: F[ApplyCommandResult] =
+    altairController.disableGuide.as(ApplyCommandResult.Completed)
+
   override protected def defaultLightSource(config: TcsConfig): LightSource =
     config.altair.fold(LightSource.Sky)(_ => LightSource.AO)
 
@@ -121,15 +139,21 @@ class TcsNorthControllerEpics[F[_]: {Async, Parallel, Logger}](
   override protected def restoreTargetFilter: F[Unit] = altairController.restoreTargetFilter
 
   override protected def enableAltairGuide(altair: AltairGuideConfig): F[Unit] =
-    altairController.enableGuide(altair)
+    altairController.enableGuide(altair, stopAllWfs.void *> disableGuide.void)
 
-  override protected def startAltairGuideLoops(altair: AltairGuideConfig): F[Unit] =
-    altairController.startGuideLoops(altair)
+  override protected def startAltairLgsCorrections(altair: AltairGuideConfig): F[Unit] =
+    altairController.startLgsCorrections(altair)
 
   override protected def awaitAltairMatrix: F[Unit] = altairController.awaitControlMatrix
 
-  override protected def altairState: VerifiedEpics[F, F, MechSystemState] =
-    (sys.altair.status.parked, sys.altair.status.follow).mapN(MechSystemState.apply)
+  /** If Altair cannot be read, it is taken as parked and not following */
+  override protected def altairState: F[MechSystemState] =
+    (sys.altair.status.parked, sys.altair.status.follow)
+      .mapN(MechSystemState.apply)
+      .verifiedRun(ConnectionTimeout)
+      .handleErrorWith(e =>
+        Logger[F].debug(e)("Cannot read the Altair state").as(MechSystemState.default)
+      )
 }
 
 object TcsNorthControllerEpics {

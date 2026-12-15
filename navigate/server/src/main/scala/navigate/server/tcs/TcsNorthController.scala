@@ -19,4 +19,10 @@ trait TcsNorthController[F[_]] extends TcsBaseController[F] {
   /** Unpark Altair: turn on the deformable mirror and open the shutters */
   def altairUnpark: F[ApplyCommandResult]
 
+  /**
+   * The Altair part of disabling the guide, which goes after turning off the M1 and M2 guide (the
+   * outer loop): open the AO loop and flatten the mirror.
+   */
+  def altairDisableGuide: F[ApplyCommandResult]
+
 }

@@ -50,6 +50,7 @@ import navigate.epics.TestChannel
 import navigate.model.AcMechsState
 import navigate.model.AcWindow
 import navigate.model.AltairConfig
+import navigate.model.AltairGuideState
 import navigate.model.AutoparkAowfs
 import navigate.model.AutoparkGems
 import navigate.model.AutoparkOiwfs
@@ -1529,6 +1530,33 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     testGuiding(TipTiltSource.PWFS2, M1Source.PWFS2, Focus[State](_.pwfs2TrackingState))
   }
 
+  epicsTest("Enable and disable Altair guiding") {
+    for {
+      (st, ctr) <- createController(Site.GN)
+      _         <- setWfsTrackingState(st.tcs, Focus[State](_.pwfs2TrackingState))
+      _         <- ctr.enableGuide(guideConfig(TipTiltSource.GAOS, M1Source.GAOS), none)
+      r1        <- st.tcs.get
+      _         <- ctr.disableGuide
+      r2        <- st.tcs.get
+    } yield {
+      checkGuide(r1, guideConfig(TipTiltSource.GAOS, M1Source.GAOS))
+      // As TCC does, the guide output is AO when Altair is a source of tip/tilt
+      assertEquals(r1.oiwfsSelect.output.value, "AO".some)
+      checkGuide(r2, noGuideConfig)
+    }
+  }
+
+  epicsTest("Altair guiding is not configured without a nod/chop configuration") {
+    for {
+      (st, ctr) <- createController(Site.GN)
+      _         <- ctr.enableGuide(guideConfig(TipTiltSource.GAOS, M1Source.GAOS), none)
+      r1        <- st.tcs.get
+    } yield {
+      assertEquals(r1.m2GuideConfig.source.value, none)
+      assertEquals(r1.oiwfsSelect.output.value, none)
+    }
+  }
+
   epicsTest("Set guide mode OIWFS to OIWFS") {
     val guideCfg = guideConfig(TipTiltSource.OIWFS, M1Source.OIWFS).copy(
       probeGuide = ProbeGuide(GuideProbe.GmosOIWFS, GuideProbe.GmosOIWFS).some
@@ -1733,7 +1761,8 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       false,
       false,
       true,
-      false
+      false,
+      none
     )
 
     for {
@@ -1749,6 +1778,51 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       assert(r1.guideStatus.m1Source.connected)
       assert(r1.guideStatus.m2OiGuide.connected)
       assertEquals(g, testGuide)
+    }
+  }
+
+  epicsTest("Read guide state with the Altair state at GN") {
+    for {
+      (st, ctr) <- createController(Site.GN)
+      d         <- ctr.getGuideState
+      _         <- st.altair.update(
+                     _.copy(
+                       aoLoopRunning = true,
+                       aoLoopSettled = true,
+                       usingLaserWfs = true,
+                       strapOn = true,
+                       sfoOn = false,
+                       strapLoopClosed = true,
+                       sfoLoopClosed = false,
+                       oiBlend = false,
+                       lgsP1Source = true,
+                       lgsOiSource = false
+                     )
+                   )
+      g         <- ctr.getGuideState
+    } yield {
+      assertEquals(d.altair, AltairGuideState.default.some)
+      assertEquals(
+        g.altair,
+        AltairGuideState(
+          aoLoopClosed = true,
+          aoLoopSettled = true,
+          laserMode = true,
+          strapOn = true,
+          sfoOn = false,
+          strapLoopClosed = true,
+          sfoLoopClosed = false,
+          oiBlend = false,
+          lgsP1Source = true,
+          lgsOiSource = false
+        ).some
+      )
+    }
+  }
+
+  epicsTest("The guide state has no Altair state at GS") {
+    createController(Site.GS).flatMap { case (_, ctr) =>
+      ctr.getGuideState.map(g => assertEquals(g.altair, none))
     }
   }
 
@@ -1831,6 +1905,18 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
       assertEquals(s0.altair, MechSystemState(Parked, NotFollowing))
       assertEquals(s1.altair, MechSystemState(NotParked, Following))
       assertEquals(s2.altair, MechSystemState(Parked, NotFollowing))
+    }
+  }
+
+  epicsTest("An unreachable Altair does not prevent reading the telescope and guide states") {
+    for {
+      (st, ctr) <- createController(Site.GN)
+      _         <- st.altair.update(_.copy(unreachable = true))
+      t         <- ctr.getTelescopeState
+      g         <- ctr.getGuideState
+    } yield {
+      assertEquals(t.altair, MechSystemState(Parked, NotFollowing))
+      assertEquals(g.altair, none)
     }
   }
 

@@ -39,6 +39,16 @@ case class AltairChannels[F[_]](
   gaosBusy:          Channel[F, CarState],
   matrixPrepState:   Channel[F, CarState],
   matrixPrepMessage: Channel[F, String],
+  flattenBusy:       Channel[F, CarState],
+  aoLoopRunning:     Channel[F, Int],
+  aoLoopSettled:     Channel[F, Double],
+  strapGate:         Channel[F, Int],
+  sfoObserving:      Channel[F, Int],
+  strapLoop:         Channel[F, Int],
+  sfoLoop:           Channel[F, String],
+  oiBlend:           Channel[F, Int],
+  lgsP1Source:       Channel[F, Int],
+  lgsOiSource:       Channel[F, Int],
   follow:            Channel[F, String],
   parked:            Channel[F, Int]
 )
@@ -81,7 +91,8 @@ object AltairChannels {
 
   def build[F[_]](
     service: EpicsService[F],
-    top:     NonEmptyString
+    top:     NonEmptyString,
+    sfoTop:  NonEmptyString
   ): Resource[F, AltairChannels[F]] = for {
     t   <- service.getChannel[String](top, "health.VAL").map(TelltaleChannel(sysName, _))
     ulp <- service.getChannel[String](top, s"$UseLwfsRecord.A")
@@ -103,6 +114,16 @@ object AltairChannels {
     gb  <- service.getChannel[CarState](top, "WfcsCcC.VAL")
     mps <- service.getChannel[CarState](top, "prepareCm.BUSY")
     mpm <- service.getChannel[String](top, "prepareCm.MESS")
+    fb  <- service.getChannel[CarState](top, "flatten.BUSY")
+    lr  <- service.getChannel[Int](top, "wfcs:aoLoopRunning")
+    ls  <- service.getChannel[Double](top, "wfcs:settled")
+    sg  <- service.getChannel[Int](top, "strapDevStatus.VALH")
+    so  <- service.getChannel[Int](sfoTop, "observing")
+    sl  <- service.getChannel[Int](top, "wfcs:strapCorrCtl.VALA")
+    fl2 <- service.getChannel[String](top, "cc:lgszoomSfoLoop.VAL")
+    ob  <- service.getChannel[Int](top, "oiwfsSource.VALA")
+    l1  <- service.getChannel[Int](top, "lgsttSource.VALA")
+    lo  <- service.getChannel[Int](top, "lgsttSource.VALB")
     fl  <- service.getChannel[String](top, "followS.VAL")
     pk  <- service.getChannel[Int](top, "sad:parked.VAL")
   } yield AltairChannels(t,
@@ -125,6 +146,16 @@ object AltairChannels {
                          gb,
                          mps,
                          mpm,
+                         fb,
+                         lr,
+                         ls,
+                         sg,
+                         so,
+                         sl,
+                         fl2,
+                         ob,
+                         l1,
+                         lo,
                          fl,
                          pk
   )
