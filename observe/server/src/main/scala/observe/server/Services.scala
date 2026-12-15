@@ -70,6 +70,7 @@ import org.http4s.ember.client.EmberClientBuilder
 import org.http4s.headers.Authorization
 import org.http4s.jdkhttpclient.JdkWSClient
 import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.LoggerFactory
 import org.typelevel.otel4s.trace.Tracer
 
 import java.util.concurrent.TimeUnit
@@ -114,7 +115,7 @@ object Services {
     service:      CaService,
     tops:         Map[String, String],
     instanceName: String
-  )(using Logger[IO], Temporal[IO], Tracer[IO]) {
+  )(using Logger[IO], LoggerFactory[IO], Temporal[IO], Tracer[IO]) {
     val reconnectionStrategy: ReconnectionStrategy =
       (attempt, reason) =>
         // Web Socket close codes: https://developer.mozilla.org/en-US/docs/Web/API/CloseEvent
@@ -463,7 +464,7 @@ object Services {
       } else
         Resource.eval(Igrins2ControllerSim[F])
 
-    def scorpio[F[_]: {Async, Logger, UUIDGen}](
+    def scorpio[F[_]: {Async, Logger, LoggerFactory, UUIDGen}](
       httpClient:   Client[F],
       instanceName: String
     ): Resource[F, ScorpioController[F]] =
@@ -571,7 +572,7 @@ object Services {
     sso:          LucumaSSOConfiguration,
     service:      CaService,
     instanceName: String
-  )(using Temporal[IO], Logger[IO], Tracer[IO]): Resource[IO, Services[IO]] =
+  )(using Temporal[IO], Logger[IO], LoggerFactory[IO], Tracer[IO]): Resource[IO, Services[IO]] =
     Builder(settings, sso, service, decodeTops(settings.tops), instanceName).build(site, httpClient)
 
   def dummy[F[_]: {Async, Logger}]: F[Services[F]] =

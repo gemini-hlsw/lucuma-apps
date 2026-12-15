@@ -155,7 +155,7 @@ trait ObserveActions {
   /**
    * Method to process observe results and act accordingly to the response
    */
-  private def observeTail[F[_]: Temporal](
+  def observeTail[F[_]: Temporal](
     fileId: ImageFileId,
     stepId: Step.Id,
     env:    ObserveEnvironment[F]

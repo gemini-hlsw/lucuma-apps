@@ -110,7 +110,7 @@ object SeqTranslate {
         otherSubsystemHandlers: Map[ObservatorySubsystem, SubsystemOverrides => SubsystemHandler[
           F
         ]],
-        headers:                SubsystemOverrides => HeaderExtraData => List[Header[F]]
+        headers:                KeywordsClient[F] => HeaderExtraData => List[Header[F]]
       ): StepGen[F] = {
 
         val configs: Map[Subsystem, SubsystemOverrides => Action[F]] =
@@ -136,7 +136,7 @@ object SeqTranslate {
             observation.id,
             inst,
             otherSubsystemHandlers.values.toList.map(_(ov)),
-            headers(ov),
+            headers,
             ctx,
             environment
           )
@@ -193,10 +193,7 @@ object SeqTranslate {
       buildStep(
         DataId(s"${observation.title}-$dataIdx"),
         calcSubsystems(step.telescopeConfig, insStep),
-        (ov: SubsystemOverrides) =>
-          calcHeaders(observation, step, insStep.stepType, insStep.instrumentHeader)(
-            insStep.instrumentHandler(ov).keywordsClient
-          )
+        calcHeaders(observation, step, insStep.stepType, insStep.instrumentHeader)
       )
     }
 

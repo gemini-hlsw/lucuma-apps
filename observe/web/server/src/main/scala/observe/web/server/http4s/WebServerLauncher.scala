@@ -51,6 +51,8 @@ import org.http4s.server.middleware.HSTS
 import org.http4s.server.middleware.Logger as Http4sLogger
 import org.http4s.server.websocket.WebSocketBuilder2
 import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.LoggerFactory
+import org.typelevel.log4cats.slf4j.Slf4jFactory
 import org.typelevel.log4cats.syntax.*
 import org.typelevel.otel4s.context.ContextManager
 import org.typelevel.otel4s.metrics.MeterProvider
@@ -408,6 +410,7 @@ object WebServerLauncher extends IOApp with LogInitialization {
     conf:       ObserveConfiguration,
     httpClient: Client[IO]
   )(using Logger[IO], OtelServices[IO]): Resource[IO, ObserveEngine[IO]] =
+    given LoggerFactory[IO] = Slf4jFactory.create[IO]
     for {
       client <- Resource.eval(HttpInstrumentation.client[IO].map(_(httpClient)))
       caS    <- Resource.eval(CaServiceInit.caInit[IO](conf.observeEngine))

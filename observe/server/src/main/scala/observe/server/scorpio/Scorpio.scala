@@ -21,8 +21,8 @@ import observe.model.enums.ObserveCommandResult
 import observe.server.*
 import observe.server.keywords.GdsClient
 import observe.server.keywords.GdsInstrument
-import observe.server.keywords.KeywordBag
 import observe.server.keywords.Header
+import observe.server.keywords.KeywordBag
 import observe.server.keywords.KeywordsClient
 import observe.server.keywords.dummyHeader
 import org.typelevel.log4cats.Logger
@@ -80,7 +80,7 @@ final case class Scorpio[F[_]: {Logger, Temporal as F}](
   ): Stream[F, Progress] = Stream.empty
 
   override def instrumentActions: InstrumentActions[F] =
-    InstrumentActions.defaultInstrumentActions[F]
+    ScorpioInstrumentActions[F](controller)
 
 }
 
