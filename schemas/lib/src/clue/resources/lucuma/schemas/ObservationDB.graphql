@@ -6388,6 +6388,17 @@ type Subscription {
   that program.
   """
   groupEdit(input: GroupEditInput): GroupEdit!
+
+  """
+  Subscribes to an event that is generated for each group in a top-level
+  group's tree whenever the groups' `standing` and `progress` are recalculated
+  in the background, or a retry of their calculation is scheduled, even if
+  neither changed, since their `calculationState` did.  If a group id is
+  provided, the event is only generated for that group.  If a program id is
+  provided then the event must correspond to a group in that program.
+  Recalculations aren't reported by `groupEdit`.
+  """
+  groupCalculationUpdate(input: GroupCalculationUpdateInput): GroupCalculationUpdate!
   configurationRequestEdit(input: ConfigurationRequestEditInput): ConfigurationRequestEdit!
   executionEventAdded(input: ExecutionEventAddedInput): ExecutionEventAdded!
 
@@ -6554,6 +6565,18 @@ input GroupEditInput {
   programId: ProgramId
 }
 
+"""
+Input to the `groupCalculationUpdate` subscription.  Specify a program id
+and/or a group id to limit events to that program and/or group.
+"""
+input GroupCalculationUpdateInput {
+  """If set, only events for groups in this program are sent."""
+  programId: ProgramId
+
+  """If set, only events for this group are sent."""
+  groupId: GroupId
+}
+
 input ConfigurationRequestEditInput {
   """Program ID"""
   programId: ProgramId
@@ -6630,6 +6653,18 @@ type GroupEdit {
   groupId: GroupId
 
   """Edited group, or null if it's the top-level group."""
+  value: Group
+}
+
+"""
+Event sent when a group's `standing` and `progress` have been recalculated, or
+a retry of their calculation has been scheduled.
+"""
+type GroupCalculationUpdate {
+  """The id of the recalculated group."""
+  groupId: GroupId!
+
+  """The recalculated group, or null if it no longer exists."""
   value: Group
 }
 
@@ -13563,15 +13598,16 @@ type Group {
   """
   The group's progress toward satisfying its constraints: how many elements
   are complete, whether the group is complete or can no longer be completed,
-  and when and what may be observed next.  Calculated when queried, so it is
-  never out of date.  Null for a deleted group.
+  and when and what may be observed next.  Calculated in the background with
+  the group's `standing`, whose calculation state it shares: see
+  `CalculatedGroupProgress`.  Null for a deleted group.
   """
-  progress: GroupProgress
+  progress: CalculatedGroupProgress
 
   """
   Whether the groups around this one, itself included, still want work in it.
   Calculated in the background when something relevant changes (or when time
-  passing may change it), so it may briefly lag `progress`: see
+  passing may change it), together with `progress`: see
   `CalculatedGroupStanding`.  Null for a deleted group.
   """
   standing: CalculatedGroupStanding
@@ -14011,6 +14047,11 @@ running out.  Until then `calculationState` is `PENDING` (or `RETRY`, after a
 failed calculation), and `value` is the standing last calculated, which may be
 out of date in either direction.  It is `READY` once the standing reflects
 everything recorded.
+
+Each time the standing is recalculated, or a retry is scheduled, the group,
+and every other group in its top-level group's tree, is reported by the
+`groupCalculationUpdate` subscription, even when the value didn't change,
+since `calculationState` did.
 """
 type CalculatedGroupStanding {
   """The current state of the background calculation."""
@@ -14018,6 +14059,29 @@ type CalculatedGroupStanding {
 
   """The standing, as last calculated."""
   value: GroupStanding!
+}
+
+"""
+A group's progress, as last calculated in the background, together with its
+standing (`CalculatedGroupStanding`), whose calculation state it shares.
+
+The progress is recalculated whenever something that may change it happens:
+a change to the group or one of its observations, an observation in its tree
+starting or completing, or the time for observing a group's next element
+running out, or no longer being preferred.  Until then `calculationState` is
+`PENDING` (or `RETRY`, after a failed calculation), and `value` is the progress
+last calculated, which may be out of date.  It is `READY` once the progress
+reflects everything recorded.  As for the standing, each recalculation is
+reported by `groupCalculationUpdate`.
+"""
+type CalculatedGroupProgress {
+  """The current state of the background calculation."""
+  calculationState: CalculationState!
+
+  """
+  The progress, as last calculated.  Null until the group is first calculated.
+  """
+  value: GroupProgress
 }
 
 """
@@ -15659,7 +15723,8 @@ type Observation {
   Whether the groups around the observation still want it: its group's
   standing, or viable outside any group.  Independent of the workflow state.
   Calculated in the background, like the group's: see
-  `CalculatedGroupStanding`.
+  `CalculatedGroupStanding`.  Its recalculation is reported by its group's
+  `groupCalculationUpdate` event, not by `observationEdit`.
   """
   groupStanding: CalculatedGroupStanding!
 

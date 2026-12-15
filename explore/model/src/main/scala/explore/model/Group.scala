@@ -12,9 +12,12 @@ import eu.timepit.refined.types.string.NonEmptyString
 import io.circe.Decoder
 import io.circe.refined.given
 import lucuma.core.enums.CalibrationRole
+import lucuma.core.model.group.GroupProgress
+import lucuma.core.model.group.GroupStanding
 import lucuma.core.optics.syntax.lens.*
 import lucuma.core.util.CalculatedValue
 import lucuma.core.util.TimeSpan
+import lucuma.odb.json.groupprogress.given
 import lucuma.odb.json.time.decoder.given
 import lucuma.schemas.decoders.given
 import monocle.Focus
@@ -26,6 +29,7 @@ case class Group(
   minimumRequired:             Option[NonNegShort],
   minimumInterval:             Option[TimeSpan],
   maximumInterval:             Option[TimeSpan],
+  strictIntervals:             Boolean,
   ordered:                     Boolean,
   sameNight:                   Boolean,
   minimumObservationsPerNight: Option[PosShort],
@@ -34,7 +38,9 @@ case class Group(
   calibrationRoles:            List[CalibrationRole],
   parentId:                    Option[Group.Id],
   parentIndex:                 NonNegShort,
-  timeEstimateRange:           Option[CalculatedValue[Option[ProgramTimeRange]]]
+  timeEstimateRange:           Option[CalculatedValue[Option[ProgramTimeRange]]],
+  progress:                    Option[CalculatedValue[Option[GroupProgress]]],
+  standing:                    Option[CalculatedValue[GroupStanding]]
 ) derives Eq,
       Decoder:
   def isAnd: Boolean = minimumRequired.isEmpty
@@ -57,6 +63,7 @@ object Group:
   val name: Lens[Group, Option[NonEmptyString]]                                         = Focus[Group](_.name)
   val minimumInterval: Lens[Group, Option[TimeSpan]]                                    = Focus[Group](_.minimumInterval)
   val maximumInterval: Lens[Group, Option[TimeSpan]]                                    = Focus[Group](_.maximumInterval)
+  val strictIntervals: Lens[Group, Boolean]                                             = Focus[Group](_.strictIntervals)
   val minimumRequired: Lens[Group, Option[NonNegShort]]                                 = Focus[Group](_.minimumRequired)
   val ordered: Lens[Group, Boolean]                                                     = Focus[Group](_.ordered)
   val sameNight: Lens[Group, Boolean]                                                   = Focus[Group](_.sameNight)
@@ -69,6 +76,10 @@ object Group:
   val parentIndex: Lens[Group, NonNegShort]                                             = Focus[Group](_.parentIndex)
   val timeEstimateRange: Lens[Group, Option[CalculatedValue[Option[ProgramTimeRange]]]] =
     Focus[Group](_.timeEstimateRange)
+  val progress: Lens[Group, Option[CalculatedValue[Option[GroupProgress]]]]             =
+    Focus[Group](_.progress)
+  val standing: Lens[Group, Option[CalculatedValue[GroupStanding]]]                     =
+    Focus[Group](_.standing)
 
   val parentInfo: Lens[Group, (Option[Group.Id], NonNegShort)] =
     (parentId, parentIndex).disjointZip

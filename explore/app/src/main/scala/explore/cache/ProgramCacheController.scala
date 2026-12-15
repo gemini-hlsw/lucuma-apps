@@ -327,6 +327,13 @@ object ProgramCacheController
                       groupEditParentIdPipe.andThen(groupTimeRangeUpdate)
                     )
 
+            // Recalculated progress and standing change no time estimates, so no queries here.
+            val updateGroupCalculations
+              : Resource[IO, Stream[IO, ProgramSummaries => ProgramSummaries]] =
+              props.odbApi
+                .programGroupCalculationUpdates(props.programId)
+                .map(_.map(modifyGroupCalculatedValues(_)))
+
             val updateConfigurationRequests
               : Resource[IO, Stream[IO, ProgramSummaries => ProgramSummaries]] =
               props.odbApi
@@ -357,6 +364,7 @@ object ProgramCacheController
               updateTargets,
               updateObservations,
               updateGroups,
+              updateGroupCalculations,
               updateAttachments,
               updateConfigurationRequests,
               updateObsCalc

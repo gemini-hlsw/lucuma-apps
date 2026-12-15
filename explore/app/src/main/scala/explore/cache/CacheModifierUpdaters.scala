@@ -17,6 +17,7 @@ import lucuma.schemas.ObservationDB.Enums.EditType.*
 import lucuma.schemas.ObservationDB.Enums.Existence
 import queries.common.ObsQueriesGQL.ObsCalcSubscription.Data.ObscalcUpdate
 import queries.common.ObsQueriesGQL.ProgramObservationsDelta.Data.ObservationEdit
+import queries.common.ProgramQueriesGQL.GroupCalculationUpdateSubscription.Data.GroupCalculationUpdate
 import queries.common.ProgramQueriesGQL.GroupEditSubscription.Data.GroupEdit
 import queries.common.TargetQueriesGQL.ProgramTargetsDelta.Data.TargetEdit
 
@@ -75,6 +76,15 @@ trait CacheModifierUpdaters {
         val obsId: Observation.Id = obscalcUpdate.observationId
         (ps: ProgramSummaries) => ps.updateCalculatedValues(obsId, workflow, digest)
       }
+
+  // Replaces only the recalculated progress and standing of a group already in the cache.
+  protected def modifyGroupCalculatedValues(
+    update: GroupCalculationUpdate
+  ): ProgramSummaries => ProgramSummaries =
+    update.value.fold(identity[ProgramSummaries]): value =>
+      ProgramSummaries.groups.modify:
+        _.updatedWith(update.groupId):
+          _.map(_.copy(progress = value.progress, standing = value.standing))
 
   protected def modifyGroups(groupEdit: GroupEdit): ProgramSummaries => ProgramSummaries =
     groupEdit.value

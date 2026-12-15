@@ -28,7 +28,10 @@ object GroupQueriesGQL:
         calibrationRoles
         minimumInterval $TimeSpanSubquery
         maximumInterval $TimeSpanSubquery
+        strictIntervals
         timeEstimateRange $CalculatedProgramTimeRangeSubquery
+        progress $CalculatedGroupProgressSubquery
+        standing $CalculatedGroupStandingSubquery
         parentId
         parentIndex
       }
