@@ -23,6 +23,7 @@ import lucuma.core.model.sequence.ghost.GhostDynamicConfig
 import lucuma.core.model.sequence.gmos
 import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
+import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
 import lucuma.core.util.Timestamp
 import lucuma.core.util.TimestampInterval
 import lucuma.odb.json.flamingos2.given
@@ -30,6 +31,7 @@ import lucuma.odb.json.ghost.decoder.given
 import lucuma.odb.json.gmos.given
 import lucuma.odb.json.gnirs.given
 import lucuma.odb.json.igrins2.given
+import lucuma.odb.json.scorpio.given
 import lucuma.odb.json.stepconfig.given
 import lucuma.odb.json.time.decoder.given
 import lucuma.schemas.model.*
@@ -114,6 +116,12 @@ trait VisitDecoders:
   given Decoder[StepRecord.Gnirs] =
     stepRecordDecoder[GnirsDynamicConfig, StepRecord.Gnirs]("gnirs", StepRecord.Gnirs.apply)
 
+  given Decoder[StepRecord.Scorpio] =
+    stepRecordDecoder[ScorpioDynamicConfig, StepRecord.Scorpio](
+      "scorpio",
+      StepRecord.Scorpio.apply
+    )
+
   // Generic atom decoder builder.
   private def atomRecordDecoder[S: Decoder, R](
     buildAtom: (
@@ -149,6 +157,8 @@ trait VisitDecoders:
     atomRecordDecoder(AtomRecord.Ghost.apply)
   given decoderAtomGnirs: Decoder[AtomRecord.Gnirs]           =
     atomRecordDecoder(AtomRecord.Gnirs.apply)
+  given decoderAtomScorpio: Decoder[AtomRecord.Scorpio]       =
+    atomRecordDecoder(AtomRecord.Scorpio.apply)
 
   private def visitDecoder[A: Decoder, R](
     expected:   Instrument,
@@ -181,6 +191,8 @@ trait VisitDecoders:
     visitDecoder(Instrument.Ghost, Visit.Ghost.apply)
   given decoderVisitGnirs: Decoder[Visit.Gnirs]           =
     visitDecoder(Instrument.Gnirs, Visit.Gnirs.apply)
+  given decoderVisitScorpio: Decoder[Visit.Scorpio]       =
+    visitDecoder(Instrument.Scorpio, Visit.Scorpio.apply)
 
   private def executionVisitsDecoder[V: Decoder, R](
     build: NonEmptyList[V] => R
@@ -199,6 +211,8 @@ trait VisitDecoders:
     executionVisitsDecoder(ExecutionVisits.Ghost.apply)
   given decoderExecutionVisitsGnirs: Decoder[ExecutionVisits.Gnirs]           =
     executionVisitsDecoder(ExecutionVisits.Gnirs.apply)
+  given decoderExecutionVisitsScorpio: Decoder[ExecutionVisits.Scorpio]       =
+    executionVisitsDecoder(ExecutionVisits.Scorpio.apply)
 
   // Dispatches on the first visit's instrument so that a failure reports the
   // real cause instead of the last alternative tried.
@@ -218,6 +232,7 @@ trait VisitDecoders:
             case Instrument.Gnirs      => c.as[ExecutionVisits.Gnirs]
             case Instrument.Igrins2    => c.as[ExecutionVisits.Igrins2]
             case Instrument.Ghost      => c.as[ExecutionVisits.Ghost]
+            case Instrument.Scorpio    => c.as[ExecutionVisits.Scorpio]
             case other                 =>
               DecodingFailure(s"Visits are not supported for $other", c.history).asLeft
           .map(_.some)

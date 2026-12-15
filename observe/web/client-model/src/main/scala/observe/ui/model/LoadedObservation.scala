@@ -72,6 +72,7 @@ case class LoadedObservation private (
       case ExecutionVisits.Gnirs(visits)      => visits.last.id
       case ExecutionVisits.Igrins2(visits)    => visits.last.id
       case ExecutionVisits.Ghost(visits)      => visits.last.id
+      case ExecutionVisits.Scorpio(visits)    => visits.last.id
 
 object LoadedObservation:
   def apply(): LoadedObservation =

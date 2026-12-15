@@ -15,6 +15,7 @@ import lucuma.core.model.sequence.ghost.GhostDynamicConfig
 import lucuma.core.model.sequence.gmos
 import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
+import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
 import lucuma.core.util.TimestampInterval
 import lucuma.schemas.model.enums.StepExecutionState
 import monocle.Focus
@@ -102,6 +103,18 @@ enum StepRecord[+D]:
     qaState:          Option[DatasetQaState],
     datasets:         List[Dataset]
   ) extends StepRecord[GnirsDynamicConfig]
+
+  case Scorpio(
+    id:               Step.Id,
+    executionState:   StepExecutionState,
+    interval:         Option[TimestampInterval],
+    instrumentConfig: ScorpioDynamicConfig,
+    stepConfig:       StepConfig,
+    telescopeConfig:  TelescopeConfig,
+    observeClass:     ObserveClass,
+    qaState:          Option[DatasetQaState],
+    datasets:         List[Dataset]
+  ) extends StepRecord[ScorpioDynamicConfig]
 
 object StepRecord:
   given [A]: Eq[StepRecord[A]] = Eq.derived
@@ -285,3 +298,33 @@ object StepRecord:
 
     val datasets: Lens[Gnirs, List[Dataset]] =
       Focus[Gnirs](_.datasets)
+
+  object Scorpio:
+    given Eq[Scorpio] = Eq.derived
+
+    val id: Lens[Scorpio, Step.Id] =
+      Focus[Scorpio](_.id)
+
+    val executionState: Lens[Scorpio, StepExecutionState] =
+      Focus[Scorpio](_.executionState)
+
+    val interval: Lens[Scorpio, Option[TimestampInterval]] =
+      Focus[Scorpio](_.interval)
+
+    val instrumentConfig: Lens[Scorpio, ScorpioDynamicConfig] =
+      Focus[Scorpio](_.instrumentConfig)
+
+    val stepConfig: Lens[Scorpio, StepConfig] =
+      Focus[Scorpio](_.stepConfig)
+
+    val telescopeConfig: Lens[Scorpio, TelescopeConfig] =
+      Focus[Scorpio](_.telescopeConfig)
+
+    val observeClass: Lens[Scorpio, ObserveClass] =
+      Focus[Scorpio](_.observeClass)
+
+    val qaState: Lens[Scorpio, Option[DatasetQaState]] =
+      Focus[Scorpio](_.qaState)
+
+    val datasets: Lens[Scorpio, List[Dataset]] =
+      Focus[Scorpio](_.datasets)

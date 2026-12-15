@@ -12,6 +12,7 @@ import lucuma.core.model.sequence.ghost.GhostDynamicConfig
 import lucuma.core.model.sequence.gmos
 import lucuma.core.model.sequence.gnirs.GnirsDynamicConfig
 import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
+import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
 import lucuma.core.util.Timestamp
 import lucuma.core.util.TimestampInterval
 import monocle.Focus
@@ -74,6 +75,13 @@ enum Visit[+D]:
     interval:      Option[TimestampInterval],
     atoms:         List[AtomRecord.Gnirs]
   ) extends Visit[GnirsDynamicConfig]
+
+  case Scorpio(
+    id:            Visit.Id,
+    effectiveTime: Timestamp,
+    interval:      Option[TimestampInterval],
+    atoms:         List[AtomRecord.Scorpio]
+  ) extends Visit[ScorpioDynamicConfig]
 
 object Visit:
   type Id = lucuma.core.model.Visit.Id
@@ -171,12 +179,28 @@ object Visit:
     val atoms: Lens[Gnirs, List[AtomRecord.Gnirs]] =
       Focus[Gnirs](_.atoms)
 
+  object Scorpio:
+    given Eq[Scorpio] = Eq.derived
+
+    val id: Lens[Scorpio, Visit.Id] =
+      Focus[Scorpio](_.id)
+
+    val effectiveTime: Lens[Scorpio, Timestamp] =
+      Focus[Scorpio](_.effectiveTime)
+
+    val interval: Lens[Scorpio, Option[TimestampInterval]] =
+      Focus[Scorpio](_.interval)
+
+    val atoms: Lens[Scorpio, List[AtomRecord.Scorpio]] =
+      Focus[Scorpio](_.atoms)
+
   val gmosNorth: Prism[Visit[?], Visit.GmosNorth]   = GenPrism[Visit[?], Visit.GmosNorth]
   val gmosSouth: Prism[Visit[?], Visit.GmosSouth]   = GenPrism[Visit[?], Visit.GmosSouth]
   val flamingos2: Prism[Visit[?], Visit.Flamingos2] = GenPrism[Visit[?], Visit.Flamingos2]
   val gnirs: Prism[Visit[?], Visit.Gnirs]           = GenPrism[Visit[?], Visit.Gnirs]
   val igrins2: Prism[Visit[?], Visit.Igrins2]       = GenPrism[Visit[?], Visit.Igrins2]
   val ghost: Prism[Visit[?], Visit.Ghost]           = GenPrism[Visit[?], Visit.Ghost]
+  val scorpio: Prism[Visit[?], Visit.Scorpio]       = GenPrism[Visit[?], Visit.Scorpio]
 
   val gmosNorthAtoms: Optional[Visit[?], List[AtomRecord.GmosNorth]]   =
     gmosNorth.andThen(Visit.GmosNorth.atoms)
@@ -190,6 +214,8 @@ object Visit:
     igrins2.andThen(Visit.Igrins2.atoms)
   val ghostAtoms: Optional[Visit[?], List[AtomRecord.Ghost]]           =
     ghost.andThen(Visit.Ghost.atoms)
+  val scorpioAtoms: Optional[Visit[?], List[AtomRecord.Scorpio]]       =
+    scorpio.andThen(Visit.Scorpio.atoms)
 
   val gmosNorthAtomSteps: Traversal[Visit[?], List[StepRecord.GmosNorth]]   =
     gmosNorthAtoms.each.andThen(AtomRecord.GmosNorth.steps)
@@ -203,3 +229,5 @@ object Visit:
     igrins2Atoms.each.andThen(AtomRecord.Igrins2.steps)
   val ghostAtomSteps: Traversal[Visit[?], List[StepRecord.Ghost]]           =
     ghostAtoms.each.andThen(AtomRecord.Ghost.steps)
+  val scorpioAtomSteps: Traversal[Visit[?], List[StepRecord.Scorpio]]       =
+    scorpioAtoms.each.andThen(AtomRecord.Scorpio.steps)

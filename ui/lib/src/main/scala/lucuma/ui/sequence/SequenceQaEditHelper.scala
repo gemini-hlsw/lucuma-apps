@@ -109,6 +109,16 @@ trait SequenceQaEditHelper:
       .each
       .andThen(StepRecord.Gnirs.datasets)
 
+  private val scorpioDatasets: Traversal[ExecutionVisits, List[Dataset]] =
+    ExecutionVisits.scorpio
+      .andThen(ExecutionVisits.Scorpio.visits)
+      .each
+      .andThen(Visit.Scorpio.atoms)
+      .each
+      .andThen(AtomRecord.Scorpio.steps)
+      .each
+      .andThen(StepRecord.Scorpio.datasets)
+
   // Every dataset of the visits, whichever the instrument.
   private val allDatasets: Traversal[ExecutionVisits, Dataset] =
     new Traversal[ExecutionVisits, Dataset]:
@@ -122,6 +132,7 @@ trait SequenceQaEditHelper:
           case _: ExecutionVisits.Igrins2    => igrins2Datasets
           case _: ExecutionVisits.Ghost      => ghostDatasets
           case _: ExecutionVisits.Gnirs      => gnirsDatasets
+          case _: ExecutionVisits.Scorpio    => scorpioDatasets
         datasets.each.modifyA(f)(visits)
 
   private def datasetQaView(
