@@ -50,6 +50,10 @@ object SelectedRowId:
 object SequenceRowHeight:
   val Regular: SizePx   = 25.toPx
   val WithExtra: SizePx = 60.toPx
+  val ExtraLine: SizePx = 20.toPx
+
+  def withExtraLines(lines: Int): SizePx =
+    SizePx(WithExtra.value + ExtraLine.value * (lines.max(1) - 1))
 
 /**
  * What a header row's content is rendered with: the sequence edit contexts, for an expanded visit

@@ -329,43 +329,53 @@ trait SequenceRowBuilder[D] extends SequenceQaEditHelper:
     ToastCtx[IO],
     Logger[IO]
   ) =
+    def renderTime(interval: Option[TimestampInterval]): String =
+      interval.map(_.start.toInstant).fold("---")(UtcFormatter.format)
+
+    def renderLine(key: String, time: String, file: VdomNode, qa: VdomNode): VdomNode =
+      React.Fragment.withKey(key)(
+        <.span(SequenceStyles.VisitStepExtraDatetime)(time),
+        <.span(SequenceStyles.VisitStepExtraDatasetItem)(file),
+        <.span(SequenceStyles.VisitStepExtraDatasetQAStatus)(qa)
+      )
+
+    def renderFile(dataset: Dataset): VdomNode =
+      val datasetName: String = dataset.filename.format
+      if (dataset.isWritten)
+        <.a(^.href := s"$ArchiveBaseUrl/$datasetName", ^.target.blank)(datasetName)
+      else datasetName
+
+    def renderQa(dataset: Dataset): VdomNode =
+      if datasetIdsInFlight.get.contains(dataset.id)
+      then LucumaIcons.CircleNotch
+      else
+        val qaIcon: VdomNode = renderQaIcon(dataset.qaState, dataset.comment)
+        if enableQaEditor then
+          QaEditor(
+            dataset,
+            qaIcon,
+            onDatasetQaChange(allVisits, datasetIdsInFlight)
+          )
+        else qaIcon
+
     <.div(SequenceStyles.VisitStepExtra)(
-      <.span(SequenceStyles.VisitStepExtraDatetime)(
-        step.interval
-          .map(_.start.toInstant)
-          .fold("---")(start => UtcFormatter.format(start))
-      ),
-      <.span(SequenceStyles.VisitStepExtraStatus)(
+      <.span(SequenceStyles.VisitStepExtraStatus,
+             ^.gridRow := s"1 / span ${step.datasets.length.max(1)}"
+      )(
         step.executionState.renderVdom
           .unless(!showOngoingLabel && step.executionState === StepExecutionState.Ongoing)
       ),
-      <.span(SequenceStyles.VisitStepExtraDatasets)(
-        step.datasets
-          .map: dataset =>
-            val datasetName: String = dataset.filename.format
-
-            <.span(^.key := dataset.id.toString)(SequenceStyles.VisitStepExtraDatasetItem)(
-              if (dataset.isWritten)
-                <.a(^.href := s"$ArchiveBaseUrl/$datasetName", ^.target.blank)(
-                  datasetName
-                )
-              else datasetName,
-              <.span(SequenceStyles.VisitStepExtraDatasetQAStatus)(
-                if datasetIdsInFlight.get.contains(dataset.id)
-                then LucumaIcons.CircleNotch
-                else
-                  val qaIcon: VdomNode = renderQaIcon(dataset.qaState, dataset.comment)
-                  if enableQaEditor then
-                    QaEditor(
-                      dataset,
-                      qaIcon,
-                      onDatasetQaChange(allVisits, datasetIdsInFlight)
-                    )
-                  else qaIcon
-              )
-            )
-          .toVdomArray
-      )
+      if step.datasets.isEmpty then
+        renderLine("no-datasets", renderTime(step.interval), EmptyVdom, EmptyVdom)
+      else
+        step.datasets.map { dataset =>
+          renderLine(
+            dataset.id.toString,
+            renderTime(dataset.interval),
+            renderFile(dataset),
+            renderQa(dataset)
+          )
+        }.toVdomArray
     )
 
   private def buildVisitRun(

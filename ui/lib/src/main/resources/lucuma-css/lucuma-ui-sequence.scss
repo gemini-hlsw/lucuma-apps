@@ -304,30 +304,38 @@
 table tr {
   .lucuma-sequence-visit-extra-row {
     width: 100%;
-    display: flex;
-    justify-content: space-between;
-    gap: 1dvw;
+    display: grid;
+
+    // Fixed widths: each step row is its own grid, so auto columns would differ per row
+    grid-template-columns: 20ch 7rem 21ch 1fr;
+    grid-auto-rows: 20px;
+    column-gap: 1dvw;
     align-items: center;
     padding-left: 5%;
+    font-variant-numeric: tabular-nums;
+
+    .lucuma-sequence-visit-extra-row-datetime {
+      grid-column: 1;
+    }
 
     .lucuma-sequence-visit-extra-row-status {
+      grid-column: 2;
+
       .p-tag {
         padding-top: 0;
         padding-bottom: 0;
       }
     }
 
-    .lucuma-sequence-visit-extra-row-datasets {
-      flex-grow: 1;
+    .lucuma-sequence-visit-extra-row-dataset-item {
+      grid-column: 3;
       text-align: left;
+    }
 
-      .lucuma-sequence-visit-extra-row-dataset-item {
-        margin-right: 2.5dvw;
-
-        .lucuma-sequence-visit-extra-row-dataset-qa-status {
-          margin-left: 0.5dvw;
-        }
-      }
+    .lucuma-sequence-visit-extra-row-dataset-qa-status {
+      grid-column: 4;
+      text-align: left;
+      padding-left: 0.75rem;
     }
   }
 }
