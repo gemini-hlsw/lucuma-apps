@@ -380,6 +380,12 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
                   .whenDefined,
                 SequenceStyles.RowHasExtra
                   .when_(step.hasProgressRow || step.isFinished),
+                step match
+                  case SequenceRow.Executed.ExecutedStep(stepRecord = step) =>
+                    ^.height :=
+                      s"${SequenceRowHeight.withExtraLines(step.datasets.length).value}px"
+                  case _                                                    => TagMod.empty
+                ,
                 ObserveStyles.RowIdle.unless_(step.isSelected || step.isLoaded),
                 ObserveStyles.StepRowWithBreakpoint.when_(stepHasBreakpoint),
                 ObserveStyles.StepRowInserted.when_(stepWasInserted),
@@ -491,9 +497,9 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
         def estimateRowHeight(index: Int): SizePx =
           table.getRowModel().rows.get(index).map(_.original.value) match
             case Some(
-                  Right(SequenceIndexedRow(SequenceRow.Executed.ExecutedStep(_, _, _, _), _))
+                  Right(SequenceIndexedRow(SequenceRow.Executed.ExecutedStep(stepRecord = step), _))
                 ) =>
-              SequenceRowHeight.WithExtra
+              SequenceRowHeight.withExtraLines(step.datasets.length)
             case _ =>
               SequenceRowHeight.Regular
 
