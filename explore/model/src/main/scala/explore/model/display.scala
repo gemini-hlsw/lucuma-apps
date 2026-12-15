@@ -458,4 +458,11 @@ trait DisplayImplicits:
     case WavelengthOrder.Increasing => "Increasing"
     case WavelengthOrder.Decreasing => "Decreasing"
 
+  given Display[GroupStatus] = Display.byShortName:
+    case GroupStatus.Empty         => "Empty"
+    case GroupStatus.Pending       => "Not started"
+    case GroupStatus.Ongoing       => "In progress"
+    case GroupStatus.Complete      => "Complete"
+    case GroupStatus.Unschedulable => "Can't complete"
+
 object display extends DisplayImplicits

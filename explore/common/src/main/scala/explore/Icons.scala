@@ -453,6 +453,18 @@ object Icons {
   @JSImport("@fortawesome/pro-regular-svg-icons", "faArrowUTurnDownLeft")
   val faArrowUTurnDownLeft: FAIcon = js.native
 
+  @js.native
+  @JSImport("@fortawesome/pro-light-svg-icons", "faCircleCheck")
+  val faCircleCheck: FAIcon = js.native
+
+  @js.native
+  @JSImport("@fortawesome/pro-solid-svg-icons", "faCircleHalfStroke")
+  val faCircleHalfStrokeSolid: FAIcon = js.native
+
+  @js.native
+  @JSImport("@fortawesome/pro-light-svg-icons", "faShield")
+  val faShield: FAIcon = js.native
+
   // This is tedious but lets us do proper tree-shaking
   FontAwesome.library.add(
     faArrowDownLeft,
@@ -563,7 +575,10 @@ object Icons {
     faListRadio,
     faScissors,
     faArrowUTurnDownLeft,
-    faRocketLaunchLight
+    faRocketLaunchLight,
+    faCircleCheck,
+    faCircleHalfStrokeSolid,
+    faShield
   )
 
   val ArrowDownLeft               = FontAwesomeIcon(faArrowDownLeft)
@@ -678,6 +693,9 @@ object Icons {
   val ListRadio                   = FontAwesomeIcon(faListRadio)
   val Scissors                    = FontAwesomeIcon(faScissors)
   val ArrowUTurnDownLeft          = FontAwesomeIcon(faArrowUTurnDownLeft)
+  val CircleCheck                 = FontAwesomeIcon(faCircleCheck)
+  val CircleHalfStrokeSolid       = FontAwesomeIcon(faCircleHalfStrokeSolid)
+  val Shield                      = FontAwesomeIcon(faShield)
 
   val MissingInfoIcon  = ExclamationTriangle.withClass(ExploreStyles.WarningIcon)
   val ErrorIcon        = ExclamationTriangle.withClass(ExploreStyles.ErrorIcon)
