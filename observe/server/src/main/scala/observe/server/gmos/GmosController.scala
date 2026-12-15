@@ -9,6 +9,7 @@ import fs2.Stream
 import lucuma.core.enums.GmosRoi
 import lucuma.core.enums.GmosXBinning
 import lucuma.core.enums.GmosYBinning
+import lucuma.core.enums.StepGuideState
 import lucuma.core.enums.UseElectronicOffsetting
 import lucuma.core.math.Offset
 import lucuma.core.math.Wavelength
@@ -19,7 +20,6 @@ import lucuma.core.util.TimeSpan.*
 import observe.model.GmosParameters
 import observe.model.GmosParameters.*
 import observe.model.dhs.ImageFileId
-import observe.model.enums.Guiding
 import observe.model.enums.NodAndShuffleStage
 import observe.model.enums.ObserveCommandResult
 import observe.server.*
@@ -142,7 +142,7 @@ object GmosController {
     sealed abstract class RegionsOfInterest(val rois: Either[BuiltinROI, List[ROI]])
 
     // Node and shuffle positions
-    final case class NSPosition(stage: NodAndShuffleStage, offset: Offset, guide: Guiding)
+    final case class NSPosition(stage: NodAndShuffleStage, offset: Offset, guiding: StepGuideState)
 
     // Node and shuffle options
     sealed trait NsConfig extends Product with Serializable {

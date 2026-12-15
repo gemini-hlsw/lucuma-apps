@@ -47,7 +47,6 @@ class ModelSuite extends munit.DisciplineSuite:
   checkAll("Eq[SequenceView]", EqTests[SequenceView].eqv)
   checkAll("Eq[SequencesQueue[SequenceView]]", EqTests[SequencesQueue[SequenceView]].eqv)
   checkAll("Eq[StepType]", EqTests[StepType].eqv)
-  checkAll("Eq[Guiding]", EqTests[Guiding].eqv)
   checkAll("Eq[FPUMode]", EqTests[FPUMode].eqv)
   checkAll("Eq[Conditions]", EqTests[CurrentConditions].eqv)
   checkAll("Eq[ServerLogLevel]", EqTests[ObserveLogLevel].eqv)

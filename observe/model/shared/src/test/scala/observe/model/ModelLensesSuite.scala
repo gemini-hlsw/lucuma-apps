@@ -29,8 +29,6 @@ class ModelLensesSuite extends munit.DisciplineSuite with ModelLenses {
 
   checkAll("step type prism", PrismTests(stringToStepTypeP))
 
-  checkAll("param guiding prism", PrismTests(stringToGuidingP))
-
   checkAll("StandardStep", PrismTests(ObserveStep.standardStepP))
   checkAll("NodAndShuffleStep", PrismTests(ObserveStep.nsStepP))
   checkAll("ObserveStep.status", LensTests(ObserveStep.status))

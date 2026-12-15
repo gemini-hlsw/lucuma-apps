@@ -16,7 +16,6 @@ import lucuma.core.enums.GmosRoi
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.LightSinkName
 import lucuma.core.enums.MosPreImaging
-import lucuma.core.enums.StepGuideState
 import lucuma.core.enums.UseElectronicOffsetting
 import lucuma.core.math.Wavelength
 import lucuma.core.model.MaskDefinition
@@ -28,7 +27,6 @@ import monocle.Getter
 import observe.model.GmosParameters.*
 import observe.model.SubsystemOverrides
 import observe.model.dhs.ImageFileId
-import observe.model.enums.Guiding
 import observe.model.enums.NodAndShuffleStage
 import observe.model.enums.NodAndShuffleStage.*
 import observe.model.enums.ObserveCommandResult
@@ -205,12 +203,6 @@ object Gmos {
         getters.nodAndShuffle.get(staticCfg)
       case _                                                    => none
 
-  // A position that does not guide freezes the guide probe there, as N&S has a single guide star.
-  private def nodGuiding(guideState: StepGuideState): Guiding =
-    guideState match
-      case StepGuideState.Enabled  => Guiding.Guide
-      case StepGuideState.Disabled => Guiding.Freeze
-
   def calcGainSetting(r: GmosCcdMode): Double = (r.ampReadMode, r.ampGain) match {
     case _ => 2.0
   }
@@ -285,11 +277,11 @@ object Gmos {
           Vector(
             NSPosition(NodAndShuffleStage.StageA,
                        n.telescopeConfigA.offset,
-                       nodGuiding(n.telescopeConfigA.guiding)
+                       n.telescopeConfigA.guiding
             ),
             NSPosition(NodAndShuffleStage.StageB,
                        n.telescopeConfigB.offset,
-                       nodGuiding(n.telescopeConfigB.guiding)
+                       n.telescopeConfigB.guiding
             )
           ),
           getters.exposure.get(dynamicCfg)
