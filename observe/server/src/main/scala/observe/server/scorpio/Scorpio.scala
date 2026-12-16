@@ -38,7 +38,6 @@ final case class Scorpio[F[_]: {Logger, Temporal as F}](
 
   override val gdsClient: GdsClient[F] = controller.gdsClient
 
-  // GDS needs the open to complete the required events of each Scorpio file
   override def openImage(obsId: Observation.Id, id: ImageFileId): F[Unit] =
     gdsClient.openImage(obsId, id, KeywordBag.empty)
 

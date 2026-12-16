@@ -117,21 +117,21 @@ class Igrins2ObserveFlowSuite extends TestCommon:
     calls: Ref[IO, Vector[Call]]
   ): Igrins2Controller[IO] =
     new Igrins2Controller[IO]:
-      override val gdsClient: GdsClient[IO]                                        = recordingGds(calls)
-      override def applyConfig(config: Igrins2Config): IO[Unit]                    = sim.applyConfig(config)
+      override val gdsClient: GdsClient[IO]                                         = recordingGds(calls)
+      override def applyConfig(config: Igrins2Config): IO[Unit]                     = sim.applyConfig(config)
       override def observe(fileId: ImageFileId, expTime: TimeSpan): IO[ImageFileId] =
         calls.update(_ :+ Call("observe", fileId.value.some, none, Nil)) *>
           sim.observe(fileId, expTime)
-      override def endObserve: IO[Unit]                                            = sim.endObserve
-      override def exposureProgress: IO[Stream[IO, Int]]                           = sim.exposureProgress
-      override def sequenceComplete: IO[Unit]                                      = sim.sequenceComplete
-      override def requestedTime: IO[Option[BigDecimal]]                           = sim.requestedTime
-      override def currentStatus: IO[Igrins2ControllerState]                       = sim.currentStatus
-      override def dcIsPreparing: IO[Boolean]                                      = sim.dcIsPreparing
-      override def dcIsAcquiring: IO[Boolean]                                      = sim.dcIsAcquiring
-      override def dcIsReadingOut: IO[Boolean]                                     = sim.dcIsReadingOut
-      override def dcIsWritingMEF: IO[Boolean]                                     = sim.dcIsWritingMEF
-      override def abort: IO[Unit]                                                 = sim.abort
+      override def endObserve: IO[Unit]                                             = sim.endObserve
+      override def exposureProgress: IO[Stream[IO, Int]]                            = sim.exposureProgress
+      override def sequenceComplete: IO[Unit]                                       = sim.sequenceComplete
+      override def requestedTime: IO[Option[BigDecimal]]                            = sim.requestedTime
+      override def currentStatus: IO[Igrins2ControllerState]                        = sim.currentStatus
+      override def dcIsPreparing: IO[Boolean]                                       = sim.dcIsPreparing
+      override def dcIsAcquiring: IO[Boolean]                                       = sim.dcIsAcquiring
+      override def dcIsReadingOut: IO[Boolean]                                      = sim.dcIsReadingOut
+      override def dcIsWritingMEF: IO[Boolean]                                      = sim.dcIsWritingMEF
+      override def abort: IO[Unit]                                                  = sim.abort
 
   private val run: IO[(Option[SequenceStatus], List[Call], List[TestOdbProxy.OdbEvent])] =
     TestControl.executeEmbed:
@@ -186,9 +186,11 @@ class Igrins2ObserveFlowSuite extends TestCommon:
     run.map: (status, calls, _) =>
       assertEquals(status, SequenceStatus.Completed.some)
       val names: List[String] =
-        calls.map(_.name).foldRight(List.empty[String])((n, acc) =>
-          if acc.headOption.contains(n) then acc else n :: acc
-        )
+        calls
+          .map(_.name)
+          .foldRight(List.empty[String])((n, acc) =>
+            if acc.headOption.contains(n) then acc else n :: acc
+          )
       assertEquals(
         names,
         List("keywords", "observe", "keywords", "close-observation")
@@ -202,7 +204,7 @@ class Igrins2ObserveFlowSuite extends TestCommon:
 
   test("the end keywords are sent after the observe command"):
     run.map: (_, calls, _) =>
-      val after: List[String] =
+      val after: List[String]  =
         calls.dropWhile(_.name =!= "observe").flatMap(_.keywords)
       val before: List[String] =
         calls.takeWhile(_.name =!= "observe").flatMap(_.keywords)

@@ -80,7 +80,6 @@ object GdsClient:
     name:        String,
     accumulator: MapRef[F, ImageFileId, Option[KeywordBag]]
   ): GdsClient[F] = new GdsClient[F] {
-    // shortcut: fileName is ignored, split by file once the Scorpio simulator emits events
     override def setKeywords(id: ImageFileId, ks: KeywordBag, fileName: Option[String]): F[Unit] =
       accumulator(id).flatModify { oldKeywordBag =>
         val newKeywordBag: KeywordBag = oldKeywordBag.fold(ks)(_.combine(ks))
