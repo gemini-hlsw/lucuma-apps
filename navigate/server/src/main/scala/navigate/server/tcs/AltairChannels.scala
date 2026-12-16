@@ -30,7 +30,7 @@ case class AltairChannels[F[_]](
   dmVoltDir:         Channel[F, CadDirective],
   ngsNdFilterParams: AltairChannels.NdFilterParamChannels[F],
   lgsNdFilterParams: AltairChannels.NdFilterParamChannels[F],
-  useLwfs:           Channel[F, String],
+  useLwfs:           Channel[F, Int],
   uStage:            Channel[F, String],
   zoomMode:          Channel[F, String],
   zoomBusy:          Channel[F, String],
@@ -105,7 +105,7 @@ object AltairChannels {
     dmd <- service.getChannel[CadDirective](top, s"$DmVoltRecord.DIR")
     ngs <- NdFilterParamChannels.build(service, top, NgsNdFilterRecord)
     lgs <- NdFilterParamChannels.build(service, top, LgsNdFilterRecord)
-    ul  <- service.getChannel[String](top, s"$UseLwfsRecord.VALA")
+    ul  <- service.getChannel[Int](top, s"$UseLwfsRecord.VALA")
     us  <- service.getChannel[String](top, "cc:lgsustAssembly.VALA")
     zm  <- service.getChannel[String](top, "cc:lgszoomAssembly.MODE")
     zb  <- service.getChannel[String](top, "cc:lgszoomAssembly.BUSY")
@@ -115,10 +115,10 @@ object AltairChannels {
     mps <- service.getChannel[CarState](top, "prepareCm.BUSY")
     mpm <- service.getChannel[String](top, "prepareCm.MESS")
     fb  <- service.getChannel[CarState](top, "flatten.BUSY")
-    lr  <- service.getChannel[Int](top, "wfcs:aoLoopRunning")
+    lr  <- service.getChannel[Int](top, "wfcs:loopRunning")
     ls  <- service.getChannel[Double](top, "wfcs:settled")
     sg  <- service.getChannel[Int](top, "strapDevStatus.VALH")
-    so  <- service.getChannel[Int](sfoTop, "observing")
+    so  <- service.getChannel[Int](sfoTop, "observing.VAL")
     sl  <- service.getChannel[Int](top, "wfcs:strapCorrCtl.VALA")
     fl2 <- service.getChannel[String](top, "cc:lgszoomSfoLoop.VAL")
     ob  <- service.getChannel[Int](top, "oiwfsSource.VALA")

@@ -190,7 +190,7 @@ object AltairEpicsSystem {
 
     override val status: AltairStatus[F] = new AltairStatus[F] {
       override def usingLaserWfs: VerifiedEpics[F, F, Boolean] =
-        read(ch.useLwfs).map(_.equalsIgnoreCase("ON"))
+        read(ch.useLwfs).map(_ =!= 0)
 
       override def uStageIn: VerifiedEpics[F, F, Boolean] =
         read(ch.uStage).map(_.equalsIgnoreCase("IN"))
