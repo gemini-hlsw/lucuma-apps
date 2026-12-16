@@ -5,6 +5,7 @@ package observe.server
 
 import lucuma.core.util.NewType
 import lucuma.core.util.TimeSpan
+import observe.model.FileProgress
 import observe.model.NsSubexposure
 import observe.model.ObserveStage
 import observe.model.dhs.ImageFileId
@@ -42,6 +43,16 @@ final case class NsProgress(
   remaining: RemainingTime,
   stage:     ObserveStage,
   sub:       NsSubexposure
+) extends Progress {
+  val progress: TimeSpan = total -| remaining.value
+}
+
+final case class FilesProgress(
+  total:     TimeSpan,
+  remaining: RemainingTime,
+  stage:     ObserveStage,
+  expected:  Int,
+  files:     List[FileProgress]
 ) extends Progress {
   val progress: TimeSpan = total -| remaining.value
 }

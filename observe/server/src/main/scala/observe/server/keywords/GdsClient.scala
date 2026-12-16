@@ -94,7 +94,7 @@ object GdsClient:
       ks:       KeywordBag,
       fileName: Option[Dataset.Filename]
     ): F[Unit] =
-      accumulator(id).flatModify { oldKeywordBag =>
+      accumulator(fileKey(id, fileName)).flatModify { oldKeywordBag =>
         val newKeywordBag: KeywordBag = oldKeywordBag.fold(ks)(_.combine(ks))
 
         (
@@ -109,25 +109,33 @@ object GdsClient:
       ks:    KeywordBag
     ): F[Unit] = debug"Simulated GDS $name for file [$id], Opening observation"
 
+    // A file gets the keywords of its label and its own, and the label keeps its own for the rest
+    private def fileKey(id: ImageFileId, fileName: Option[Dataset.Filename]): ImageFileId =
+      fileName.fold(id)(f => ImageFileId(s"${id.value}/${json.gdsFileName(f)}"))
+
     override def closeImage(id: ImageFileId, fileName: Option[Dataset.Filename]): F[Unit] =
-      accumulator(id).flatModify { kso =>
-        val finalKeywords: SortedMap[String, String] = kso
-          .map(ks =>
-            SortedMap.from(
-              ks.keywords.map(k =>
-                k.name.name.padTo(8, ' ') -> // FITS Keys are 8 characters long
-                  s"${k.value} [${KeywordType.dhsKeywordType(k.keywordType)}]"
+      val label: F[Option[KeywordBag]] =
+        fileName.fold(none[KeywordBag].pure[F])(_ => accumulator(id).get)
+      label.flatMap: lks =>
+        accumulator(fileKey(id, fileName)).flatModify { fks =>
+          val kso                                      = lks |+| fks
+          val finalKeywords: SortedMap[String, String] = kso
+            .map(ks =>
+              SortedMap.from(
+                ks.keywords.map(k =>
+                  k.name.name.padTo(8, ' ') -> // FITS Keys are 8 characters long
+                    s"${k.value} [${KeywordType.dhsKeywordType(k.keywordType)}]"
+                )
               )
             )
+            .orEmpty
+          (
+            none,
+            debug"Simulated GDS $name for file [$id], Closing observation. Final keywords: \n${finalKeywords
+                .map { case (k, v) => s"$k: $v" }
+                .mkString("\n")}"
           )
-          .orEmpty
-        (
-          none,
-          debug"Simulated GDS $name for file [$id], Closing observation. Final keywords: \n${finalKeywords
-              .map { case (k, v) => s"$k: $v" }
-              .mkString("\n")}"
-        )
-      }
+        }
 
     override def abortImage(id: ImageFileId): F[Unit] =
       debug"Simulated GDS $name for file [$id], Aborting observation"
