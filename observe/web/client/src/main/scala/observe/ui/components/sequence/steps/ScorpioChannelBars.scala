@@ -23,7 +23,7 @@ import observe.ui.ObserveStyles
  * The files of a step that writes several, with the done count, as "5 of 7 files". Failed files are
  * not done.
  */
-def filesCount(progress: StepProgress.Files): String =
+def filesCount(progress: StepProgress.Regular): String =
   s"${progress.files.count(_.stage === FileStage.Done)} of ${progress.expected} files"
 
 /**
@@ -34,7 +34,7 @@ def filesCount(progress: StepProgress.Files): String =
  *   the exposure count of each planned channel
  */
 case class ScorpioChannelBars(
-  progress:       StepProgress.Files,
+  progress:       StepProgress.Regular,
   planned:        List[(ScorpioFilter, Int)],
   sequenceStatus: SequenceStatus,
   isPausedInStep: Boolean
@@ -67,7 +67,7 @@ object ScorpioChannelBars
         )
     ):
 
-  def isShown(progress: StepProgress.Files): Boolean = progress.files.exists(_.channel.isDefined)
+  def isShown(progress: StepProgress.Regular): Boolean = progress.files.exists(_.channel.isDefined)
 
   def planned(row: SequenceRow[?]): List[(ScorpioFilter, Int)] =
     List(
@@ -80,7 +80,7 @@ object ScorpioChannelBars
   // The step row grows by one line for each channel bar, see observe-scorpio-channel in the styles
   def rowHeight(row: SequenceRow[?], stepId: Step.Id, progress: Option[StepProgress]): TagMod =
     progress
-      .collect { case f: StepProgress.Files if f.stepId === stepId && isShown(f) => f }
+      .collect { case f: StepProgress.Regular if f.stepId === stepId && isShown(f) => f }
       .map(_ => ^.height := s"calc(60px + ${planned(row).length * 1.25}rem)")
       .whenDefined
 

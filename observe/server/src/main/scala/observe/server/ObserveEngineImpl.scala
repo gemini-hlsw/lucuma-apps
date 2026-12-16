@@ -1187,7 +1187,7 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
             )
           case EngineEvent.PartialResult(i, s, _, Partial(FilesProgress(t, r, v, e, f))) =>
             Stream.emit(
-              ProgressEvent(ObservationProgress(i, StepProgress.Files(s, t, r.value, v, e, f)))
+              ProgressEvent(ObservationProgress(i, StepProgress.Regular(s, t, r.value, v, e, f)))
             )
           // case EngineEvent.Busy(id, clientId)                                       =>
           //   Stream.emit(UserNotification(SubsystemConflict(id), clientId))

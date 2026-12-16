@@ -86,8 +86,8 @@ case class StepProgressCell(
   private val isLoadedStep: Boolean =
     loadedStepId.contains_(stepId)
 
-  private val filesProgress: Option[StepProgress.Files] =
-    nodAndShuffleProgress.collect { case f: StepProgress.Files => f }
+  private val filesProgress: Option[StepProgress.Regular] =
+    nodAndShuffleProgress.collect { case r: StepProgress.Regular if r.expected > 0 => r }
 
   // The server knows the settings the detectors are sent, which the step's own may not match
   private val barExposureTime: TimeSpan = filesProgress.fold(exposureTime)(_.total)

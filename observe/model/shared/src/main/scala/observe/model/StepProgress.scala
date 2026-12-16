@@ -25,11 +25,17 @@ enum StepProgress(val isNs: Boolean) derives Eq:
 
   def isExposure: Boolean = stage === ObserveStage.Exposure
 
+  /**
+   * A step that writes one file has no file progress. A step that writes several, as Scorpio does,
+   * expects some and reports each one it has seen.
+   */
   case Regular(
     stepId:    Step.Id,
     total:     TimeSpan,
     remaining: TimeSpan,
-    stage:     ObserveStage
+    stage:     ObserveStage,
+    expected:  Int = 0,
+    files:     List[FileProgress] = Nil
   ) extends StepProgress(false)
 
   case NodAndShuffle(
@@ -40,15 +46,6 @@ enum StepProgress(val isNs: Boolean) derives Eq:
     sub:       NsSubexposure
   ) extends StepProgress(true)
 
-  case Files(
-    stepId:    Step.Id,
-    total:     TimeSpan,
-    remaining: TimeSpan,
-    stage:     ObserveStage,
-    expected:  Int,
-    files:     List[FileProgress]
-  ) extends StepProgress(false)
-
 object StepProgress:
   val regular: Prism[StepProgress, StepProgress.Regular] =
     GenPrism[StepProgress, StepProgress.Regular]
@@ -56,18 +53,13 @@ object StepProgress:
   val nodAndShuffle: Prism[StepProgress, StepProgress.NodAndShuffle] =
     GenPrism[StepProgress, StepProgress.NodAndShuffle]
 
-  val files: Prism[StepProgress, StepProgress.Files] =
-    GenPrism[StepProgress, StepProgress.Files]
-
   given Encoder[StepProgress] = Encoder.instance:
-    case r @ Regular(_, _, _, _)           => r.asJson
+    case r @ Regular(_, _, _, _, _, _)     => r.asJson
     case ns @ NodAndShuffle(_, _, _, _, _) => ns.asJson
-    case f @ Files(_, _, _, _, _, _)       => f.asJson
 
   given Decoder[StepProgress] =
     List[Decoder[StepProgress]](
       Decoder[NodAndShuffle].widen, // Must come first, since it has extra field.
-      Decoder[Files].widen,
       Decoder[Regular].widen
     ).reduceLeft(_ or _)
 
@@ -77,7 +69,9 @@ object StepProgress:
         "stepId"    -> op.stepId.asJson,
         "total"     -> op.total.asJson,
         "remaining" -> op.remaining.asJson,
-        "stage"     -> op.stage.asJson
+        "stage"     -> op.stage.asJson,
+        "expected"  -> op.expected.asJson,
+        "files"     -> op.files.asJson
       )
 
     given Decoder[Regular] = Decoder.instance: c =>
@@ -86,7 +80,9 @@ object StepProgress:
         total     <- c.downField("total").as[TimeSpan]
         remaining <- c.downField("remaining").as[TimeSpan]
         stage     <- c.downField("stage").as[ObserveStage]
-      yield Regular(stepId, total, remaining, stage)
+        expected  <- c.downField("expected").as[Int]
+        files     <- c.downField("files").as[List[FileProgress]]
+      yield Regular(stepId, total, remaining, stage, expected, files)
 
   object NodAndShuffle:
     given Encoder.AsObject[NodAndShuffle] = Encoder.AsObject.instance: op =>
@@ -106,24 +102,3 @@ object StepProgress:
         remaining <- c.downField("remaining").as[TimeSpan]
         stage     <- c.downField("stage").as[ObserveStage]
       yield NodAndShuffle(stepId, total, remaining, stage, sub)
-
-  object Files:
-    given Encoder.AsObject[Files] = Encoder.AsObject.instance: op =>
-      JsonObject(
-        "stepId"    -> op.stepId.asJson,
-        "total"     -> op.total.asJson,
-        "remaining" -> op.remaining.asJson,
-        "stage"     -> op.stage.asJson,
-        "expected"  -> op.expected.asJson,
-        "files"     -> op.files.asJson
-      )
-
-    given Decoder[Files] = Decoder.instance: c =>
-      for
-        files     <- c.downField("files").as[List[FileProgress]]
-        expected  <- c.downField("expected").as[Int]
-        stepId    <- c.downField("stepId").as[Step.Id]
-        total     <- c.downField("total").as[TimeSpan]
-        remaining <- c.downField("remaining").as[TimeSpan]
-        stage     <- c.downField("stage").as[ObserveStage]
-      yield Files(stepId, total, remaining, stage, expected, files)

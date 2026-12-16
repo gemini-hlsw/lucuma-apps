@@ -65,8 +65,9 @@ object ObservationProgressBar
           ).text
 
         val label: String =
-          (step :: props.runningProgress.collect { case f: StepProgress.Files =>
-            filesCount(f)
+          (step :: props.runningProgress.collect {
+            case f: StepProgress.Regular if f.expected > 0 =>
+              filesCount(f)
           }.toList)
             .filterNot(_.isEmpty)
             .mkString(" - ")
