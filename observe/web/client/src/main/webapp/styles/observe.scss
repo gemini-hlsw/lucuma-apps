@@ -876,6 +876,19 @@ body {
     height: 1.1rem;
   }
 
+  // The colours of the channels in Explore and in the sequence table
+  @each $channel, $color in lucumaUICommon.$scorpio-channels {
+    &.observe-scorpio-channel-#{$channel} {
+      .observe-scorpio-channel-name {
+        color: $color;
+      }
+
+      .p-progressbar-value {
+        background: $color;
+      }
+    }
+  }
+
   &.observe-scorpio-channel-overdue .p-progressbar-value {
     background: var(--orange-500);
   }
