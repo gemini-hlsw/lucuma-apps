@@ -33,6 +33,7 @@ import observe.server.keywords.KeywordsClient
 import observe.server.keywords.StringKeyword
 import observe.server.odb.OdbCommands
 import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.syntax.*
 
 import scala.concurrent.duration.*
 
@@ -90,13 +91,18 @@ object ScorpioInstrumentActions:
     Filename.parse(s"${e.fileName}.fits").filter(GdsClient.json.gdsFileName(_) === e.fileName)
 
   /**
-   * Handles one observation event of the label. The first event of a file records its dataset and
-   * sends its name and reference. Later events record the stages of the dataset. The end of the
-   * exposure also sends the end keywords and closes the file in GDS. A GDS failure is logged and
-   * does not stop the observation: GDS then writes the file with the keywords of the label. An ODB
-   * failure is raised. An event with a name that is not a dataset file name is logged and ignored.
+   * Handles one observation event of the label. The instrument sends these events through GMP.
+   *
+   * The first event of a file records its dataset and sends its name and reference.
+   *
+   * Later events record the stages of the dataset. The end of the exposure also sends the end
+   * keywords and closes the file in GDS.
+   *
+   * A GDS failure is logged and does not stop the observation: GDS then writes the file with the
+   * keywords of the label. An ODB failure is raised. An event with a name that is not a dataset
+   * file name is logged and ignored.
    */
-  def onEvent[F[_]: {MonadCancelThrow as F, Logger}](
+  def onEvent[F[_]: {MonadCancelThrow as F, Logger as L}](
     obsId:     Observation.Id,
     stepId:    Step.Id,
     label:     ImageFileId,
@@ -106,13 +112,14 @@ object ScorpioInstrumentActions:
     sendAfter: KeywordsClient[F] => F[Unit]
   )(e: ObsEvent): F[Unit] =
     fileOf(e).fold(
-      Logger[F].warn(s"Ignoring ${e.event} of $label, not a dataset file name: ${e.fileName}")
+      warn"Ignoring ${e.event} of $label, not a dataset file name: ${e.fileName}"
     ): file =>
-      val fileId: ImageFileId          = datasetKey(file)
-      val client: KeywordsClient[F]    = fileClient(gds, file)
+      val fileId: ImageFileId       = datasetKey(file)
+      val client: KeywordsClient[F] = fileClient(gds, file)
+
       def logged(fa: F[Unit]): F[Unit] =
         fa.handleErrorWith: t =>
-          Logger[F].error(t)(s"Could not send the keywords of file ${file.format}")
+          L.error(t)(s"Could not send the keywords of file ${file.format}")
 
       // shortcut: the exposure start is the first event of the file, split it if OBS_PREP comes early
       val before: F[Unit] =
@@ -156,11 +163,7 @@ object ScorpioInstrumentActions:
       .drain
       .timeoutTo(DrainTimeout, ().pure[F]) *>
       files.get.flatMap: f =>
-        Logger[F]
-          .warn(
-            s"Scorpio reported ${f.written.size} of $expected files as written. " +
-              s"Not written: ${f.pending.toList.map(_.format).sorted.mkString(", ")}"
-          )
+        warn"Scorpio reported ${f.written.size} of $expected files as written. Not written: ${f.pending.toList.map(_.format).sorted.mkString(", ")}"
           .whenA(f.pending.nonEmpty || f.written.size < expected)
 
   /**
@@ -203,9 +206,9 @@ object ScorpioInstrumentActions:
         ObserveActions.notifyObserveStart(env) *>
           env.inst.keywordsClient.openImage(env.obsId, fileId) *>
           env.headers(env.ctx).traverse_(_.sendBefore(env.obsId, fileId, none, env.environment)) *>
-          Logger[F].info(s"Start Scorpio observation ${env.obsId} with label $fileId") *>
+          info"Start Scorpio observation ${env.obsId} with label $fileId" *>
           env.inst.observe(fileId) <*
-          Logger[F].info(s"Completed Scorpio observation ${env.obsId} with label $fileId")
+          info"Completed Scorpio observation ${env.obsId} with label $fileId"
 
       private def tail(
         fileId: ImageFileId,
