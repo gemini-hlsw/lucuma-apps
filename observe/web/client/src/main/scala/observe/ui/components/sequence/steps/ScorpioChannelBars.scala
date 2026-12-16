@@ -48,11 +48,12 @@ object ScorpioChannelBars
           props.planned
             .sortBy(_._1.ordinal)
             .map: (channel, count) =>
-              val files = props.progress.files.filter(_.channel.contains_(channel))
-              val ended =
+              val files   = props.progress.files.filter(_.channel.contains_(channel))
+              val ended   =
                 files.takeWhile(f => f.stage === FileStage.Done || f.stage === FileStage.Failed)
-              // Each file counts down on its own, so the bar restarts with it, as a nod does
-              React.Fragment.withKey(s"${channel.tag}-${ended.length}")(
+              val current = files.find(_.exposure.contains_(ended.length + 1))
+              // Each file counts down on its own: the bar restarts once the file starts, as a nod does
+              React.Fragment.withKey(s"${channel.tag}-${current.foldMap(_.file.value)}")(
                 ChannelBar(
                   channel,
                   count.max(files.length),

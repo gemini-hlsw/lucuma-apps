@@ -350,7 +350,6 @@ object ScorpioInstrumentActions:
                   Result.OKStopped(Response.Observed(fileId))
                 else Result.OK(Response.Observed(fileId))
 
-      // Datasets of files that were not written are forgotten, as for an aborted exposure
       private def snapshot(files: Ref[F, ScorpioFiles], start: FiniteDuration): F[Result] =
         (files.get, F.monotonic).mapN: (st, now) =>
           Result.Partial(
@@ -360,7 +359,8 @@ object ScorpioInstrumentActions:
       private def ticks(files: Ref[F, ScorpioFiles], start: FiniteDuration): Stream[F, Result] =
         Stream.fixedRateStartImmediately[F](1.second).evalMap(_ => snapshot(files, start))
 
-      // The last progress, sent after the files not written are marked failed, stays on the step
+      // The last progress, sent after the files not written are marked failed, stays on the step.
+      // Datasets of files that were not written are forgotten, as for an aborted exposure.
       private def observe(
         files:  SignallingRef[F, ScorpioFiles],
         start:  FiniteDuration

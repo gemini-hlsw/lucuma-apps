@@ -86,6 +86,12 @@ case class StepProgressCell(
   private val isLoadedStep: Boolean =
     loadedStepId.contains_(stepId)
 
+  private val filesProgress: Option[StepProgress.Files] =
+    nodAndShuffleProgress.collect { case f: StepProgress.Files => f }
+
+  // The server knows the settings the detectors are sent, which the step's own may not match
+  private val barExposureTime: TimeSpan = filesProgress.fold(exposureTime)(_.total)
+
 object StepProgressCell
     extends ReactFnComponent[StepProgressCell](props =>
       def exposureControlButtons(strip: ExposureControlButtons.Strip): VdomNode =
@@ -129,23 +135,25 @@ object StepProgressCell
         else if (props.isRunning)
           props.nodAndShuffle.fold[VdomNode](
             <.div(ObserveStyles.StepProgressColumn)(
-              ObservationProgressBar(
-                props.obsId,
-                props.stepId,
-                props.sequenceStatus,
-                props.exposureTime,
-                props.progress,
-                props.fileIds,
-                props.isPausedInStep
+              // The bar restarts when its length changes, as when the first report arrives
+              React.Fragment.withKey(props.barExposureTime.toMicroseconds.toString)(
+                ObservationProgressBar(
+                  props.obsId,
+                  props.stepId,
+                  props.sequenceStatus,
+                  props.barExposureTime,
+                  props.progress,
+                  props.fileIds,
+                  props.isPausedInStep
+                )
               ),
-              props.nodAndShuffleProgress.collect:
-                case f: StepProgress.Files =>
-                  ScorpioChannelBars(
-                    f,
-                    props.scorpioChannels,
-                    props.sequenceStatus,
-                    props.isPausedInStep
-                  )
+              props.filesProgress.map: f =>
+                ScorpioChannelBars(
+                  f,
+                  props.scorpioChannels,
+                  props.sequenceStatus,
+                  props.isPausedInStep
+                )
             )
           ): nodAndShuffle =>
             NodAndShuffleProgressBars(

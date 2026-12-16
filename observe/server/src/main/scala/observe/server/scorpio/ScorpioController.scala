@@ -31,9 +31,15 @@ import scala.math.BigDecimal.RoundingMode
 
 trait ScorpioConfig:
   def configuration: Configuration
-  def exposureTime: TimeSpan
   // The planned channels, each with the settings it exposes with
   def channels: Map[ScorpioChannel, ScorpioChannelConfig.Vis]
+
+  // The longest channel, with the settings the detectors are sent
+  def exposureTime: TimeSpan =
+    channels.values.toList
+      .map(v => v.exposureTime *| v.exposureCount.value)
+      .maximumOption
+      .getOrElse(TimeSpan.Zero)
 
   // Each planned channel writes a file for each of its exposures
   def fileCount: Int = channels.values.toList.foldMap(_.exposureCount.value)
@@ -104,7 +110,6 @@ object ScorpioConfig:
     giapiConfiguration(d, repeats).map: c =>
       new ScorpioConfig:
         override val configuration: Configuration                            = c
-        override val exposureTime: TimeSpan                                  = d.totalExposureTime
         // A planned channel exposes with the settings of its pair, see detectors
         override val channels: Map[ScorpioChannel, ScorpioChannelConfig.Vis] =
           val gr = d.g.orElse(d.r)

@@ -172,11 +172,12 @@ class ScorpioSuite extends TestCommon:
     assertEquals(loaded.map(_.currentSequenceType), SequenceType.Science.some)
     assertEquals(state.sequencesByInstrument.keySet, Set[Instrument](Instrument.Scorpio))
 
-  test("The Scorpio step time is the longest total exposure of its channels"):
-    assertEquals(
-      ScorpioConfig(scorpioDynamicCfg, repeats.some).map(_.exposureTime.toMicroseconds),
-      20_000_000L.asRight
-    )
+  test("The Scorpio step time is the longest total exposure of the settings sent to the pairs"):
+    def seconds(d: ScorpioDynamicConfig): Either[ObserveFailure, Long] =
+      ScorpioConfig(d, repeats.some).map(_.exposureTime.toMicroseconds / 1_000_000L)
+    // r exposes with the settings of g, 5 s once
+    assertEquals(seconds(scorpioDynamicCfg), 5L.asRight)
+    assertEquals(seconds(scorpioDynamicCfg.copy(z = vis(3, 4).some)), 12L.asRight)
 
   test("A long slit step selects the slit and sets up nod and read"):
     assertEquals(
