@@ -314,7 +314,7 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
     val p     = ScorpioInstrumentActions.progress(
       st,
       now = 7.seconds,
-      start = 0.seconds,
+      start = 0.seconds.some,
       total = secs(30),
       expected = 4,
       planned = c => Option.when(c === ScorpioFilter.G)(secs(20))
@@ -343,7 +343,7 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
 
   private def channelsOf(st: ScorpioFiles): List[(String, Option[ScorpioFilter], Option[Int])] =
     ScorpioInstrumentActions
-      .progress(st, 1.second, 0.seconds, secs(10), 3, _ => secs(10).some)
+      .progress(st, 1.second, 0.seconds.some, secs(10), 3, _ => secs(10).some)
       .files
       .map(f => (f.file.value, f.channel, f.exposure))
 
@@ -376,18 +376,32 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
   test("a file shows the measured time left of its channel, and not that of the file before"):
     val st = withEvents(ScorpioFiles.Empty, f1, f2)
       .withStatus(label, fileName(ScorpioFilter.G, f1))
+      .withStatus(label, ChannelStatus.TimeRemaining(ScorpioFilter.G, secs(1)))
       .withStatus(label, ChannelStatus.TimeRemaining(ScorpioFilter.G, secs(0)))
       .withStatus(label, fileName(ScorpioFilter.G, f2))
+      .withStatus(label, ChannelStatus.TimeRemaining(ScorpioFilter.G, secs(0)))
     val p  =
-      ScorpioInstrumentActions.progress(st, 3.seconds, 0.seconds, secs(10), 2, _ => secs(10).some)
+      ScorpioInstrumentActions.progress(st,
+                                        3.seconds,
+                                        0.seconds.some,
+                                        secs(10),
+                                        2,
+                                        _ => secs(10).some
+      )
     assertEquals(p.files.map(_.remaining), List(secs(0).some, secs(7).some))
     val q  = ScorpioInstrumentActions.progress(
       st.withStatus(label, ChannelStatus.TimeRemaining(ScorpioFilter.G, secs(9))),
       3.seconds,
-      0.seconds,
+      0.seconds.some,
       secs(10),
       2,
       _ => secs(10).some
     )
     assertEquals(q.files.map(_.remaining), List(secs(0).some, secs(9).some))
     assertEquals(q.files.map(_.exposure), List(1.some, 2.some))
+
+  test("the step is preparing, with all its time left, until the observe command is sent"):
+    val p =
+      ScorpioInstrumentActions.progress(ScorpioFiles.Empty, 5.seconds, none, secs(10), 2, _ => none)
+    assertEquals(p.remaining.value, secs(10))
+    assertEquals(p.stage, ObserveStage.Preparing)

@@ -78,8 +78,12 @@ final case class ScorpioFiles(
           .fold(this): f =>
             val n = channels.values.count(_._1 === c) + 1
             copy(channels = channels + (f -> (c, n)), current = current + (c -> f))
+      // A 0 before any other value is the end of the file before, arriving after the new name
       case ChannelStatus.TimeRemaining(c, left) =>
-        current.get(c).fold(this)(f => copy(measured = measured + (f -> left)))
+        current
+          .get(c)
+          .filterNot(f => left === TimeSpan.Zero && !measured.contains(f))
+          .fold(this)(f => copy(measured = measured + (f -> left)))
 
 object ScorpioFiles:
   val Empty: ScorpioFiles = ScorpioFiles(Map.empty, Set.empty, Set.empty)
@@ -252,7 +256,13 @@ object ScorpioInstrumentActions:
                     es.filter(_.dataLabel === label.value)
                       .evalMap(handle(files))
                       // shortcut: the status items bind as the command starts, a name missed leaves its file with no channel; make channelStatus a Resource if that happens
-                      .merge(status.evalMap(s => files.update(_.withStatus(label, s))))
+                      .merge(
+                        status
+                          .evalMap(s => files.update(_.withStatus(label, s)))
+                          .handleErrorWith(t =>
+                            Stream.exec(Logger[F].warn(t)("Scorpio channel status stopped"))
+                          )
+                      )
     yield result
 
   private val OverdueMargin: TimeSpan = TimeSpan.unsafeFromMicroseconds(10_000_000L)
@@ -273,12 +283,12 @@ object ScorpioInstrumentActions:
   def progress(
     st:       ScorpioFiles,
     now:      FiniteDuration,
-    start:    FiniteDuration,
+    start:    Option[FiniteDuration],
     total:    TimeSpan,
     expected: Int,
     planned:  ScorpioFilter => Option[TimeSpan]
   ): FilesProgress =
-    val remaining = total -| span(now - start)
+    val remaining = start.fold(total)(s => total -| span(now - s))
     val files     = st.files.toList
       .sortBy(_._1.format)
       .map: (name, f) =>
@@ -299,7 +309,9 @@ object ScorpioInstrumentActions:
     FilesProgress(
       total,
       RemainingTime(remaining),
-      if remaining > TimeSpan.Zero then ObserveStage.Exposure else ObserveStage.ReadingOut,
+      if start.isEmpty then ObserveStage.Preparing
+      else if remaining > TimeSpan.Zero then ObserveStage.Exposure
+      else ObserveStage.ReadingOut,
       expected,
       files
     )
@@ -319,6 +331,7 @@ object ScorpioInstrumentActions:
           .handleErrorWith(t => Logger[F].error(t)(s"Could not abort label $fileId in GDS"))
 
       private def preamble(
+        start:  Ref[F, Option[FiniteDuration]],
         fileId: ImageFileId,
         env:    ObserveEnvironment[F]
       ): F[ObserveCommandResult] =
@@ -326,6 +339,7 @@ object ScorpioInstrumentActions:
           env.inst.keywordsClient.openImage(env.obsId, fileId) *>
           env.headers(env.ctx).traverse_(_.sendBefore(env.obsId, fileId, none, env.environment)) *>
           info"Start Scorpio observation ${env.obsId} with label $fileId" *>
+          F.monotonic.flatMap(t => start.set(t.some)) *>
           env.inst.observe(fileId) <*
           info"Completed Scorpio observation ${env.obsId} with label $fileId")
           .onError { case _ => abortLabel(fileId) }
@@ -350,20 +364,26 @@ object ScorpioInstrumentActions:
                   Result.OKStopped(Response.Observed(fileId))
                 else Result.OK(Response.Observed(fileId))
 
-      private def snapshot(files: Ref[F, ScorpioFiles], start: FiniteDuration): F[Result] =
-        (files.get, F.monotonic).mapN: (st, now) =>
+      private def snapshot(
+        files: Ref[F, ScorpioFiles],
+        start: Ref[F, Option[FiniteDuration]]
+      ): F[Result] =
+        (files.get, start.get, F.monotonic).mapN: (st, start, now) =>
           Result.Partial(
             progress(st, now, start, config.exposureTime, config.fileCount, config.channelTime)
           )
 
-      private def ticks(files: Ref[F, ScorpioFiles], start: FiniteDuration): Stream[F, Result] =
+      private def ticks(
+        files: Ref[F, ScorpioFiles],
+        start: Ref[F, Option[FiniteDuration]]
+      ): Stream[F, Result] =
         Stream.fixedRateStartImmediately[F](1.second).evalMap(_ => snapshot(files, start))
 
       // The last progress, sent after the files not written are marked failed, stays on the step.
       // Datasets of files that were not written are forgotten, as for an aborted exposure.
       private def observe(
         files:  SignallingRef[F, ScorpioFiles],
-        start:  FiniteDuration
+        start:  Ref[F, Option[FiniteDuration]]
       )(
         fileId: ImageFileId,
         stepId: Step.Id,
@@ -391,7 +411,7 @@ object ScorpioInstrumentActions:
                   .traverse_(_.sendAfter(fileId))
             ),
           f => env.odb.datasetAbort(env.obsId, datasetKey(f))
-        )(preamble(fileId, env))
+        )(preamble(start, fileId, env))
           .flatMap: r =>
             Stream.eval(snapshot(files, start)) ++ Stream.eval(tail(fileId, stepId, env)(r))
 
@@ -401,7 +421,7 @@ object ScorpioInstrumentActions:
       ): List[ParallelActions[F]] =
         InstrumentActions.defaultObserveActions(
           Stream
-            .eval((SignallingRef[F].of(ScorpioFiles.Empty), F.monotonic).tupled)
+            .eval((SignallingRef[F].of(ScorpioFiles.Empty), F.ref(none[FiniteDuration])).tupled)
             .flatMap: (files, start) =>
               ticks(files, start)
                 .mergeHaltR(InstrumentActions.launchObserve(stepId, env, observe(files, start)))

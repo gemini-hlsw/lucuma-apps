@@ -34,8 +34,18 @@ trait ArbStepProgress:
       yield FileProgress(f, c, e, t, r, s, o)
 
   given Cogen[FileProgress] =
-    Cogen[(String, Option[ScorpioFilter], Option[Int], Option[TimeSpan], FileStage, Boolean)]
-      .contramap(x => (x.file.value, x.channel, x.exposure, x.remaining, x.stage, x.overdue))
+    Cogen[
+      (String,
+       Option[ScorpioFilter],
+       Option[Int],
+       Option[TimeSpan],
+       Option[TimeSpan],
+       FileStage,
+       Boolean
+      )
+    ].contramap(x =>
+      (x.file.value, x.channel, x.exposure, x.total, x.remaining, x.stage, x.overdue)
+    )
 
   given Arbitrary[StepProgress.Regular] =
     Arbitrary:

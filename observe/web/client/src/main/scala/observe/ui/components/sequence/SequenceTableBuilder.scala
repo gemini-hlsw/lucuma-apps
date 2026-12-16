@@ -387,7 +387,7 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
                   case _                                                    => TagMod.empty
                 ,
                 selectableRowIdOpt
-                  .filter(_ => step.hasProgressRow)
+                  .filter(_ => step.hasProgressRow && !step.isFinished)
                   .map(id => ScorpioChannelBars.rowHeight(step, id.stepId, props.progress))
                   .whenDefined,
                 ObserveStyles.RowIdle.unless_(step.isSelected || step.isLoaded),

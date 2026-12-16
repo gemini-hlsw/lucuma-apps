@@ -69,12 +69,15 @@ object ScorpioChannelBars
 
   def isShown(progress: StepProgress.Regular): Boolean = progress.files.exists(_.channel.isDefined)
 
+  // Each detector pair runs with one channel's settings, as the server sends them
   def planned(row: SequenceRow[?]): List[(ScorpioFilter, Int)] =
+    val gr = row.scorpioG.orElse(row.scorpioR)
+    val zi = row.scorpioZ.orElse(row.scorpioI)
     List(
-      ScorpioFilter.G -> row.scorpioG,
-      ScorpioFilter.R -> row.scorpioR,
-      ScorpioFilter.I -> row.scorpioI,
-      ScorpioFilter.Z -> row.scorpioZ
+      ScorpioFilter.G -> (row.scorpioG *> gr),
+      ScorpioFilter.R -> (row.scorpioR *> gr),
+      ScorpioFilter.I -> (row.scorpioI *> zi),
+      ScorpioFilter.Z -> (row.scorpioZ *> zi)
     ).collect { case (c, Some(v)) => c -> v.exposureCount.value }
 
   // The step row grows by one line for each channel bar, see observe-scorpio-channel in the styles
