@@ -4,14 +4,18 @@
 package observe.ui.components.sequence.steps
 
 import cats.syntax.all.*
+import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.model.sequence.Step
+import lucuma.core.util.TimeSpan
 import lucuma.react.common.*
 import lucuma.ui.components.SegmentedProgressBar
 import lucuma.ui.sequence.SequenceRow
 import observe.model.FileProgress
 import observe.model.FileStage
+import observe.model.ObserveStage
 import observe.model.ScorpioChannel
+import observe.model.SequenceStatus
 import observe.model.StepProgress
 import observe.ui.ObserveStyles
 
@@ -30,48 +34,35 @@ def filesCount(progress: StepProgress.Files): String =
  *   the exposure count of each planned channel
  */
 case class ScorpioChannelBars(
-  progress: StepProgress.Files,
-  planned:  List[(ScorpioChannel, Int)]
+  progress:       StepProgress.Files,
+  planned:        List[(ScorpioChannel, Int)],
+  sequenceStatus: SequenceStatus,
+  isPausedInStep: Boolean
 ) extends ReactFnProps(ScorpioChannelBars)
 
 object ScorpioChannelBars
     extends ReactFnComponent[ScorpioChannelBars](props =>
-      def label(f: FileProgress): String =
-        f.stage match
-          case FileStage.Exposure   => f.remaining.foldMap(r => s"${r.toMicroseconds / 1_000_000}s")
-          case FileStage.ReadingOut => "reading out"
-          case FileStage.Writing    => "writing"
-          case FileStage.Done       => "done"
-          case FileStage.Failed     => "failed"
-
-      // Each channel writes its files one after the other
-      def bar(channel: ScorpioChannel, count: Int): VdomNode =
-        val files   = props.progress.files.filter(_.channel.contains_(channel))
-        val byIndex = files.flatMap(f => f.exposure.map(_ -> f)).toMap
-        val ended   = files.takeWhile(f => f.stage === FileStage.Done || f.stage === FileStage.Failed)
-        val current = byIndex.get(ended.length + 1)
-        val ongoing = current.foldMap: f =>
-          (f.total, f.remaining)
-            .mapN((t, r) => 1.0 - r.toMicroseconds.toDouble / t.toMicroseconds.max(1L).toDouble)
-            .getOrElse(1.0)
-        val state   =
-          if files.exists(_.stage === FileStage.Failed) then ObserveStyles.ScorpioChannelFailed
-          else if current.exists(_.overdue) then ObserveStyles.ScorpioChannelOverdue
-          else Css.Empty
-
-        <.div(ObserveStyles.ScorpioChannel |+| state, ^.key := channel.tag)(
-          <.span(ObserveStyles.ScorpioChannelName)(channel.tag),
-          SegmentedProgressBar(
-            (1 to count.max(files.length)).toList.map(n => byIndex.get(n).foldMap(label)),
-            completed = ended.length,
-            ongoing = ongoing
-          )
-        )
-
       if !ScorpioChannelBars.isShown(props.progress) then EmptyVdom
       else
         <.div(ObserveStyles.ScorpioChannels)(
-          props.planned.sortBy(_._1.ordinal).map(bar).toTagMod
+          props.planned
+            .sortBy(_._1.ordinal)
+            .map: (channel, count) =>
+              val files = props.progress.files.filter(_.channel.contains_(channel))
+              val ended =
+                files.takeWhile(f => f.stage === FileStage.Done || f.stage === FileStage.Failed)
+              // Each file counts down on its own, so the bar restarts with it, as a nod does
+              React.Fragment.withKey(s"${channel.tag}-${ended.length}")(
+                ChannelBar(
+                  channel,
+                  count.max(files.length),
+                  files,
+                  ended.length,
+                  props.sequenceStatus,
+                  props.isPausedInStep
+                )
+              )
+            .toTagMod
         )
     ):
 
@@ -91,3 +82,79 @@ object ScorpioChannelBars
       .collect { case f: StepProgress.Files if f.stepId === stepId && isShown(f) => f }
       .map(_ => ^.height := s"calc(60px + ${planned(row).length * 1.25}rem)")
       .whenDefined
+
+/**
+ * The bar of one channel. Its files end one after the other: the ended ones fill their sections,
+ * and the current one counts down smoothly, as the bar of a step does.
+ */
+private case class ChannelBar(
+  channel:        ScorpioChannel,
+  count:          Int,
+  files:          List[FileProgress],
+  ended:          Int,
+  sequenceStatus: SequenceStatus,
+  isPausedInStep: Boolean
+) extends ReactFnProps(ChannelBar):
+  val current: Option[FileProgress] = files.find(_.exposure.contains_(ended + 1))
+
+  // Without a planned time the file has no countdown, only its stage
+  val isCounting: Boolean =
+    current.exists(f => f.stage === FileStage.Exposure && f.total.isDefined)
+
+  val stage: Option[ObserveStage] = current
+    .map(_.stage)
+    .collect:
+      case FileStage.Exposure   => ObserveStage.Exposure
+      case FileStage.ReadingOut => ObserveStage.ReadingOut
+      case FileStage.Writing    => ObserveStage.WritingMEF
+
+private object ChannelBar
+    extends ReactFnComponent[ChannelBar](props =>
+      val interrupted: Boolean = props.sequenceStatus.isStepInterruptRequested
+      for smooth <- SmoothRemaining.useSmoothRemaining(
+                      props.current.flatMap(_.total).getOrElse(TimeSpan.Zero),
+                      props.current.flatMap(_.remaining),
+                      interrupted || !props.sequenceStatus.isRunning || props.isPausedInStep ||
+                        !props.isCounting,
+                      interrupted
+                    )
+      yield
+        val currentLabel: String =
+          renderProgressLabel(
+            none,
+            Option.when(props.isCounting)(smooth.remaining),
+            interrupted,
+            props.sequenceStatus.isSequenceHoldRequested,
+            props.isPausedInStep,
+            props.stage
+          ).text
+
+        def label(f: FileProgress): String =
+          f.stage match
+            case FileStage.Done   => "Done"
+            case FileStage.Failed => "Failed"
+            case _                => currentLabel
+
+        val ongoing: Double =
+          props.current.foldMap: f =>
+            if f.stage =!= FileStage.Exposure then 1.0
+            else if props.isCounting then smooth.fraction
+            else 0.0
+
+        val state: Css =
+          if props.files.exists(_.stage === FileStage.Failed) then
+            ObserveStyles.ScorpioChannelFailed
+          else if props.current.exists(_.overdue) then ObserveStyles.ScorpioChannelOverdue
+          else Css.Empty
+
+        val byIndex: Map[Int, FileProgress] = props.files.flatMap(f => f.exposure.map(_ -> f)).toMap
+
+        <.div(ObserveStyles.ScorpioChannel |+| state)(
+          <.span(ObserveStyles.ScorpioChannelName)(props.channel.tag),
+          SegmentedProgressBar(
+            (1 to props.count).toList.map(n => byIndex.get(n).foldMap(label)),
+            completed = props.ended,
+            ongoing = ongoing
+          )
+        )
+    )

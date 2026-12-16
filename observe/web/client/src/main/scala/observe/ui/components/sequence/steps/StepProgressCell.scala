@@ -139,7 +139,13 @@ object StepProgressCell
                 props.isPausedInStep
               ),
               props.nodAndShuffleProgress.collect:
-                case f: StepProgress.Files => ScorpioChannelBars(f, props.scorpioChannels)
+                case f: StepProgress.Files =>
+                  ScorpioChannelBars(
+                    f,
+                    props.scorpioChannels,
+                    props.sequenceStatus,
+                    props.isPausedInStep
+                  )
             )
           ): nodAndShuffle =>
             NodAndShuffleProgressBars(
