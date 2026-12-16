@@ -5,8 +5,10 @@ package observe.server.scorpio
 
 import cats.effect.IO
 import cats.effect.Ref
+import cats.effect.Resource
 import cats.syntax.all.*
 import edu.gemini.aspen.giapi.data.ObservationEvent
+import fs2.Stream
 import giapi.client.ObsEvent
 import io.circe.Json
 import lucuma.core.model.Observation
@@ -14,6 +16,7 @@ import lucuma.core.model.sequence.Step
 import munit.CatsEffectSuite
 import observe.model.dhs.ImageFileId
 import observe.model.enums.KeywordName
+import observe.model.enums.ObserveCommandResult
 import observe.server.keywords.DoubleKeyword
 import observe.server.keywords.GdsClient
 import observe.server.keywords.KeywordBag
@@ -27,6 +30,7 @@ import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.noop.NoOpLogger
 
 import java.util.UUID
+import scala.concurrent.duration.*
 
 class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
   given Logger[IO] = NoOpLogger.impl[IO]
@@ -143,3 +147,80 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
     ).map: (sent, files, _) =>
       assertEquals(files.ended, Set("f1", "f2"))
       assert(sent.contains(("close-observation", "f2".some, Nil)))
+
+  // Runs the whole flow: the events arrive every 100 ms and the observe command ends at 150 ms
+  private def collect(
+    events:   List[ObsEvent],
+    result:   ObserveCommandResult,
+    expected: Int
+  ): IO[(ObserveCommandResult, List[Sent], List[String], List[String])] =
+    collectWith(events, IO.pure(result), expected).map((r, s, c, f) => (r.toOption.get, s, c, f))
+
+  private def collectWith(
+    events:   List[ObsEvent],
+    result:   IO[ObserveCommandResult],
+    expected: Int
+  ) =
+    for
+      sent      <- Ref.of[IO, Vector[Sent]](Vector.empty)
+      calls     <- Ref.of[IO, Vector[String]](Vector.empty)
+      forgotten <- Ref.of[IO, Vector[String]](Vector.empty)
+      odb        = recordingOdb(calls)
+      gds        = recordingGds(sent, Set.empty)
+      r         <- ScorpioInstrumentActions
+                     .collect[IO](
+                       Resource.pure(Stream.emits(events).metered(100.millis) ++ Stream.never[IO]),
+                       label,
+                       expected,
+                       files =>
+                         ScorpioInstrumentActions
+                           .onEvent[IO](obsId, stepId, label, odb, gds, files, _ => IO.unit),
+                       f => forgotten.update(_ :+ f)
+                     )(IO.sleep(150.millis) *> result)
+                     .compile
+                     .lastOrError
+                     .timeout(5.seconds)
+                     .attempt
+      s         <- sent.get
+      c         <- calls.get
+      f         <- forgotten.get
+    yield (r, s.toList, c.toList, f.toList)
+
+  private val twoFiles: List[ObsEvent] =
+    List(
+      event(ObservationEvent.OBS_PREP, "f1"),
+      event(ObservationEvent.OBS_END_ACQ, "f1"),
+      event(ObservationEvent.OBS_END_DSET_WRITE, "f1"),
+      event(ObservationEvent.OBS_END_ACQ, "f2"),
+      event(ObservationEvent.OBS_END_DSET_WRITE, "f2")
+    )
+
+  List(ObserveCommandResult.Success, ObserveCommandResult.Stopped).foreach: result =>
+    test(s"files that end after a $result observe command still get their close and end of write"):
+      collect(twoFiles, result, expected = 2).map: (r, sent, calls, forgotten) =>
+        assertEquals(r, result)
+        assert(sent.contains(("close-observation", "f1".some, Nil)))
+        assert(sent.contains(("close-observation", "f2".some, Nil)))
+        assert(calls.contains("endWrite f1"))
+        assert(calls.contains("endWrite f2"))
+        assertEquals(forgotten, Nil)
+
+  test("an aborted observe command does not wait, and forgets the files that were not written"):
+    collect(twoFiles, ObserveCommandResult.Aborted, expected = 2).map: (_, _, calls, forgotten) =>
+      assert(!calls.contains("endWrite f1"))
+      assertEquals(forgotten, List("f1"))
+
+  test("an event of another label is ignored, and no file seen does not wait"):
+    collect(List(ObsEvent(ObservationEvent.OBS_PREP, "x1", "other")),
+            ObserveCommandResult.Success,
+            2
+    )
+      .map: (r, _, calls, _) =>
+        assertEquals(r, ObserveCommandResult.Success)
+        assertEquals(calls, Nil)
+
+  test("a failed observe command forgets the files that were not written"):
+    collectWith(twoFiles, IO.raiseError(new RuntimeException("observe failed")), expected = 2)
+      .map: (r, _, _, forgotten) =>
+        assert(r.isLeft)
+        assertEquals(forgotten, List("f1"))

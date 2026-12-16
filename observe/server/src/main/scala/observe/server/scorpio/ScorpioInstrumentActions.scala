@@ -6,6 +6,7 @@ package observe.server.scorpio
 import cats.Monad
 import cats.effect.MonadCancelThrow
 import cats.effect.Ref
+import cats.effect.Resource
 import cats.effect.Temporal
 import cats.effect.syntax.all.*
 import cats.syntax.all.*
@@ -125,24 +126,57 @@ object ScorpioInstrumentActions:
         after.whenA(e.event == ObservationEvent.OBS_END_ACQ && !st.ended(file)))
         .unlessA(st.written(file))
 
-  def apply[F[_]: {Temporal, Logger}](controller: ScorpioController[F]): InstrumentActions[F] =
+  // With no file seen the events are not arriving, and waiting does not help
+  private def drain[F[_]: {Temporal, Logger}](
+    files:    SignallingRef[F, ScorpioFiles],
+    expected: Int
+  ): F[Unit] =
+    files.discrete
+      .dropWhile(f => f.seen.nonEmpty && (f.pending.nonEmpty || f.written.size < expected))
+      .head
+      .compile
+      .drain
+      .timeoutTo(DrainTimeout, ().pure[F]) *>
+      files.get.flatMap: f =>
+        Logger[F]
+          .warn(
+            s"Scorpio reported ${f.written.size} of $expected files as written. " +
+              s"Not written: ${f.pending.toList.sorted.mkString(", ")}"
+          )
+          .whenA(f.pending.nonEmpty || f.written.size < expected)
+
+  /**
+   * Runs the observe command while it handles the events of the label. The subscription is live
+   * before the command is sent, so no event of a file is lost. After the command it waits for the
+   * expected files to be written, unless the observation was aborted. The files that were not
+   * written are passed to forget.
+   */
+  def collect[F[_]: {Temporal, Logger}](
+    events:   Resource[F, Stream[F, ObsEvent]],
+    label:    ImageFileId,
+    expected: Int,
+    handle:   Ref[F, ScorpioFiles] => ObsEvent => F[Unit],
+    forget:   String => F[Unit]
+  )(observe: F[ObserveCommandResult]): Stream[F, ObserveCommandResult] =
+    for
+      es     <- Stream.resource(events)
+      files  <- Stream.eval(SignallingRef[F].of(ScorpioFiles.Empty))
+      result <- Stream
+                  .eval:
+                    observe
+                      .flatTap: r =>
+                        drain(files, expected).whenA(r =!= ObserveCommandResult.Aborted)
+                      .guarantee(files.get.flatMap(_.pending.toList.traverse_(forget)))
+                  .concurrently(es.filter(_.dataLabel === label.value).evalMap(handle(files)))
+    yield result
+
+  def apply[F[_]: {Temporal, Logger}](
+    controller: ScorpioController[F],
+    fileCount:  Int
+  ): InstrumentActions[F] =
     new InstrumentActions[F]:
       override def observationProgressStream(env: ObserveEnvironment[F]): Stream[F, Result] =
         ObserveActions.observationProgressStream(env)
-
-      private def drain(files: SignallingRef[F, ScorpioFiles]): F[Unit] =
-        files.discrete
-          .dropWhile(_.pending.nonEmpty)
-          .head
-          .compile
-          .drain
-          .timeoutTo(
-            DrainTimeout,
-            files.get.flatMap: f =>
-              Logger[F].warn(
-                s"Scorpio files not reported as written: ${f.pending.toList.sorted.mkString(", ")}"
-              )
-          )
 
       private def preamble(
         fileId: ImageFileId,
@@ -174,45 +208,33 @@ object ScorpioInstrumentActions:
                   Result.OKStopped(Response.Observed(fileId))
                 else Result.OK(Response.Observed(fileId))
 
-      // The subscription is live before the observe command is sent, no event of a file is lost
+      // Datasets of files that were not written are forgotten, as for an aborted exposure
       private def observe(
         fileId: ImageFileId,
         stepId: Step.Id,
         env:    ObserveEnvironment[F]
       ): Stream[F, Result] =
-        for
-          events <- Stream.resource(controller.obsEvents)
-          files  <- Stream.eval(SignallingRef[F].of(ScorpioFiles.Empty))
-          perFile = events
-                      .filter(_.dataLabel === fileId.value)
-                      .evalMap(
-                        onEvent(
-                          env.obsId,
-                          stepId,
-                          fileId,
-                          env.odb,
-                          controller.gdsClient,
-                          files,
-                          client =>
-                            env
-                              .headersFor(client)(env.ctx)
-                              .reverseIterator
-                              .toList
-                              .traverse_(_.sendAfter(fileId))
-                        )
-                      )
-          // Datasets of files that were not written are forgotten, as for an aborted exposure
-          release =
-            files.get.flatMap:
-              _.pending.toList.traverse_(f => env.odb.datasetAbort(env.obsId, ImageFileId(f)))
-          result <- Stream
-                      .eval:
-                        preamble(fileId, env)
-                          .flatTap(r => drain(files).whenA(r === ObserveCommandResult.Success))
-                          <* release
-                      .concurrently(perFile)
-          ret    <- Stream.eval(tail(fileId, stepId, env)(result))
-        yield ret
+        collect(
+          controller.obsEvents,
+          fileId,
+          fileCount,
+          files =>
+            onEvent(
+              env.obsId,
+              stepId,
+              fileId,
+              env.odb,
+              controller.gdsClient,
+              files,
+              client =>
+                env
+                  .headersFor(client)(env.ctx)
+                  .reverseIterator
+                  .toList
+                  .traverse_(_.sendAfter(fileId))
+            ),
+          f => env.odb.datasetAbort(env.obsId, ImageFileId(f))
+        )(preamble(fileId, env)).evalMap(tail(fileId, stepId, env))
 
       override def observeActions(
         stepId: Step.Id,

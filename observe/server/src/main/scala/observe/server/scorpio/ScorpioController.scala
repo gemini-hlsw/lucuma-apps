@@ -30,6 +30,7 @@ import scala.math.BigDecimal.RoundingMode
 trait ScorpioConfig:
   def configuration: Configuration
   def exposureTime: TimeSpan
+  def fileCount: Int
 
 object ScorpioConfig:
   private given GiapiConfig[Boolean] = _.toString
@@ -96,6 +97,9 @@ object ScorpioConfig:
       new ScorpioConfig:
         override val configuration: Configuration = c
         override val exposureTime: TimeSpan       = d.totalExposureTime
+        // One file for each exposure of each detector, as configured in detectors
+        override val fileCount: Int               =
+          List(d.g.orElse(d.r), d.z.orElse(d.i)).flatten.foldMap(_.exposureCount.value)
 
 trait ScorpioController[F[_]] extends GiapiInstrumentController[F, ScorpioConfig]:
   def gdsClient: GdsClient[F]

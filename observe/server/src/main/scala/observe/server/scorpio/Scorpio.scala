@@ -80,7 +80,7 @@ final case class Scorpio[F[_]: {Logger, Temporal as F}](
   ): Stream[F, Progress] = Stream.empty
 
   override def instrumentActions: InstrumentActions[F] =
-    ScorpioInstrumentActions[F](controller)
+    ScorpioInstrumentActions[F](controller, config.fileCount)
 
 }
 
