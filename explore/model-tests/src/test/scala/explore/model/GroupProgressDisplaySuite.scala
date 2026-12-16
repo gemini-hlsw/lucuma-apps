@@ -4,11 +4,16 @@
 package explore.model
 
 import cats.data.NonEmptyList
+import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.NonNegInt
+import eu.timepit.refined.types.numeric.NonNegShort
 import eu.timepit.refined.types.numeric.PosInt
 import explore.model.GroupProgressDisplay.*
+import explore.model.arb.ArbObservation.given
 import explore.model.display.given
 import lucuma.core.enums.GroupStatus
+import lucuma.core.enums.ObservationQaState
+import lucuma.core.enums.ObservationWorkflowState
 import lucuma.core.enums.Site
 import lucuma.core.model.Attribution
 import lucuma.core.model.ObservingNight
@@ -16,9 +21,16 @@ import lucuma.core.model.User
 import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupConstraintWaiver
 import lucuma.core.model.group.GroupProgress
+import lucuma.core.model.group.GroupWindow
 import lucuma.core.syntax.display.*
+import lucuma.core.util.CalculatedValue
+import lucuma.core.util.CalculationState
 import lucuma.core.util.Timestamp
+import lucuma.core.util.TimestampInterval
+import org.scalacheck.Arbitrary.arbitrary
 
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 
 class GroupProgressDisplaySuite extends munit.FunSuite:
@@ -108,3 +120,142 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
   test("other waivers are always in effect"):
     assert(!isAcknowledgement(orderWaiver, strictIntervals = false))
     assert(!isAcknowledgement(orderWaiver, strictIntervals = true))
+
+  private def at(s: String): Timestamp = Timestamp.unsafeFromInstant(Instant.parse(s))
+
+  private val Now: Timestamp = at("2026-11-22T10:00:00Z")
+
+  private def hours(h: Long): Timestamp =
+    Timestamp.unsafeFromInstant(Now.toInstant.plus(Duration.ofHours(h)))
+
+  private def interval(start: Timestamp, end: Timestamp): TimestampInterval =
+    TimestampInterval.between(start, end)
+
+  test("a duration shows its two largest units"):
+    assertEquals(formatDuration(Duration.ofSeconds(30)), "< 1 min")
+    assertEquals(formatDuration(Duration.ofMinutes(45)), "45 min")
+    assertEquals(formatDuration(Duration.ofHours(5)), "5 h")
+    assertEquals(formatDuration(Duration.ofMinutes(200)), "3 h 20 min")
+    assertEquals(formatDuration(Duration.ofHours(195).plusMinutes(10)), "8 d 3 h")
+
+  test("site time zone abbreviations"):
+    assertEquals(zoneAbbreviation(Site.GN, Instant.parse("2026-07-01T00:00:00Z")), "HST")
+    assertEquals(zoneAbbreviation(Site.GS, Instant.parse("2026-07-01T00:00:00Z")), "CLT")
+    assertEquals(zoneAbbreviation(Site.GS, Instant.parse("2026-01-15T00:00:00Z")), "CLST")
+
+  test("a time shows in UTC and in the site's time"):
+    val t = at("2026-11-22T06:30:00Z")
+    assertEquals(formatTimestamp(t, Site.GN.some), "22 Nov 2026 06:30 UTC (21 Nov 20:30 HST)")
+    assertEquals(formatTimestamp(t, none), "22 Nov 2026 06:30 UTC")
+
+  test("a target window that hasn't ended"):
+    val window = interval(hours(2), hours(5))
+    assertEquals(
+      NextWindowView(GroupWindow(window.some, window), Now),
+      NextWindowView.Target(hours(2), hours(5).some, notStrict = false)
+    )
+
+  test("a target window narrower than the allowed one isn't strict"):
+    val view =
+      NextWindowView(GroupWindow(interval(hours(2), hours(5)).some, interval(Now, hours(9))), Now)
+    assertEquals(view, NextWindowView.Target(hours(2), hours(5).some, notStrict = true))
+
+  test("a target window with no end"):
+    val window = interval(hours(2), Timestamp.Max)
+    assertEquals(
+      NextWindowView(GroupWindow(window.some, window), Now),
+      NextWindowView.Target(hours(2), none, notStrict = false)
+    )
+
+  test("a target window that has ended is overdue"):
+    val view =
+      NextWindowView(
+        GroupWindow(interval(hours(-5), hours(-2)).some, interval(hours(-5), hours(9))),
+        Now
+      )
+    assertEquals(view, NextWindowView.Overdue(Duration.ofHours(2)))
+
+  test("with no target window, an allowed end makes the next observation due"):
+    assertEquals(
+      NextWindowView(GroupWindow(none, interval(Now, hours(3))), Now),
+      NextWindowView.DueBy(hours(3))
+    )
+
+  test("with no target window and no allowed end, the next observation is possible later"):
+    assertEquals(
+      NextWindowView(GroupWindow(none, interval(hours(30), Timestamp.Max)), Now),
+      NextWindowView.PossibleFrom(hours(30))
+    )
+
+  test("a window ending within a day counts down"):
+    assertEquals(
+      NextWindowView.Target(hours(1), hours(5).some, false).endsIn(Now),
+      Duration.ofHours(5).some
+    )
+    assertEquals(NextWindowView.Target(hours(1), hours(30).some, false).endsIn(Now), none)
+    assertEquals(NextWindowView.Target(hours(1), none, false).endsIn(Now), none)
+    assertEquals(NextWindowView.DueBy(hours(3)).endsIn(Now), Duration.ofHours(3).some)
+
+  private def completedObs(qa: Option[ObservationQaState]): Observation =
+    Observation.workflowState
+      .replace(ObservationWorkflowState.Completed)
+      .andThen(Observation.qa.replace(ObservationQa(qa, none)))
+      .andThen(Observation.reference.replace(none))(arbitrary[Observation].sample.get)
+
+  private def subgroup(progress: GroupProgress): Group =
+    Group(
+      Group.Id.fromLong(2L).get,
+      none,
+      none,
+      none,
+      none,
+      false,
+      false,
+      false,
+      none,
+      none,
+      false,
+      Nil,
+      GroupId.some,
+      NonNegShort.unsafeFrom(0),
+      none,
+      CalculatedValue(CalculationState.Ready, progress.some).some,
+      none
+    )
+
+  private def ongoing(completed: Int): GroupProgress =
+    GroupProgress.Ongoing(NonNegInt.unsafeFrom(completed), PosInt.unsafeFrom(5), none)
+
+  test("no explanation when the count matches what the children show"):
+    val children = List(
+      completedObs(ObservationQaState.Pass.some).asLeft,
+      subgroup(GroupProgress.Complete(Two, PosInt.unsafeFrom(2))).asRight
+    )
+    assertEquals(countExplanation(ongoing(2), children), none)
+
+  test("a completed observation rejected in QA doesn't count"):
+    val failed      = completedObs(ObservationQaState.Fail.some)
+    val explanation = countExplanation(
+      ongoing(1),
+      List(completedObs(none).asLeft, failed.asLeft)
+    )
+    assertEquals(
+      explanation.map(_.lines),
+      List(
+        "2 complete; 1 count toward the group.",
+        s"${failed.id.show} doesn't count: rejected in QA (Fail)."
+      ).some
+    )
+
+  test("a difference QA doesn't explain gets the general reason"):
+    val explanation = countExplanation(
+      ongoing(1),
+      List(completedObs(none).asLeft, completedObs(ObservationQaState.Pass.some).asLeft)
+    )
+    assertEquals(
+      explanation.map(_.lines),
+      List(
+        "2 complete; 1 count toward the group.",
+        "Completions out of order, or after the group was complete, don't count."
+      ).some
+    )

@@ -5,12 +5,20 @@ package explore.model
 
 import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
+import lucuma.core.enums.GroupStatus
+import lucuma.core.enums.ObservationQaState
+import lucuma.core.enums.Site
 import lucuma.core.model.ObservingNight
 import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupConstraintWaiver
 import lucuma.core.model.group.GroupProgress
+import lucuma.core.model.group.GroupWindow
+import lucuma.core.util.Timestamp
 
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /**
@@ -94,3 +102,153 @@ object GroupProgressDisplay:
       else if start.getMonthValue =!= end.getMonthValue then end.format(MonthDay)
       else end.getDayOfMonth.toString
     s"${night.site.longName}, night of ${start.format(YearMonthDay)}–$endText"
+
+  private val UtcDateTime: DateTimeFormatter   = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm")
+  private val LocalDateTime: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm")
+
+  /**
+   * A duration by its two largest units, for example "8 d 3 h", "3 h 20 min" or "45 min", leaving
+   * out a second unit that is zero. Less than a minute is "< 1 min".
+   */
+  def formatDuration(duration: Duration): String =
+    val minutes = duration.toMinutes
+    if minutes < 1 then "< 1 min"
+    else
+      List(minutes / 1440 -> "d", (minutes % 1440) / 60 -> "h", minutes % 60 -> "min")
+        .dropWhile(_._1 === 0L)
+        .take(2)
+        .filter(_._1 > 0L)
+        .map((n, unit) => s"$n $unit")
+        .mkString(" ")
+
+  /**
+   * The site's time zone abbreviation at an instant: HST for Gemini North, which has no daylight
+   * saving time, and CLT or CLST for Gemini South. They are spelled out because the zone names
+   * available to Scala.js aren't reliable.
+   */
+  def zoneAbbreviation(site: Site, instant: Instant): String =
+    site match
+      case Site.GN => "HST"
+      case Site.GS =>
+        if site.timezone.getRules.isDaylightSavings(instant) then "CLST" else "CLT"
+
+  /**
+   * A time in UTC, followed by the site's local time when there is a site, for example "22 Nov 2026
+   * 06:30 UTC (21 Nov 20:30 HST)".
+   */
+  def formatTimestamp(timestamp: Timestamp, site: Option[Site]): String =
+    val instant = timestamp.toInstant
+    val utc     = s"${instant.atZone(ZoneOffset.UTC).format(UtcDateTime)} UTC"
+    site.fold(utc): s =>
+      s"$utc (${instant.atZone(s.timezone).format(LocalDateTime)} ${zoneAbbreviation(s, instant)})"
+
+  /** How long until a time, as "in 3 h 20 min", or None if it has already passed. */
+  def relativeHint(timestamp: Timestamp, now: Timestamp): Option[String] =
+    Option.when(timestamp > now)(
+      s"in ${formatDuration(Duration.between(now.toInstant, timestamp.toInstant))}"
+    )
+
+  /** A window's end, or None when nothing limits it. */
+  private def windowEnd(end: Timestamp): Option[Timestamp] =
+    Option.unless(end === Timestamp.Max)(end)
+
+  /** What to say about when the next element of an ongoing group may be observed. */
+  enum NextWindowView:
+
+    /**
+     * The element should start after `start` and finish by `end`, if there is one. When the window
+     * is `notStrict`, observing outside it records a miss but doesn't block the group.
+     */
+    case Target(start: Timestamp, end: Option[Timestamp], notStrict: Boolean)
+
+    /** The target window ended `by` ago. The element can still be observed. */
+    case Overdue(by: Duration)
+
+    /**
+     * There is no target window, because the element must finish by `end`, sooner than the minimum
+     * interval allows.
+     */
+    case DueBy(end: Timestamp)
+
+    /**
+     * There is no target window, because the element can't start before `start`, later than the
+     * maximum interval allows.
+     */
+    case PossibleFrom(start: Timestamp)
+
+    /** The time left before the window ends, when that's less than a day. */
+    def endsIn(now: Timestamp): Option[Duration] =
+      val end = this match
+        case NextWindowView.Target(_, end, _) => end
+        case NextWindowView.DueBy(end)        => end.some
+        case _                                => none
+      end
+        .map(e => Duration.between(now.toInstant, e.toInstant))
+        .filter(d => !d.isNegative && d.compareTo(Duration.ofDays(1)) < 0)
+
+  object NextWindowView:
+
+    /** What to say about a group's next window at `now`. */
+    def apply(window: GroupWindow, now: Timestamp): NextWindowView =
+      window.preferred match
+        case Some(preferred) =>
+          windowEnd(preferred.end) match
+            case Some(end) if now > end =>
+              Overdue(Duration.between(end.toInstant, now.toInstant))
+            case end                    =>
+              Target(preferred.start, end, preferred =!= window.allowed)
+        case None            =>
+          windowEnd(window.allowed.end).fold(PossibleFrom(window.allowed.start))(DueBy(_))
+
+  /**
+   * Why the number of complete elements a user sees among a group's children differs from the
+   * number that count toward the group.
+   *
+   * @param visible
+   *   the children that look complete: completed observations and complete subgroups
+   * @param completed
+   *   the number that count toward the group
+   * @param rejected
+   *   the completed observations that don't count because they were rejected in QA
+   * @param other
+   *   whether QA rejections don't account for the whole difference: completions out of order, or
+   *   after the group was complete, don't count either
+   */
+  case class CountExplanation(
+    visible:   Int,
+    completed: Int,
+    rejected:  List[(Observation, ObservationQaState)],
+    other:     Boolean
+  ):
+    def lines: List[String] =
+      val summary       = s"$visible complete; $completed count toward the group."
+      val rejectedLines = rejected.map: (obs, state) =>
+        s"${obs.reference.fold(obs.id.show)(_.label)} doesn't count: rejected in QA (${state.name})."
+      val otherLine     =
+        Option.when(other)(
+          "Completions out of order, or after the group was complete, don't count."
+        )
+      (summary :: rejectedLines) ++ otherLine.toList
+
+  private val RejectedQaStates: Set[ObservationQaState] =
+    Set(ObservationQaState.Usable, ObservationQaState.Fail)
+
+  /**
+   * Why the count of a group's complete elements differs from what its children show, if it does.
+   */
+  def countExplanation(
+    progress: GroupProgress,
+    children: List[Either[Observation, Group]]
+  ): Option[CountExplanation] =
+    val completedObs: List[Observation] = children.collect:
+      case Left(obs) if obs.isCompleted => obs
+    val completeSubgroups: Int          = children.count:
+      case Right(g) => g.currentProgress.exists(_.status === GroupStatus.Complete)
+      case Left(_)  => false
+    val rejected                        =
+      completedObs.flatMap(obs => obs.qa.state.filter(RejectedQaStates.contains).map(obs -> _))
+    val visible                         = completedObs.size + completeSubgroups
+    val completed                       = progress.completed.value
+    Option.when(visible =!= completed || rejected.nonEmpty)(
+      CountExplanation(visible, completed, rejected, visible - rejected.size =!= completed)
+    )
