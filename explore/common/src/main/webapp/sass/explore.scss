@@ -3502,6 +3502,48 @@ img.partner-split-flag {
   }
 }
 
+// A group's progress status, shared by the tree, the group panel and the overview.
+.explore-group-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0 0.4em;
+  border: 1px solid currentcolor;
+  border-radius: 3px;
+  font-size: var(--pl-mini-font-size);
+  white-space: nowrap;
+
+  .explore-group-status-badge-count {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &.explore-group-status-empty {
+    color: var(--gray-500);
+  }
+
+  &.explore-group-status-pending {
+    color: var(--site-text-color);
+  }
+
+  &.explore-group-status-ongoing {
+    color: var(--blue-500);
+  }
+
+  &.explore-group-status-complete {
+    color: var(--green-500);
+  }
+
+  &.explore-group-status-unschedulable {
+    color: var(--red-500);
+  }
+}
+
+// The number of a group's waivers in effect, over a shield.
+.explore-group-waiver-marker .fa-layers-text {
+  font-size: 0.55em;
+  font-weight: bold;
+}
+
 // Severity on the left, the staff-only dismiss checkbox on the right.
 .explore-validation-severity-with-dismiss {
   display: flex;
