@@ -159,6 +159,13 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
       assertEquals(calls, Nil)
       assertEquals(files, ScorpioFiles.Empty)
 
+  test("a file that reports the end of its write with no end of exposure is still closed"):
+    run(
+      List(event(ObservationEvent.OBS_PREP, f1), event(ObservationEvent.OBS_END_DSET_WRITE, f1))
+    ).map: (sent, files, _) =>
+      assert(sent.contains(("close-observation", f1.some, Nil)))
+      assertEquals(names(files.ended), Set(f1))
+
   test("a GDS failure for one file is not raised and the file still ends"):
     run(
       List(event(ObservationEvent.OBS_END_ACQ, f1), event(ObservationEvent.OBS_END_ACQ, f2)),
@@ -178,7 +185,8 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
   private def collectWith(
     events:   List[ObsEvent],
     result:   IO[ObserveCommandResult],
-    expected: Int
+    expected: Int,
+    tailTime: FiniteDuration = Duration.Zero
   ) =
     for
       sent      <- Ref.of[IO, Vector[Sent]](Vector.empty)
@@ -196,6 +204,7 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
                            .onEvent[IO](obsId, stepId, label, odb, gds, files, _ => IO.unit),
                        f => forgotten.update(_ :+ GdsClient.json.gdsFileName(f))
                      )(IO.sleep(150.millis) *> result)
+                     .evalTap(_ => IO.sleep(tailTime))
                      .compile
                      .lastOrError
                      .timeout(5.seconds)
@@ -214,15 +223,27 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
       event(ObservationEvent.OBS_END_DSET_WRITE, f2)
     )
 
-  List(ObserveCommandResult.Success, ObserveCommandResult.Stopped).foreach: result =>
+  // A stopped observe command writes fewer files than planned, and waits only for those seen
+  List(
+    (ObserveCommandResult.Success, twoFiles, 2),
+    (ObserveCommandResult.Stopped, event(ObservationEvent.OBS_PREP, f2) :: twoFiles, 5)
+  ).foreach: (result, events, expected) =>
     test(s"files that end after a $result observe command still get their close and end of write"):
-      collect(twoFiles, result, expected = 2).map: (r, sent, calls, forgotten) =>
+      collect(events, result, expected).map: (r, sent, calls, forgotten) =>
         assertEquals(r, result)
         assert(sent.contains(("close-observation", f1.some, Nil)))
         assert(sent.contains(("close-observation", f2.some, Nil)))
         assert(calls.contains(s"endWrite $f1.fits"))
         assert(calls.contains(s"endWrite $f2.fits"))
         assertEquals(forgotten, Nil)
+
+  test("a late event of a forgotten file is skipped"):
+    collectWith(twoFiles, IO.pure(ObserveCommandResult.Aborted), 2, tailTime = 300.millis)
+      .map: (r, sent, calls, forgotten) =>
+        assert(r.isRight)
+        assertEquals(forgotten, List(f1))
+        assert(!calls.contains(s"endExposure $f1.fits"))
+        assert(!sent.contains(("close-observation", f1.some, Nil)))
 
   test("an aborted observe command does not wait, and forgets the files that were not written"):
     collect(twoFiles, ObserveCommandResult.Aborted, expected = 2).map: (_, _, calls, forgotten) =>

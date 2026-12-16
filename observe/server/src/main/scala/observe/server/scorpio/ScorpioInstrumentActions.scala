@@ -90,13 +90,16 @@ object ScorpioInstrumentActions:
   def fileOf(e: ObsEvent): Option[Filename] =
     Filename.parse(s"${e.fileName}.fits").filter(GdsClient.json.gdsFileName(_) === e.fileName)
 
+  private val closes: Set[ObservationEvent] =
+    Set(ObservationEvent.OBS_END_ACQ, ObservationEvent.OBS_END_DSET_WRITE)
+
   /**
    * Handles one observation event of the label. The instrument sends these events through GMP.
    *
    * The first event of a file records its dataset and sends its name and reference.
    *
    * Later events record the stages of the dataset. The end of the exposure also sends the end
-   * keywords and closes the file in GDS.
+   * keywords and closes the file in GDS. So does the end of the write, if the file is still open.
    *
    * A GDS failure is logged and does not stop the observation: GDS then writes the file with the
    * keywords of the label. An ODB failure is raised. An event with a name that is not a dataset
@@ -148,29 +151,34 @@ object ScorpioInstrumentActions:
       files.get.flatMap: st =>
         (before.unlessA(st.seen(file)) *>
           stage *>
-          after.whenA(e.event == ObservationEvent.OBS_END_ACQ && !st.ended(file)))
+          after.whenA(closes(e.event) && !st.ended(file)))
           .unlessA(st.written(file))
 
-  // With no file seen the events are not arriving, and waiting does not help
+  // With no file seen the events are not arriving, and waiting does not help.
+  // A stopped observation writes fewer files than planned, so it only waits for the files seen.
   private def drain[F[_]: {Temporal, Logger}](
     files:    SignallingRef[F, ScorpioFiles],
-    expected: Int
+    expected: Int,
+    stopped:  Boolean
   ): F[Unit] =
+    def short(f: ScorpioFiles): Boolean =
+      f.pending.nonEmpty || (!stopped && f.written.size < expected)
+
     files.discrete
-      .dropWhile(f => f.seen.nonEmpty && (f.pending.nonEmpty || f.written.size < expected))
+      .dropWhile(f => f.seen.nonEmpty && short(f))
       .head
       .compile
       .drain
       .timeoutTo(DrainTimeout, ().pure[F]) *>
       files.get.flatMap: f =>
         warn"Scorpio reported ${f.written.size} of $expected files as written. Not written: ${f.pending.toList.map(_.format).sorted.mkString(", ")}"
-          .whenA(f.pending.nonEmpty || f.written.size < expected)
+          .whenA(short(f))
 
   /**
    * Runs the observe command while it handles the events of the label. The subscription is live
    * before the command is sent, so no event of a file is lost. After the command it waits for the
    * expected files to be written, unless the observation was aborted. The files that were not
-   * written are passed to forget.
+   * written are passed to forget, and their later events are skipped.
    */
   def collect[F[_]: {Temporal, Logger}](
     events:   Resource[F, Stream[F, ObsEvent]],
@@ -186,8 +194,13 @@ object ScorpioInstrumentActions:
                   .eval:
                     observe
                       .flatTap: r =>
-                        drain(files, expected).whenA(r =!= ObserveCommandResult.Aborted)
-                      .guarantee(files.get.flatMap(_.pending.toList.traverse_(forget)))
+                        drain(files, expected, r === ObserveCommandResult.Stopped)
+                          .whenA(r =!= ObserveCommandResult.Aborted)
+                      .guarantee:
+                        // Marked as written so that the handler skips their late events
+                        files
+                          .modify(f => (f.copy(written = f.seen), f.pending.toList))
+                          .flatMap(_.traverse_(forget))
                   .concurrently(es.filter(_.dataLabel === label.value).evalMap(handle(files)))
     yield result
 
@@ -199,16 +212,23 @@ object ScorpioInstrumentActions:
       override def observationProgressStream(env: ObserveEnvironment[F]): Stream[F, Result] =
         ObserveActions.observationProgressStream(env)
 
+      // GDS drops the label and its open files, the one open is then not left behind
+      private def abortLabel(fileId: ImageFileId): F[Unit] =
+        controller.gdsClient
+          .abortImage(fileId)
+          .handleErrorWith(t => Logger[F].error(t)(s"Could not abort label $fileId in GDS"))
+
       private def preamble(
         fileId: ImageFileId,
         env:    ObserveEnvironment[F]
       ): F[ObserveCommandResult] =
-        ObserveActions.notifyObserveStart(env) *>
+        (ObserveActions.notifyObserveStart(env) *>
           env.inst.keywordsClient.openImage(env.obsId, fileId) *>
           env.headers(env.ctx).traverse_(_.sendBefore(env.obsId, fileId, none, env.environment)) *>
           info"Start Scorpio observation ${env.obsId} with label $fileId" *>
           env.inst.observe(fileId) <*
-          info"Completed Scorpio observation ${env.obsId} with label $fileId"
+          info"Completed Scorpio observation ${env.obsId} with label $fileId")
+          .onError { case _ => abortLabel(fileId) }
 
       private def tail(
         fileId: ImageFileId,
@@ -216,9 +236,10 @@ object ScorpioInstrumentActions:
         env:    ObserveEnvironment[F]
       ): ObserveCommandResult => F[Result] =
         case ObserveCommandResult.Aborted =>
-          ObserveActions.abortTail(env.odb, env.obsId, stepId, fileId)
+          abortLabel(fileId) *> ObserveActions.abortTail(env.odb, env.obsId, stepId, fileId)
         case ObserveCommandResult.Paused  =>
-          ObserveFailure.Unexpected("Scorpio cannot pause an observation").raiseError
+          abortLabel(fileId) *>
+            ObserveFailure.Unexpected("Scorpio cannot pause an observation").raiseError
         case r                            =>
           ObserveActions.notifyObserveEnd(env) *>
             env.headers(env.ctx).reverseIterator.toList.traverse_(_.sendAfter(fileId)) *>
