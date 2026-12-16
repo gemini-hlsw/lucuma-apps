@@ -12,11 +12,13 @@ import explore.components.TileController
 import explore.components.ui.ExploreStyles
 import explore.model.Group
 import explore.model.GroupEditTileIds
+import explore.model.Observation
 import explore.model.enums.GridLayoutSection
 import explore.model.enums.GroupWarning
 import explore.model.layout.LayoutsMap
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.core.enums.Site
 import lucuma.core.model.*
 import lucuma.react.common.*
 import lucuma.react.resizeDetector.UseResizeDetectorReturn
@@ -26,6 +28,8 @@ case class ObsGroupTiles(
   userId:         Option[User.Id],
   group:          UndoSetter[Group],
   groupWarnings:  Option[NonEmptySet[GroupWarning]],
+  children:       List[Either[Observation, Group]],
+  site:           Option[Site],
   childCount:     Int,
   hasSubgroups:   Boolean,
   resize:         UseResizeDetectorReturn,
@@ -62,12 +66,24 @@ object ObsGroupTiles
           )
         )
 
+      // A deleted group has no progress, and no Progress tile.
+      val progressTile: Option[Tile[?]] =
+        props.group.get.progress.map: progress =>
+          SimpleTile(GroupEditTileIds.GroupProgressId.id, "Progress")(_ =>
+            TileContents(
+              title = GroupProgressTitle(props.group.get),
+              body = GroupProgressBody(progress, props.children, props.site)
+                .withKey(props.group.get.id.toString)
+                .toUnmounted
+            )
+          )
+
       TileController(
         props.userId,
         props.resize.width.orEmpty,
         props.defaultLayouts,
         props.layouts,
-        List(editTile),
+        editTile :: progressTile.toList,
         GridLayoutSection.GroupEditLayout,
         props.backButton.some
       )

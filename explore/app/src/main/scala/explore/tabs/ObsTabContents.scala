@@ -420,6 +420,8 @@ object ObsTabContents extends TwoPanels:
                 props.vault.userId,
                 group,
                 props.programSummaries.get.groupWarnings.get(group.get.id),
+                props.programSummaries.get.groupsChildren.get(groupId.some).orEmpty,
+                props.programSummaries.get.groupSite(groupId),
                 props.programSummaries.get.schedulableChildrenCount(groupId.some),
                 props.programSummaries.get.hasSubgroups(groupId),
                 resize,

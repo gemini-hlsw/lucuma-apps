@@ -608,11 +608,8 @@ object ExploreGridLayouts:
   end proposal
 
   object groupEdit:
-    lazy val GroupEditHeight: NonNegInt    = 12.refined
-    lazy val GroupEditMinHeight: NonNegInt = 6.refined
-    lazy val NotesHeight: NonNegInt        = 8.refined
-    lazy val NotesMinHeight: NonNegInt     = 4.refined
-    lazy val TileMinWidth: NonNegInt       = 6.refined
+    private lazy val GroupEditHeight: NonNegInt     = 12.refined
+    private lazy val GroupProgressHeight: NonNegInt = 8.refined
 
     private lazy val layoutMedium: Layout = Layout(
       List(
@@ -622,6 +619,13 @@ object ExploreGridLayouts:
           y = 0,
           w = DefaultWidth.value,
           h = GroupEditHeight.value
+        ),
+        LayoutItem(
+          i = GroupEditTileIds.GroupProgressId.id.value,
+          x = 0,
+          y = GroupEditHeight.value,
+          w = DefaultWidth.value,
+          h = GroupProgressHeight.value
         )
       )
     )

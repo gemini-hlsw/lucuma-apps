@@ -465,6 +465,10 @@ object Icons {
   @JSImport("@fortawesome/pro-light-svg-icons", "faShield")
   val faShield: FAIcon = js.native
 
+  @js.native
+  @JSImport("@fortawesome/pro-light-svg-icons", "faClock")
+  val faClock: FAIcon = js.native
+
   // This is tedious but lets us do proper tree-shaking
   FontAwesome.library.add(
     faArrowDownLeft,
@@ -578,7 +582,8 @@ object Icons {
     faRocketLaunchLight,
     faCircleCheck,
     faCircleHalfStrokeSolid,
-    faShield
+    faShield,
+    faClock
   )
 
   val ArrowDownLeft               = FontAwesomeIcon(faArrowDownLeft)
@@ -696,6 +701,7 @@ object Icons {
   val CircleCheck                 = FontAwesomeIcon(faCircleCheck)
   val CircleHalfStrokeSolid       = FontAwesomeIcon(faCircleHalfStrokeSolid)
   val Shield                      = FontAwesomeIcon(faShield)
+  val Clock                       = FontAwesomeIcon(faClock)
 
   val MissingInfoIcon  = ExclamationTriangle.withClass(ExploreStyles.WarningIcon)
   val ErrorIcon        = ExclamationTriangle.withClass(ExploreStyles.ErrorIcon)

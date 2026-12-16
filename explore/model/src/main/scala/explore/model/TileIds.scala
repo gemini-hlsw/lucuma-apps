@@ -54,10 +54,11 @@ enum ProposalTabTileIds:
     case TacFeedbackId => "proposalTacFeedback".refined
 
 enum GroupEditTileIds:
-  case GroupEditId
+  case GroupEditId, GroupProgressId
 
   def id: NonEmptyString = this match
-    case GroupEditId => "groupEdit".refined
+    case GroupEditId     => "groupEdit".refined
+    case GroupProgressId => "groupProgress".refined
 
 enum TargetTabTileIds(val id: NonEmptyString):
   case Summary        extends TargetTabTileIds("targetSummary".refined)

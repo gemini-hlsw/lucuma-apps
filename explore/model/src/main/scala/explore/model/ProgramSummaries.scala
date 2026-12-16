@@ -337,6 +337,12 @@ case class ProgramSummaries(
             else List.empty
         }
 
+  /** The site of every observation in the group's tree that has one, if they all share it. */
+  def groupSite(groupId: Group.Id): Option[Site] =
+    allObservationsForGroup(groupId).flatMap(_.site).distinct match
+      case List(site) => site.some
+      case _          => none
+
   lazy val allObservationsForGroups: List[(Group, List[Observation])] =
     groups.values
       .filterNot(_.system)
