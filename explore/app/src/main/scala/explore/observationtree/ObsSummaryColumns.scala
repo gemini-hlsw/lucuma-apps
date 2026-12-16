@@ -53,6 +53,7 @@ object ObsSummaryColumns:
   protected[observationtree] val RAColumnId            = ColumnId("ra")
   protected[observationtree] val DecColumnId           = ColumnId("dec")
   protected[observationtree] val SEDColumnId           = ColumnId("sed")
+  protected[observationtree] val TooActivationColumnId = ColumnId("too_activation")
   // private val ValidationCheckColumnId = ColumnId("validation_check")
   // private val CompletionColumnId    = ColumnId("completion")
   // private val FindingChartColumnId  = ColumnId("finding_chart")
@@ -69,6 +70,7 @@ object ObsSummaryColumns:
       GroupColumnId         -> "Group",
       StateColumnId         -> "State",
       ScienceBandColumnId   -> "Science Band",
+      TooActivationColumnId -> "ToO Activation",
       RAColumnId            -> "RA",
       DecColumnId           -> "Dec",
       SEDColumnId           -> "SED",
@@ -85,9 +87,10 @@ object ObsSummaryColumns:
 
   protected[observationtree] val DefaultColVisibility: ColumnVisibility =
     ColumnVisibility(
-      RAColumnId  -> Visibility.Hidden,
-      DecColumnId -> Visibility.Hidden,
-      SEDColumnId -> Visibility.Hidden
+      RAColumnId            -> Visibility.Hidden,
+      DecColumnId           -> Visibility.Hidden,
+      SEDColumnId           -> Visibility.Hidden,
+      TooActivationColumnId -> Visibility.Hidden
     )
 
   def columns(pid: Program.Id)(using
@@ -209,6 +212,10 @@ object ObsSummaryColumns:
         .withFilterMethod(FilterMethod.Select(_.flatten.foldMap(_.shortName)))
         .withCell:
           _.value.flatten.fold("Not set")(_.shortName)
+        .sortable,
+      obsColumn(TooActivationColumnId, _.obs.tooActivation)
+        .withFilterMethod(FilterMethod.Select(_.foldMap(_.shortName)))
+        .withCell(_.value.map(_.shortName).orEmpty)
         .sortable,
       // TODO: CompletionColumnId
       mixedColumn(
