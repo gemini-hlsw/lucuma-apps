@@ -16,6 +16,7 @@ import fs2.concurrent.Topic
 import giapi.client.ObsEvent
 import lucuma.core.util.TimeSpan
 import observe.model.dhs.ImageFileId
+import observe.model.enums.ObserveCommandResult
 import observe.server.InstrumentControllerSim
 import observe.server.keywords.GdsClient
 import observe.server.keywords.KeywordBag
@@ -65,13 +66,16 @@ final case class ScorpioControllerSim[F[_]: {Async, Logger}] private (
                     send(ObservationEvent.OBS_START_DSET_WRITE) *>
                     send(ObservationEvent.OBS_END_DSET_WRITE)
 
-  // The files stop with the observe command, as when it is aborted
+  // An observe that ends early, as when aborted, stops the files; otherwise it waits for them
   override def observe(fileId: ImageFileId, expTime: TimeSpan): F[ImageFileId] =
     configRef.get.flatMap: cfg =>
       cfg
         .traverse_(files(fileId, _))
         .background
-        .surround(sim.observe(fileId, cfg.map(_.exposureTime).getOrElse(expTime)))
+        .use: written =>
+          sim
+            .observe(fileId, cfg.map(_.exposureTime).getOrElse(expTime))
+            .flatTap(r => written.void.whenA(r === ObserveCommandResult.Success))
         .as(fileId)
 
   override def endObserve: F[Unit] = sim.endObserve
