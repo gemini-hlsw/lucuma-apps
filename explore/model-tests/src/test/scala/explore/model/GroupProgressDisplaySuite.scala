@@ -279,7 +279,7 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
     )
 
   test("a completed daytime calibration isn't counted as complete"):
-    val dayCal = Observation.calibrationRole.replace(CalibrationRole.DaytimeFlat.some)(
+    val dayCal   = Observation.calibrationRole.replace(CalibrationRole.DaytimeFlat.some)(
       completedObs(ObservationQaState.Pass.some)
     )
     val children = List(completedObs(ObservationQaState.Pass.some).asLeft, dayCal.asLeft)
