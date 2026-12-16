@@ -13,6 +13,7 @@ import fs2.Stream
 import fs2.concurrent.SignallingRef
 import giapi.client.ObsEvent
 import io.circe.Json
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.model.Observation
 import lucuma.core.model.sequence.Dataset.Filename
 import lucuma.core.model.sequence.Step
@@ -20,7 +21,6 @@ import lucuma.core.util.TimeSpan
 import munit.CatsEffectSuite
 import observe.model.FileStage
 import observe.model.ObserveStage
-import observe.model.ScorpioChannel
 import observe.model.dhs.ImageFileId
 import observe.model.enums.KeywordName
 import observe.model.enums.ObserveCommandResult
@@ -309,7 +309,7 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
       ),
       Set.empty,
       Set.empty,
-      channels = Map(file -> (ScorpioChannel.G, 1))
+      channels = Map(file -> (ScorpioFilter.G, 1))
     )
     val p     = ScorpioInstrumentActions.progress(
       st,
@@ -317,7 +317,7 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
       start = 0.seconds,
       total = secs(30),
       expected = 4,
-      planned = c => Option.when(c === ScorpioChannel.G)(secs(20))
+      planned = c => Option.when(c === ScorpioFilter.G)(secs(20))
     )
     assertEquals(p.remaining.value, secs(23))
     assertEquals(p.stage, ObserveStage.Exposure)
@@ -332,7 +332,7 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
     assert(!ScorpioInstrumentActions.isOverdue(secs(100), secs(120)))
     assert(ScorpioInstrumentActions.isOverdue(secs(100), secs(121)))
 
-  private def fileName(c: ScorpioChannel, f: String): ChannelStatus = ChannelStatus.FileName(c, f)
+  private def fileName(c: ScorpioFilter, f: String): ChannelStatus = ChannelStatus.FileName(c, f)
 
   private def withEvents(st: ScorpioFiles, files: String*): ScorpioFiles =
     st.copy(files =
@@ -341,7 +341,7 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
       )
     )
 
-  private def channelsOf(st: ScorpioFiles): List[(String, Option[ScorpioChannel], Option[Int])] =
+  private def channelsOf(st: ScorpioFiles): List[(String, Option[ScorpioFilter], Option[Int])] =
     ScorpioInstrumentActions
       .progress(st, 1.second, 0.seconds, secs(10), 3, _ => secs(10).some)
       .files
@@ -351,38 +351,38 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
     "a file gets its channel and exposure number whether its name comes before or after its event"
   ):
     val before = withEvents(
-      ScorpioFiles.Empty.withStatus(label, fileName(ScorpioChannel.G, f1)),
+      ScorpioFiles.Empty.withStatus(label, fileName(ScorpioFilter.G, f1)),
       f1
     )
     val after  = withEvents(ScorpioFiles.Empty, f1, f2)
-      .withStatus(label, fileName(ScorpioChannel.G, f1))
-      .withStatus(label, fileName(ScorpioChannel.Z, f2))
-    assertEquals(channelsOf(before), List((f1, ScorpioChannel.G.some, 1.some)))
+      .withStatus(label, fileName(ScorpioFilter.G, f1))
+      .withStatus(label, fileName(ScorpioFilter.Z, f2))
+    assertEquals(channelsOf(before), List((f1, ScorpioFilter.G.some, 1.some)))
     assertEquals(
       channelsOf(after),
-      List((f1, ScorpioChannel.G.some, 1.some), (f2, ScorpioChannel.Z.some, 1.some))
+      List((f1, ScorpioFilter.G.some, 1.some), (f2, ScorpioFilter.Z.some, 1.some))
     )
 
   test("a file with no name has no channel, and a repeated or earlier name is not an exposure"):
     val st = withEvents(ScorpioFiles.Empty, f1, f2)
-      .withStatus(label, fileName(ScorpioChannel.G, "S20261213S0009_004"))
-      .withStatus(label, fileName(ScorpioChannel.G, f1))
-      .withStatus(label, fileName(ScorpioChannel.G, f1))
+      .withStatus(label, fileName(ScorpioFilter.G, "S20261213S0009_004"))
+      .withStatus(label, fileName(ScorpioFilter.G, f1))
+      .withStatus(label, fileName(ScorpioFilter.G, f1))
     assertEquals(
       channelsOf(st),
-      List((f1, ScorpioChannel.G.some, 1.some), (f2, none, none))
+      List((f1, ScorpioFilter.G.some, 1.some), (f2, none, none))
     )
 
   test("a file shows the measured time left of its channel, and not that of the file before"):
     val st = withEvents(ScorpioFiles.Empty, f1, f2)
-      .withStatus(label, fileName(ScorpioChannel.G, f1))
-      .withStatus(label, ChannelStatus.TimeRemaining(ScorpioChannel.G, secs(0)))
-      .withStatus(label, fileName(ScorpioChannel.G, f2))
+      .withStatus(label, fileName(ScorpioFilter.G, f1))
+      .withStatus(label, ChannelStatus.TimeRemaining(ScorpioFilter.G, secs(0)))
+      .withStatus(label, fileName(ScorpioFilter.G, f2))
     val p  =
       ScorpioInstrumentActions.progress(st, 3.seconds, 0.seconds, secs(10), 2, _ => secs(10).some)
     assertEquals(p.files.map(_.remaining), List(secs(0).some, secs(7).some))
     val q  = ScorpioInstrumentActions.progress(
-      st.withStatus(label, ChannelStatus.TimeRemaining(ScorpioChannel.G, secs(9))),
+      st.withStatus(label, ChannelStatus.TimeRemaining(ScorpioFilter.G, secs(9))),
       3.seconds,
       0.seconds,
       secs(10),

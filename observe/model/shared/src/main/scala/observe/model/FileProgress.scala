@@ -9,16 +9,11 @@ import io.circe.Decoder
 import io.circe.Encoder
 import io.circe.JsonObject
 import io.circe.syntax.*
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.util.Enumerated
 import lucuma.core.util.TimeSpan
 import lucuma.odb.json.time.transport.given
 import observe.model.dhs.ImageFileId
-
-enum ScorpioChannel(val tag: String) derives Enumerated:
-  case G extends ScorpioChannel("g")
-  case R extends ScorpioChannel("r")
-  case I extends ScorpioChannel("i")
-  case Z extends ScorpioChannel("z")
 
 enum FileStage(val tag: String) derives Enumerated:
   case Exposure   extends FileStage("Exposure")
@@ -33,7 +28,7 @@ enum FileStage(val tag: String) derives Enumerated:
  */
 case class FileProgress(
   file:      ImageFileId,
-  channel:   Option[ScorpioChannel],
+  channel:   Option[ScorpioFilter],
   exposure:  Option[Int],
   total:     Option[TimeSpan],
   remaining: Option[TimeSpan],
@@ -56,7 +51,7 @@ object FileProgress:
   given Decoder[FileProgress] = Decoder.instance: c =>
     for
       file      <- c.downField("file").as[ImageFileId]
-      channel   <- c.downField("channel").as[Option[ScorpioChannel]]
+      channel   <- c.downField("channel").as[Option[ScorpioFilter]]
       exposure  <- c.downField("exposure").as[Option[Int]]
       total     <- c.downField("total").as[Option[TimeSpan]]
       remaining <- c.downField("remaining").as[Option[TimeSpan]]

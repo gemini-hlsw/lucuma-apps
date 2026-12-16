@@ -3,6 +3,7 @@
 
 package observe.model.arb
 
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.model.sequence.Step
 import lucuma.core.util.TimeSpan
 import lucuma.core.util.arb.ArbEnumerated.given
@@ -51,7 +52,7 @@ trait ArbStepProgress:
     Arbitrary:
       for
         f <- arbitrary[ImageFileId]
-        c <- arbitrary[Option[ScorpioChannel]]
+        c <- arbitrary[Option[ScorpioFilter]]
         e <- arbitrary[Option[Int]]
         t <- arbitrary[Option[TimeSpan]]
         r <- arbitrary[Option[TimeSpan]]
@@ -60,7 +61,7 @@ trait ArbStepProgress:
       yield FileProgress(f, c, e, t, r, s, o)
 
   given Cogen[FileProgress] =
-    Cogen[(String, Option[ScorpioChannel], Option[Int], Option[TimeSpan], FileStage, Boolean)]
+    Cogen[(String, Option[ScorpioFilter], Option[Int], Option[TimeSpan], FileStage, Boolean)]
       .contramap(x => (x.file.value, x.channel, x.exposure, x.remaining, x.stage, x.overdue))
 
   given Arbitrary[StepProgress.Files] =

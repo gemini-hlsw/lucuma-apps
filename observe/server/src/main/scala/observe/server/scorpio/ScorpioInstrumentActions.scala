@@ -13,6 +13,7 @@ import edu.gemini.aspen.giapi.data.ObservationEvent
 import fs2.Stream
 import fs2.concurrent.SignallingRef
 import giapi.client.ObsEvent
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.model.sequence.Dataset.Filename
 import lucuma.core.model.sequence.Step
 import lucuma.core.util.TimeSpan
@@ -21,7 +22,6 @@ import observe.model.FileProgress
 import observe.model.FileStage
 import observe.model.Observation
 import observe.model.ObserveStage
-import observe.model.ScorpioChannel
 import observe.model.dhs.ImageFileId
 import observe.model.enums.KeywordName
 import observe.model.enums.ObserveCommandResult
@@ -56,8 +56,8 @@ final case class ScorpioFiles(
   files:    Map[Filename, ScorpioFile],
   ended:    Set[Filename],
   written:  Set[Filename],
-  channels: Map[Filename, (ScorpioChannel, Int)] = Map.empty,
-  current:  Map[ScorpioChannel, Filename] = Map.empty,
+  channels: Map[Filename, (ScorpioFilter, Int)] = Map.empty,
+  current:  Map[ScorpioFilter, Filename] = Map.empty,
   measured: Map[Filename, TimeSpan] = Map.empty
 ):
   def seen: Set[Filename] = files.keySet
@@ -276,7 +276,7 @@ object ScorpioInstrumentActions:
     start:    FiniteDuration,
     total:    TimeSpan,
     expected: Int,
-    planned:  ScorpioChannel => Option[TimeSpan]
+    planned:  ScorpioFilter => Option[TimeSpan]
   ): FilesProgress =
     val remaining = total -| span(now - start)
     val files     = st.files.toList

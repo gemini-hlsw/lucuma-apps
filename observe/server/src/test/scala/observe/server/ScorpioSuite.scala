@@ -17,6 +17,7 @@ import lucuma.core.enums.Instrument
 import lucuma.core.enums.ObserveClass
 import lucuma.core.enums.ScorpioChannelSelection
 import lucuma.core.enums.ScorpioDisperser
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.enums.ScorpioFpu
 import lucuma.core.enums.ScorpioVisReadoutMode
 import lucuma.core.enums.SequenceType
@@ -36,7 +37,6 @@ import lucuma.core.util.TimeSpan
 import lucuma.core.util.Timestamp
 import observe.common.ObsQueriesGql.ObsQuery.Data.Observation as ODBObservation
 import observe.model.CurrentConditions
-import observe.model.ScorpioChannel
 import observe.model.dhs.ImageFileId
 import observe.server.TestCommon.*
 import observe.server.odb.OdbObservationData
@@ -116,7 +116,7 @@ class ScorpioSuite extends TestCommon:
   test("a planned channel exposes for the time of its pair"):
     val c = ScorpioConfig(scorpioDynamicCfg, repeats.some).toOption.get
     assertEquals(
-      ScorpioChannel.values.toList.map(c.channelTime),
+      ScorpioFilter.visible.toList.map(c.channelTime),
       List(vis(5, 1).exposureTime.some, vis(5, 1).exposureTime.some, none, none)
     )
 
@@ -144,7 +144,7 @@ class ScorpioSuite extends TestCommon:
         assertEquals(events.map(_.fileName).toSet, Set(1, 2, 3).map(n => f"${label.value}_$n%03d"))
         assertEquals(
           names.collect { case ChannelStatus.FileName(c, _) => c }.sortBy(_.ordinal),
-          List(ScorpioChannel.G, ScorpioChannel.G, ScorpioChannel.Z)
+          List(ScorpioFilter.G, ScorpioFilter.G, ScorpioFilter.Z)
         )
 
   test("SeqTranslate builds a Scorpio step from a Scorpio execution config"):

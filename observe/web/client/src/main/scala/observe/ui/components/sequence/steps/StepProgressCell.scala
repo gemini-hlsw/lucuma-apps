@@ -8,6 +8,7 @@ import cats.syntax.all.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.Instrument
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.model.Observation
 import lucuma.core.model.sequence.Step
 import lucuma.core.util.TimeSpan
@@ -15,7 +16,6 @@ import lucuma.react.common.*
 import lucuma.ui.sequence.StepTypeDisplay
 import observe.model.NsRunningState
 import observe.model.ObserveStage
-import observe.model.ScorpioChannel
 import observe.model.SequenceStatus
 import observe.model.StepProgress
 import observe.model.Subsystem
@@ -68,7 +68,7 @@ case class StepProgressCell(
   exposureTime:       TimeSpan,
   progress:           Option[StepProgress],
   nodAndShuffle:      Option[NodAndShuffleStepState],
-  scorpioChannels:    List[(ScorpioChannel, Int)],
+  scorpioChannels:    List[(ScorpioFilter, Int)],
   isPreview:          Boolean
 ) extends ReactFnProps(StepProgressCell):
 

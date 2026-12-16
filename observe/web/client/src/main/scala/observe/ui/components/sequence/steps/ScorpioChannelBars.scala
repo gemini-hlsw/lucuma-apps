@@ -6,6 +6,7 @@ package observe.ui.components.sequence.steps
 import cats.syntax.all.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.model.sequence.Step
 import lucuma.core.util.TimeSpan
 import lucuma.react.common.*
@@ -14,7 +15,6 @@ import lucuma.ui.sequence.SequenceRow
 import observe.model.FileProgress
 import observe.model.FileStage
 import observe.model.ObserveStage
-import observe.model.ScorpioChannel
 import observe.model.SequenceStatus
 import observe.model.StepProgress
 import observe.ui.ObserveStyles
@@ -35,7 +35,7 @@ def filesCount(progress: StepProgress.Files): String =
  */
 case class ScorpioChannelBars(
   progress:       StepProgress.Files,
-  planned:        List[(ScorpioChannel, Int)],
+  planned:        List[(ScorpioFilter, Int)],
   sequenceStatus: SequenceStatus,
   isPausedInStep: Boolean
 ) extends ReactFnProps(ScorpioChannelBars)
@@ -53,7 +53,7 @@ object ScorpioChannelBars
                 files.takeWhile(f => f.stage === FileStage.Done || f.stage === FileStage.Failed)
               val current = files.find(_.exposure.contains_(ended.length + 1))
               // Each file counts down on its own: the bar restarts once the file starts, as a nod does
-              React.Fragment.withKey(s"${channel.tag}-${current.foldMap(_.file.value)}")(
+              React.Fragment.withKey(s"${channel.shortName}-${current.foldMap(_.file.value)}")(
                 ChannelBar(
                   channel,
                   count.max(files.length),
@@ -69,12 +69,12 @@ object ScorpioChannelBars
 
   def isShown(progress: StepProgress.Files): Boolean = progress.files.exists(_.channel.isDefined)
 
-  def planned(row: SequenceRow[?]): List[(ScorpioChannel, Int)] =
+  def planned(row: SequenceRow[?]): List[(ScorpioFilter, Int)] =
     List(
-      ScorpioChannel.G -> row.scorpioG,
-      ScorpioChannel.R -> row.scorpioR,
-      ScorpioChannel.I -> row.scorpioI,
-      ScorpioChannel.Z -> row.scorpioZ
+      ScorpioFilter.G -> row.scorpioG,
+      ScorpioFilter.R -> row.scorpioR,
+      ScorpioFilter.I -> row.scorpioI,
+      ScorpioFilter.Z -> row.scorpioZ
     ).collect { case (c, Some(v)) => c -> v.exposureCount.value }
 
   // The step row grows by one line for each channel bar, see observe-scorpio-channel in the styles
@@ -89,7 +89,7 @@ object ScorpioChannelBars
  * and the current one counts down smoothly, as the bar of a step does.
  */
 private case class ChannelBar(
-  channel:        ScorpioChannel,
+  channel:        ScorpioFilter,
   count:          Int,
   files:          List[FileProgress],
   ended:          Int,
@@ -152,10 +152,10 @@ private object ChannelBar
 
         <.div(
           ObserveStyles.ScorpioChannel |+| Css(
-            s"observe-scorpio-channel-${props.channel.tag}"
+            s"observe-scorpio-channel-${props.channel.shortName}"
           ) |+| state
         )(
-          <.span(ObserveStyles.ScorpioChannelName)(props.channel.tag),
+          <.span(ObserveStyles.ScorpioChannelName)(props.channel.shortName),
           SegmentedProgressBar(
             (1 to props.count).toList.map(n => byIndex.get(n).foldMap(label)),
             completed = props.ended,
