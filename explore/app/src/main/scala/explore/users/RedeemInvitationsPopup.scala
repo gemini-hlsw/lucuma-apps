@@ -63,7 +63,10 @@ object RedeemInvitationsPopup:
 
       // tolerate leading and trailing spaces from copy/paste
       def validateKey(key: String): Callback =
-        isKeyValid.set(IsKeyValid(UserInvitation.fromString.getOption(key.trim).isDefined))
+        val trimmed: String = key.trim
+        val parsed          = UserInvitation.parse(trimmed)
+        isKeyValid.set(IsKeyValid(parsed.isRight)) >>
+          errorMsg.set(ErrorMsg(parsed.left.toOption.filter(_ => trimmed.nonEmpty)))
 
       def redeem(key: String): IO[Unit] =
         ctx.odbApi
@@ -133,7 +136,9 @@ object RedeemInvitationsPopup:
       )(
         React.Fragment(
           Divider(),
-          <.label("To accept an invitation you should have a key of the form xxxx.xxxxxxxx...."),
+          <.label(
+            s"To accept an invitation you should have a key of the form ${UserInvitation.Prefix}xxx_xxxxxxxx...."
+          ),
           <.div(LucumaPrimeStyles.FormColumn)(
             FormInputTextView(
               id = "email-invite".refined,
