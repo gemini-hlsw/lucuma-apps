@@ -149,7 +149,11 @@ private object ChannelBar
 
         val byIndex: Map[Int, FileProgress] = props.files.flatMap(f => f.exposure.map(_ -> f)).toMap
 
-        <.div(ObserveStyles.ScorpioChannel |+| state)(
+        <.div(
+          ObserveStyles.ScorpioChannel |+| Css(
+            s"observe-scorpio-channel-${props.channel.tag}"
+          ) |+| state
+        )(
           <.span(ObserveStyles.ScorpioChannelName)(props.channel.tag),
           SegmentedProgressBar(
             (1 to props.count).toList.map(n => byIndex.get(n).foldMap(label)),
