@@ -10,6 +10,7 @@ import cats.effect.syntax.all.*
 import cats.syntax.all.*
 import lucuma.core.enums.AltairMode
 import lucuma.core.math.Angle
+import lucuma.core.util.TimeSpan
 import mouse.boolean.*
 import navigate.epics.VerifiedEpics
 import navigate.epics.VerifiedEpics.*
@@ -94,8 +95,10 @@ trait AltairController[F[_]] {
    * In the natural guide star mode, the AO loop is closed or opened as `config` asks. To close it,
    * `stopGuiding` is run first, which must stop the wavefront sensors and turn off the M1 and M2
    * guide (the outer loop), as TCC does before it closes the AO loop. It is not run if the AO loop
-   * is already closed. The mirror is flattened before the AO loop is closed, and after it is
-   * opened.
+   * is already closed. Before that the control matrix is prepared again, as TCC does, with the
+   * magnitude of the exposure of the wavefront sensor, which is `config.aoExposure` or, if it is
+   * not given, the one for the magnitude of the guide star. The mirror is flattened before the AO
+   * loop is closed, and after it is opened.
    *
    * It fails if the Altair mode is not known, or if it needs the laser parameters and they are not
    * given.
@@ -410,14 +413,30 @@ object AltairController {
             sys.status.aoLoopRunning.verifiedRun(ConnectionTimeout)
 
           /**
-           * As TCC does: the wavefront sensors are stopped and the M1 and M2 guide (the outer loop)
-           * is turned off, the mirror is flattened, and only then the AO loop is closed. TCC
-           * prepares the control matrix before that, which `configure` already did, so it is only
-           * checked.
+           * As TCC does: the control matrix is prepared again, with the magnitude that goes with
+           * the exposure of the wavefront sensor, and Altair is waited for. The rest of its
+           * parameters are the ones that `configure` set. Then the wavefront sensors are stopped
+           * and the M1 and M2 guide (the outer loop) is turned off, the mirror is flattened, and
+           * only then the AO loop is closed.
            */
-          private def closeAoLoop(stopGuiding: F[Unit]): F[Unit] =
-            checkControlMatrix *> stopGuiding *> flattenMirror *> waitForFlatten *>
-              tcsCorrect(true) *> waitForAoLoop(true)
+          private def closeAoLoop(exposure: TimeSpan, stopGuiding: F[Unit]): F[Unit] =
+            prepareControlMatrix(exposure) *> checkControlMatrix *> stopGuiding *>
+              flattenMirror *> waitForFlatten *> tcsCorrect(true) *> waitForAoLoop(true)
+
+          private def prepareControlMatrix(exposure: TimeSpan): F[Unit] = {
+            val magnitude = AltairGuideDefaults.aoMagnitude(exposure)
+            Logger[F].info(
+              s"Altair control matrix inputs: magnitude $magnitude, for a wavefront sensor " +
+                s"exposure of ${exposure.toMicroseconds / 1000} ms"
+            ) *>
+              tcs
+                .startCommand(tcsTimeout)
+                .aoConfigCommand
+                .prepareControlMatrixMagnitude(magnitude)
+                .post
+                .verifiedRun(ConnectionTimeout)
+                .void
+          }
 
           private val openAoLoop: F[Unit] =
             tcsCorrect(false) *> waitForAoLoop(false) *> flattenMirror
@@ -429,7 +448,9 @@ object AltairController {
                 case AltairGuideMode.Ngs(oiBlend)   =>
                   notImplemented("the OI blending").whenA(oiBlend) *>
                     aoLoopClosed.flatMap { closed =>
-                      if (config.correct) closeAoLoop(stopGuiding).unlessA(closed)
+                      val exposure =
+                        config.aoExposure.getOrElse(AltairGuideDefaults.aoExposure(magnitude))
+                      if (config.correct) closeAoLoop(exposure, stopGuiding).unlessA(closed)
                       else openAoLoop.whenA(closed)
                     }
                 case AltairGuideMode.Lgs(ttgs, sfo) =>

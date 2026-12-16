@@ -337,6 +337,54 @@ class AltairControllerSuite extends CatsEffectSuite {
       } yield assertEquals(s.aoCorrect.value, none)
   }
 
+  private def ms(v: Long): TimeSpan = TimeSpan.unsafeFromMicroseconds(v * 1000L)
+
+  altairTest("Closing the loop prepares the control matrix with the magnitude of the AO exposure") {
+    (ctrl, tcs, _) =>
+      for {
+        _    <- ctrl.configure(config(AltairMode.Ngs).some)
+        seen <- Ref.of[IO, List[Option[String]]](Nil)
+        stop  = tcs.get.flatMap(s => seen.update(_ :+ s.aoCmMagnitude.value))
+        _    <- ctrl.enableGuide(ngsGuide.copy(aoExposure = ms(10).some), stop)
+        s    <- tcs.get
+        st   <- seen.get
+      } yield {
+        // The matrix was prepared before the guiding was stopped, and the rest of its parameters
+        // are the ones of the configuration
+        assertEquals(st, List("14.0".some))
+        assertEquals(s.aoCmMagnitude.value, "14.0".some)
+        assertEquals(s.aoCmSeeing.value, AltairTestConfig.seeing.toString.some)
+        assertEquals(s.aoCmWindSpeed.value, AltairTestConfig.windSpeed.toString.some)
+        assertEquals(s.aoCorrect.value, "ON".some)
+      }
+  }
+
+  altairTest("Closing the loop derives the AO exposure from the magnitude if it is not given") {
+    (ctrl, tcs, ao) =>
+      List(
+        (14.0, "14.0"), // an exposure that TCC has for the magnitude
+        (13.5, "11.0"), // TCC only has them for whole magnitudes, the others get the shortest
+        (18.0, "11.0")
+      ).traverse_ { (magnitude, expected) =>
+        for {
+          _ <- ao.update(_.copy(aoLoopRunning = false))
+          _ <- ctrl.configure(config(AltairMode.Ngs).copy(guideStarMagnitude = magnitude).some)
+          _ <- ctrl.enableGuide(ngsGuide, IO.unit)
+          s <- tcs.get
+        } yield assertEquals(s.aoCmMagnitude.value, expected.some, s"magnitude $magnitude")
+      }
+  }
+
+  altairTest("The control matrix is not prepared again if the loop is already closed") {
+    (ctrl, tcs, ao) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        _ <- ao.update(_.copy(aoLoopRunning = true))
+        _ <- ctrl.enableGuide(ngsGuide.copy(aoExposure = ms(20).some), IO.unit)
+        s <- tcs.get
+      } yield assertEquals(s.aoCmMagnitude.value, AltairTestConfig.guideStarMagnitude.toString.some)
+  }
+
   altairTest("Closing the loop fails if the control matrix preparation failed") { (ctrl, tcs, ao) =>
     for {
       _ <- ctrl.configure(config(AltairMode.Ngs).some)

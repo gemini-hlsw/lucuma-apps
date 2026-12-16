@@ -5,6 +5,7 @@ package navigate.model
 
 import cats.Eq
 import cats.derived.*
+import cats.syntax.all.*
 import lucuma.core.enums.AltairMode
 import lucuma.core.util.TimeSpan
 
@@ -75,8 +76,14 @@ enum AltairGuideMode derives Eq {
  *   close the AO loop, that is, apply its corrections
  * @param mode
  *   the parameters that depend on the Altair mode
+ * @param aoExposure
+ *   exposure time of the Altair wavefront sensor, which is the AO control of the Altair panel of
+ *   TCC. It is one of 1, 2, 5, 10 or 20 ms. TCC uses it only to choose the magnitude with which the
+ *   control matrix is prepared before closing the AO loop. If it is not defined, it is derived from
+ *   the magnitude of the Altair guide star
  */
 case class AltairGuideConfig(
-  correct: Boolean,
-  mode:    AltairGuideMode
+  correct:    Boolean,
+  mode:       AltairGuideMode,
+  aoExposure: Option[TimeSpan] = none
 ) derives Eq

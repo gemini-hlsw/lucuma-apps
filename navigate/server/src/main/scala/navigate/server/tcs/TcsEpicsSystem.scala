@@ -1019,6 +1019,9 @@ object TcsEpicsSystem {
               cmd.setParam4(magnitude) *> cmd.setParam5(windSpeed)
           )
         }
+
+        override def prepareControlMatrixMagnitude(magnitude: Double): TcsCommands[F] =
+          addParam(tcsEpics.aoPrepareCmCmd.setParam4(magnitude))
       }
 
     override val aoProbeCommands: AoProbeCommands[F, TcsCommands[F]] =
@@ -2503,6 +2506,13 @@ object TcsEpicsSystem {
       magnitude: Double,
       windSpeed: Double
     ): S
+
+    /**
+     * Prepare the control matrix again with another magnitude, as TCC does before it closes the AO
+     * loop. The rest of the parameters are the ones of the last `prepareControlMatrix`, which the
+     * command record keeps.
+     */
+    def prepareControlMatrixMagnitude(magnitude: Double): S
   }
 
   /** Commands for the Altair AOWFS probe, which are executed by the TCS. */

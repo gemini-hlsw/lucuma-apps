@@ -1832,6 +1832,43 @@ class NavigateMappingsSuite extends CatsEffectSuite {
     )
   }
 
+  private def guideEnableWithAltair(altair: String): String =
+    s"""
+       |mutation { guideEnable( config: {
+       |    mountOffload: true
+       |    daytimeMode: false
+       |    altair: { $altair }
+       |  }
+       |) {
+       |  result
+       |} }
+       |""".stripMargin
+
+  test("Process guide enable command with the AO exposure of Altair") {
+    List("1", "2", "5", "10", "20").traverse_ { e =>
+      for {
+        mp <- buildMapping()
+        r  <- mp.compileAndRun(
+                guideEnableWithAltair(
+                  s"correct: true, mode: NGS, aoExposure: { milliseconds: $e }"
+                )
+              )
+      } yield assert(
+        extractResult[OperationOutcome](r, "guideEnable").exists(_ === OperationOutcome.success),
+        s"$e ms was not accepted"
+      )
+    }
+  }
+
+  test("The AO exposure of Altair must be one of the ones of TCC") {
+    for {
+      mp <- buildMapping()
+      r  <- mp.compileAndRun(
+              guideEnableWithAltair("correct: true, mode: NGS, aoExposure: { milliseconds: 3 }")
+            )
+    } yield assert(r.hcursor.downField("errors").downArray.succeeded)
+  }
+
   private def testWfsObserve(name: String): IO[Unit] =
     for {
       mp <- buildMapping()

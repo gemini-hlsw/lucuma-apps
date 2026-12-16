@@ -38,4 +38,18 @@ class AltairGuideDefaultsSuite extends FunSuite {
     assertEquals(AltairGuideDefaults.sfoExposure(12.0), ms(1))
   }
 
+  test("The AO exposure and its magnitude follow the table of TCC") {
+    List((11.0, 1), (12.0, 2), (13.0, 5), (14.0, 10), (15.0, 20)).foreach { (mag, e) =>
+      assertEquals(AltairGuideDefaults.aoExposure(mag), ms(e), mag)
+      assertEquals(AltairGuideDefaults.aoMagnitude(ms(e)), mag, e)
+    }
+  }
+
+  test("The magnitudes and exposures that TCC does not have for the AO get the shortest") {
+    List(5.0, 10.9, 11.5, 15.5, 20.0).foreach(m =>
+      assertEquals(AltairGuideDefaults.aoExposure(m), ms(1), m)
+    )
+    assertEquals(AltairGuideDefaults.aoMagnitude(ms(3)), 11.0)
+  }
+
 }

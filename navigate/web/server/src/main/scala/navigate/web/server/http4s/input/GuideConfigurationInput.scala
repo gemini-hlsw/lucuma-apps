@@ -19,6 +19,7 @@ import navigate.model.AltairGuideConfig
 import navigate.model.AltairGuideMode
 import navigate.model.AltairSfoGuideConfig
 import navigate.model.AltairTtgsGuideConfig
+import navigate.server.tcs.AltairGuideDefaults
 
 object ProbeGuideInput:
 
@@ -79,27 +80,35 @@ object AltairGuideInput:
       case List(
             BooleanBinding("correct", rCorrect),
             AltairModeBinding("mode", rMode),
+            TimeSpanInput.Binding.Option("aoExposure", rAoExposure),
             AltairNgsGuideInput.Binding.Option("ngs", rNgs),
             AltairLgsGuideInput.Binding.Option("lgs", rLgs),
             AltairLgsP1GuideInput.Binding.Option("lgsP1", rLgsP1)
           ) =>
-        (rCorrect, rMode, rNgs, rLgs, rLgsP1).parFlatMapN { (correct, mode, ngs, lgs, lgsP1) =>
-          // The parameters of the mode that was asked for are the only ones allowed.
-          val (name, selected) = mode match
-            case AltairMode.Ngs   => ("NGS", ngs.orElse(AltairGuideMode.Ngs(false).some))
-            case AltairMode.Lgs   => ("LGS", lgs)
-            case AltairMode.LgsP1 => ("LGS_P1", lgsP1)
+        (rCorrect, rMode, rAoExposure, rNgs, rLgs, rLgsP1).parFlatMapN {
+          (correct, mode, aoExposure, ngs, lgs, lgsP1) =>
+            // The parameters of the mode that was asked for are the only ones allowed.
+            val (name, selected) = mode match
+              case AltairMode.Ngs   => ("NGS", ngs.orElse(AltairGuideMode.Ngs(false).some))
+              case AltairMode.Lgs   => ("LGS", lgs)
+              case AltairMode.LgsP1 => ("LGS_P1", lgsP1)
 
-          val others = List("ngs" -> ngs, "lgs" -> lgs, "lgsP1" -> lgsP1)
-            .collect { case (key, Some(p)) if !selected.contains(p) => key }
+            val others = List("ngs" -> ngs, "lgs" -> lgs, "lgsP1" -> lgsP1)
+              .collect { case (key, Some(p)) if !selected.contains(p) => key }
 
-          (others, selected) match
-            case (key :: _, _)  =>
-              Matcher.validationFailure(s"$key is not valid in the Altair mode $name")
-            case (Nil, None)    =>
-              Matcher.validationFailure(s"The parameters for the Altair mode $name are required")
-            case (Nil, Some(p)) =>
-              AltairGuideConfig(correct, p).success
+            val validExposure = aoExposure.forall(e =>
+              AltairGuideDefaults.AoExposuresMs.exists(_ * 1000L === e.toMicroseconds)
+            )
+
+            (others, selected) match
+              case _ if !validExposure =>
+                Matcher.validationFailure("aoExposure must be 1, 2, 5, 10 or 20 ms")
+              case (key :: _, _)       =>
+                Matcher.validationFailure(s"$key is not valid in the Altair mode $name")
+              case (Nil, None)         =>
+                Matcher.validationFailure(s"The parameters for the Altair mode $name are required")
+              case (Nil, Some(p))      =>
+                AltairGuideConfig(correct, p, aoExposure).success
         }
 
 object GuideConfigurationInput:

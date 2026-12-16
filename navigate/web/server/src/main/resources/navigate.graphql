@@ -314,6 +314,13 @@ input AltairGuideInput {
     correct: Boolean!
     """Altair mode these parameters are for"""
     mode: AltairMode!
+    """
+    Exposure time of the Altair wavefront sensor, which is the AO control of the Altair panel of
+    TCC. It can be 1, 2, 5, 10 or 20 ms. Before the AO loop is closed the control matrix is prepared
+    again with the magnitude that goes with it, as TCC does. If it is not given, it is the one for
+    the magnitude of the Altair guide star.
+    """
+    aoExposure: TimeSpanInput
     """Parameters for the natural guide star mode. They are optional, and only valid in that mode"""
     ngs: AltairNgsGuideInput
     """Parameters for the laser guide star mode. They are required, and only valid in that mode"""
