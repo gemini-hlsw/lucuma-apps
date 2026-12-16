@@ -20,10 +20,12 @@ final case class ObserveEnvironment[F[_]](
   obsId:           Observation.Id,
   inst:            InstrumentHandler[F],
   otherSubsystems: List[SubsystemHandler[F]],
-  headers:         HeaderExtraData => List[Header[F]],
+  headersFor:      KeywordsClient[F] => HeaderExtraData => List[Header[F]],
   ctx:             HeaderExtraData,
   environment:     ExecutionEnvironment
 ) {
+  def headers: HeaderExtraData => List[Header[F]] = headersFor(inst.keywordsClient)
+
   def getTcs: Option[Tcs[F]] = otherSubsystems.collectFirst {
     case x if x.isInstanceOf[Tcs[F]] => x.asInstanceOf[Tcs[F]]
   }

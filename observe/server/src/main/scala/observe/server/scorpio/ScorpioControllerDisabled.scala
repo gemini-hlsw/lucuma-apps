@@ -4,7 +4,10 @@
 package observe.server.scorpio
 
 import cats.Applicative
+import cats.effect.Resource
 import cats.syntax.all.*
+import fs2.Stream
+import giapi.client.ObsEvent
 import lucuma.core.util.TimeSpan
 import observe.model.dhs.ImageFileId
 import observe.server.keywords.GdsClient
@@ -15,6 +18,8 @@ class ScorpioControllerDisabled[F[_]: {Logger, Applicative}] extends ScorpioCont
   private val name = ScorpioController.Name
 
   override def gdsClient: GdsClient[F] = GdsClient.loggingClient(name)
+
+  override def obsEvents: Resource[F, Stream[F, ObsEvent]] = Resource.pure(Stream.empty)
 
   override def applyConfig(config: ScorpioConfig): F[Unit] = overrideLogMessage(name, "applyConfig")
 

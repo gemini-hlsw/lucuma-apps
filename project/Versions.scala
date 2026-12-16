@@ -20,7 +20,7 @@ object Versions {
   val fs2Data                = "1.11.0"
   val fs2Dom                 = "0.3.0-M1"
   val geminiLocales          = "0.12.3"
-  val giapiScala             = "0.6.1"
+  val giapiScala             = "0.7.0"
   val grackle                = "0.32.0"
   val graphQLRoutes          = "0.20.0"
   val http4s                 = "0.23.39"

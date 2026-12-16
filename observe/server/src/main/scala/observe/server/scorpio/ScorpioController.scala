@@ -3,11 +3,14 @@
 
 package observe.server.scorpio
 
+import cats.effect.Resource
 import cats.effect.Sync
 import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
+import fs2.Stream
 import giapi.client.GiapiClient
 import giapi.client.GiapiConfig
+import giapi.client.ObsEvent
 import giapi.client.commands.Configuration
 import giapi.client.scorpio.ScorpioClient
 import lucuma.core.math.Angle
@@ -20,12 +23,14 @@ import observe.server.GiapiInstrumentController
 import observe.server.ObserveFailure
 import observe.server.keywords.GdsClient
 import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.LoggerFactory
 
 import scala.math.BigDecimal.RoundingMode
 
 trait ScorpioConfig:
   def configuration: Configuration
   def exposureTime: TimeSpan
+  def fileCount: Int
 
 object ScorpioConfig:
   private given GiapiConfig[Boolean] = _.toString
@@ -92,16 +97,22 @@ object ScorpioConfig:
       new ScorpioConfig:
         override val configuration: Configuration = c
         override val exposureTime: TimeSpan       = d.totalExposureTime
+        // Each planned channel writes a file for each exposure of its pair, see detectors
+        override val fileCount: Int               =
+          List((d.g, d.r), (d.z, d.i)).foldMap: (a, b) =>
+            a.orElse(b).foldMap(_.exposureCount.value) * List(a, b).flatten.size
 
 trait ScorpioController[F[_]] extends GiapiInstrumentController[F, ScorpioConfig]:
   def gdsClient: GdsClient[F]
+
+  def obsEvents: Resource[F, Stream[F, ObsEvent]]
 
   def abort: F[Unit]
 
 object ScorpioController:
   val Name: String = "Scorpio"
 
-  def apply[F[_]: {Sync, Logger}](
+  def apply[F[_]: {Sync, Logger, LoggerFactory}](
     client: ScorpioClient[F],
     gds:    GdsClient[F]
   ): ScorpioController[F] =
@@ -113,6 +124,8 @@ object ScorpioController:
       configureTimeout
     ) with ScorpioController[F]:
       override val gdsClient: GdsClient[F] = gds
+
+      override def obsEvents: Resource[F, Stream[F, ObsEvent]] = client.giapi.obsEvents
 
       override val name: String = Name
 

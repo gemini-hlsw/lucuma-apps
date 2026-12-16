@@ -38,7 +38,7 @@ import observe.server.TestCommon.*
 import observe.server.odb.OdbObservationData
 import observe.server.scorpio.ScorpioConfig
 
-class ScorpioSuite extends TestCommon {
+class ScorpioSuite extends TestCommon:
 
   private def vis(seconds: Int, count: Int): ScorpioChannelConfig.Vis =
     ScorpioChannelConfig.Vis(
@@ -91,7 +91,21 @@ class ScorpioSuite extends TestCommon {
     )
   }
 
-  test("SeqTranslate builds a Scorpio step from a Scorpio execution config") {
+  test("each planned channel writes a file for each exposure of its pair"):
+    def files(d: ScorpioDynamicConfig): Option[Int] =
+      ScorpioConfig(d, repeats.some).toOption.map(_.fileCount)
+    val off                                         = scorpioDynamicCfg.copy(g = none, r = none)
+
+    // g and r share a controller, which takes the count of g
+    assertEquals(files(scorpioDynamicCfg), 2.some)
+    assertEquals(files(off.copy(r = vis(10, 2).some)), 2.some)
+    assertEquals(files(off.copy(g = vis(5, 3).some, z = vis(5, 4).some)), 7.some)
+    assertEquals(files(off.copy(g = vis(5, 3).some, r = vis(5, 3).some, i = vis(5, 1).some)),
+                 7.some
+    )
+    assertEquals(files(off), 0.some)
+
+  test("SeqTranslate builds a Scorpio step from a Scorpio execution config"):
     for {
       services <- defaultServices
       c        <- Ref.of[IO, CurrentConditions](CurrentConditions.Default)
@@ -102,9 +116,8 @@ class ScorpioSuite extends TestCommon {
       assert(sg.exists(_.isInstanceOf[StepGen.Scorpio[IO]]), "expected a StepGen.Scorpio")
       assert(sg.exists(_.subsystems.contains(Instrument.Scorpio)), "expected Scorpio in subsystems")
     }
-  }
 
-  test("A Scorpio observation loads as a science sequence in the Scorpio slot") {
+  test("A Scorpio observation loads as a science sequence in the Scorpio slot"):
     val state: EngineState[IO] =
       ODBSequencesLoader.loadSequenceMod[IO](
         None,
@@ -116,16 +129,14 @@ class ScorpioSuite extends TestCommon {
     assert(loaded.exists(_.isInstanceOf[SequenceData.Scorpio[IO]]), "expected SequenceData.Scorpio")
     assertEquals(loaded.map(_.currentSequenceType), SequenceType.Science.some)
     assertEquals(state.sequencesByInstrument.keySet, Set[Instrument](Instrument.Scorpio))
-  }
 
-  test("The Scorpio step time is the longest total exposure of its channels") {
+  test("The Scorpio step time is the longest total exposure of its channels"):
     assertEquals(
       ScorpioConfig(scorpioDynamicCfg, repeats.some).map(_.exposureTime.toMicroseconds),
       20_000_000L.asRight
     )
-  }
 
-  test("A long slit step selects the slit and sets up nod and read") {
+  test("A long slit step selects the slit and sets up nod and read"):
     assertEquals(
       ScorpioConfig(scorpioDynamicCfg, repeats.some).map(_.configuration),
       (Configuration.single("SCO:CC:FP.arrayEnabled", "true") |+|
@@ -138,13 +149,11 @@ class ScorpioSuite extends TestCommon {
         Configuration.single("SCO:DC:VIS_gr.integrationCount", "1") |+|
         Configuration.single("SCO:DC:VIS_zi.enabled", "false")).asRight
     )
-  }
 
-  test("A long slit step without repeats is rejected") {
+  test("A long slit step without repeats is rejected"):
     assert(ScorpioConfig(scorpioDynamicCfg, none).isLeft)
-  }
 
-  test("The z and i detector takes the exposure of whichever channel is on") {
+  test("The z and i detector takes the exposure of whichever channel is on"):
     val config = ScorpioConfig(scorpioDynamicCfg.copy(i = vis(7, 4).some), repeats.some)
     val zi     = config.map(_.configuration.config.filter((k, _) => k.getName.contains("VIS_zi")))
     assertEquals(
@@ -155,9 +164,8 @@ class ScorpioSuite extends TestCommon {
         "SCO:DC:VIS_zi.integrationCount" -> "4"
       ).asRight
     )
-  }
 
-  test("An imaging step disables the slit array and selects no slit") {
+  test("An imaging step disables the slit array and selects no slit"):
     assertEquals(
       ScorpioConfig(scorpioDynamicCfg.copy(fpu = ScorpioFpuMask.Imaging), none)
         .map(_.configuration),
@@ -167,5 +175,3 @@ class ScorpioSuite extends TestCommon {
         Configuration.single("SCO:DC:VIS_gr.integrationCount", "1") |+|
         Configuration.single("SCO:DC:VIS_zi.enabled", "false")).asRight
     )
-  }
-}

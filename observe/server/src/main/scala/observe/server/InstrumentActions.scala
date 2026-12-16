@@ -62,7 +62,7 @@ object InstrumentActions {
       )
     )
 
-  private def launchObserve[F[_]](
+  private[server] def launchObserve[F[_]](
     stepId:    Step.Id,
     env:       ObserveEnvironment[F],
     doObserve: (ImageFileId, Step.Id, ObserveEnvironment[F]) => Stream[F, Result]

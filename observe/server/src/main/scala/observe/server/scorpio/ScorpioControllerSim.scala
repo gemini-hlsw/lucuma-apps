@@ -5,8 +5,11 @@ package observe.server.scorpio
 
 import cats.effect.Async
 import cats.effect.Ref
+import cats.effect.Resource
 import cats.effect.std.MapRef
 import cats.syntax.all.*
+import fs2.Stream
+import giapi.client.ObsEvent
 import lucuma.core.util.TimeSpan
 import observe.model.dhs.ImageFileId
 import observe.server.InstrumentControllerSim
@@ -24,6 +27,8 @@ final case class ScorpioControllerSim[F[_]: {Async, Logger}] private (
 
   override def gdsClient: GdsClient[F] =
     GdsClient.simulatedClient(ScorpioController.Name, accumulator)
+
+  override def obsEvents: Resource[F, Stream[F, ObsEvent]] = Resource.pure(Stream.empty)
 
   override def applyConfig(config: ScorpioConfig): F[Unit] =
     configRef.set(config.some) *> sim.applyConfig(config.configuration.toString)

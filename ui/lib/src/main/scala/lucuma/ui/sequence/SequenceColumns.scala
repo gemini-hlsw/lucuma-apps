@@ -1057,9 +1057,10 @@ object SequenceColumns:
       timeId:  ColumnId
     ): Map[ColumnId, ColumnSize] =
       Map(
-        groupId -> Resizable(127.toPx, min = 117.toPx, max = 200.toPx),
-        countId -> Resizable(50.toPx, min = 40.toPx, max = 70.toPx),
-        timeId  -> Resizable(77.toPx, min = 77.toPx, max = 130.toPx)
+        // A group's width is the sum of its leaves; a nonzero size here steals width from them.
+        groupId -> FixedSize(0.toPx),
+        countId -> Resizable(50.toPx, min = 40.toPx),
+        timeId  -> Resizable(77.toPx, min = 77.toPx)
       )
 
     val ForScorpio: Map[ColumnId, ColumnSize] =

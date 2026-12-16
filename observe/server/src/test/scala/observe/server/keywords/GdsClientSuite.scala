@@ -8,6 +8,7 @@ import cats.syntax.all.*
 import io.circe.literal.*
 import io.circe.syntax.*
 import lucuma.core.model.Observation
+import lucuma.core.model.sequence.Dataset
 import lucuma.refined.*
 import munit.CatsEffectSuite
 import observe.model.dhs.*
@@ -99,6 +100,28 @@ class GdsClientSuite extends munit.CatsEffectSuite:
 
     val json = KeywordRequest(id, ks).asJson
     assertEquals(json, keywordExpectedJson)
+
+  test("requests for one file carry file_name, without the extension"):
+    val file = Dataset.Filename.parse("S20261214S0001_001.fits").get
+    val ks   = KeywordBag(StringKeyword(KeywordName.INSTRUMENT, "The INSTR."))
+    assertEquals(
+      KeywordRequest(id, ks, file.some).asJson,
+      json"""{
+        "data_label" : "label",
+        "file_name" : "S20261214S0001_001",
+        "keywords" : [
+          {
+            "keyword" : "INSTRUME",
+            "value_type" : "STRING",
+            "value" : "The INSTR."
+          }
+        ]
+      }"""
+    )
+    assertEquals(
+      IdRequest(id, file.some).asJson,
+      json"""{ "data_label" : "label", "file_name" : "S20261214S0001_001" }"""
+    )
 
   test("filter non-ASCII characters from string keywords"):
     val keyword = StringKeyword(KeywordName.OBJECT, "Café\u0001Test")
