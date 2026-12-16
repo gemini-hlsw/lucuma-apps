@@ -11,6 +11,7 @@ import eu.timepit.refined.types.numeric.PosInt
 import explore.model.GroupProgressDisplay.*
 import explore.model.arb.ArbObservation.given
 import explore.model.display.given
+import lucuma.core.enums.CalibrationRole
 import lucuma.core.enums.GroupStatus
 import lucuma.core.enums.ObservationQaState
 import lucuma.core.enums.ObservationWorkflowState
@@ -173,7 +174,16 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
         GroupWindow(interval(hours(-5), hours(-2)).some, interval(hours(-5), hours(9))),
         Now
       )
-    assertEquals(view, NextWindowView.Overdue(Duration.ofHours(2)))
+    assertEquals(view, NextWindowView.Overdue(Duration.ofHours(2), hours(9).some))
+
+  test("an overdue window with no allowed end can be observed at any time"):
+    val view =
+      NextWindowView(
+        GroupWindow(interval(hours(-5), hours(-2)).some, interval(hours(-5), Timestamp.Max)),
+        Now
+      )
+    assertEquals(view, NextWindowView.Overdue(Duration.ofHours(2), none))
+    assertEquals(view.endsIn(Now), none)
 
   test("with no target window, an allowed end makes the next observation due"):
     assertEquals(
@@ -196,11 +206,19 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
     assertEquals(NextWindowView.Target(hours(1), none, false).endsIn(Now), none)
     assertEquals(NextWindowView.DueBy(hours(3)).endsIn(Now), Duration.ofHours(3).some)
 
+  test("an overdue window counts down to the allowed end"):
+    assertEquals(
+      NextWindowView.Overdue(Duration.ofHours(2), hours(5).some).endsIn(Now),
+      Duration.ofHours(5).some
+    )
+    assertEquals(NextWindowView.Overdue(Duration.ofHours(2), hours(30).some).endsIn(Now), none)
+
   private def completedObs(qa: Option[ObservationQaState]): Observation =
     Observation.workflowState
       .replace(ObservationWorkflowState.Completed)
       .andThen(Observation.qa.replace(ObservationQa(qa, none)))
-      .andThen(Observation.reference.replace(none))(arbitrary[Observation].sample.get)
+      .andThen(Observation.reference.replace(none))
+      .andThen(Observation.calibrationRole.replace(none))(arbitrary[Observation].sample.get)
 
   private def subgroup(progress: GroupProgress): Group =
     Group(
@@ -256,6 +274,13 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
       explanation.map(_.lines),
       List(
         "2 complete; 1 count toward the group.",
-        "Completions out of order, or after the group was complete, don't count."
+        "Some completions don't count: out of order, after the group was complete, or marked complete without being observed."
       ).some
     )
+
+  test("a completed daytime calibration isn't counted as complete"):
+    val dayCal = Observation.calibrationRole.replace(CalibrationRole.DaytimeFlat.some)(
+      completedObs(ObservationQaState.Pass.some)
+    )
+    val children = List(completedObs(ObservationQaState.Pass.some).asLeft, dayCal.asLeft)
+    assertEquals(countExplanation(ongoing(1), children), none)

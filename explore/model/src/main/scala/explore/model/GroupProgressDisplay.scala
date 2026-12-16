@@ -7,6 +7,7 @@ import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.GroupStatus
 import lucuma.core.enums.ObservationQaState
+import lucuma.core.enums.ObserveClass
 import lucuma.core.enums.Site
 import lucuma.core.model.ObservingNight
 import lucuma.core.model.group.GroupConstraintViolation
@@ -161,8 +162,11 @@ object GroupProgressDisplay:
      */
     case Target(start: Timestamp, end: Option[Timestamp], notStrict: Boolean)
 
-    /** The target window ended `by` ago. The element can still be observed. */
-    case Overdue(by: Duration)
+    /**
+     * The target window ended `by` ago. The element can still be observed, until `until` if
+     * something limits it.
+     */
+    case Overdue(by: Duration, until: Option[Timestamp])
 
     /**
      * There is no target window, because the element must finish by `end`, sooner than the minimum
@@ -181,6 +185,7 @@ object GroupProgressDisplay:
       val end = this match
         case NextWindowView.Target(_, end, _) => end
         case NextWindowView.DueBy(end)        => end.some
+        case NextWindowView.Overdue(_, until) => until
         case _                                => none
       end
         .map(e => Duration.between(now.toInstant, e.toInstant))
@@ -194,7 +199,10 @@ object GroupProgressDisplay:
         case Some(preferred) =>
           windowEnd(preferred.end) match
             case Some(end) if now > end =>
-              Overdue(Duration.between(end.toInstant, now.toInstant))
+              Overdue(
+                Duration.between(end.toInstant, now.toInstant),
+                windowEnd(window.allowed.end)
+              )
             case end                    =>
               Target(preferred.start, end, preferred =!= window.allowed)
         case None            =>
@@ -205,14 +213,16 @@ object GroupProgressDisplay:
    * number that count toward the group.
    *
    * @param visible
-   *   the children that look complete: completed observations and complete subgroups
+   *   the children that look complete: completed observations, other than daytime calibrations, and
+   *   complete subgroups
    * @param completed
    *   the number that count toward the group
    * @param rejected
    *   the completed observations that don't count because they were rejected in QA
    * @param other
-   *   whether QA rejections don't account for the whole difference: completions out of order, or
-   *   after the group was complete, don't count either
+   *   whether QA rejections don't account for the whole difference: completions out of order, after
+   *   the group was complete, or of observations marked complete without being observed, don't
+   *   count either
    */
   case class CountExplanation(
     visible:   Int,
@@ -226,9 +236,13 @@ object GroupProgressDisplay:
         s"${obs.reference.fold(obs.id.show)(_.label)} doesn't count: rejected in QA (${state.name})."
       val otherLine     =
         Option.when(other)(
-          "Completions out of order, or after the group was complete, don't count."
+          "Some completions don't count: out of order, after the group was complete, or marked complete without being observed."
         )
       (summary :: rejectedLines) ++ otherLine.toList
+
+  // The ODB leaves daytime calibrations out of their group, since they may be taken on another day.
+  private def isDayCalibration(obs: Observation): Boolean =
+    obs.calibrationRole.exists(_.observeClass === ObserveClass.DayCal)
 
   private val RejectedQaStates: Set[ObservationQaState] =
     Set(ObservationQaState.Usable, ObservationQaState.Fail)
@@ -241,7 +255,7 @@ object GroupProgressDisplay:
     children: List[Either[Observation, Group]]
   ): Option[CountExplanation] =
     val completedObs: List[Observation] = children.collect:
-      case Left(obs) if obs.isCompleted => obs
+      case Left(obs) if obs.isCompleted && !isDayCalibration(obs) => obs
     val completeSubgroups: Int          = children.count:
       case Right(g) => g.currentProgress.exists(_.status === GroupStatus.Complete)
       case Left(_)  => false

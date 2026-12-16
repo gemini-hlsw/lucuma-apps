@@ -17,7 +17,6 @@ import explore.syntax.ui.*
 import fs2.Stream
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
-import lucuma.core.enums.GroupStatus
 import lucuma.core.enums.Site
 import lucuma.core.model.group.GroupProgress
 import lucuma.core.util.CalculatedValue
@@ -66,7 +65,7 @@ object GroupProgressBody:
     "Observation timing windows and the program's active period also apply."
 
   private def countRow(progress: GroupProgress, children: List[Either[Observation, Group]]) =
-    progress.required.map: required =>
+    (progress.required, progress.count).mapN: (required, count) =>
       val completed = progress.completed.value
       val explained = countExplanation(progress, children)
       <.div(ExploreStyles.GroupProgressCount)(
@@ -74,7 +73,7 @@ object GroupProgressBody:
           value = 100.0 * completed.min(required.value) / required.value,
           showValue = false
         ),
-        <.span(s"$completed / ${required.value} complete"),
+        <.span(s"$count complete"),
         explained.map: e =>
           <.span(Icons.Info)
             .withTooltip(<.div(e.lines.toTagMod(using l => <.div(l))))
@@ -90,8 +89,12 @@ object GroupProgressBody:
           s"${withHint(start)} – ${formatTimestamp(e, site)}"
         )
         s"Target window: $range${if notStrict then " (not strict)" else ""}"
-      case NextWindowView.Overdue(by)                   =>
-        s"Overdue by ${formatDuration(by)} (can still be observed)"
+      case NextWindowView.Overdue(by, until)            =>
+        val overdue = s"Overdue by ${formatDuration(by)}"
+        until match
+          case None               => s"$overdue (can still be observed)"
+          case Some(u) if u > now => s"$overdue (can still be observed until ${withHint(u)})"
+          case Some(_)            => overdue
       case NextWindowView.DueBy(end)                    =>
         s"Next observation due by ${withHint(end)}, sooner than the requested minimum interval."
       case NextWindowView.PossibleFrom(start)           =>
@@ -128,7 +131,7 @@ object GroupProgressBody:
         .map: progress =>
           <.div(ExploreStyles.GroupProgressTile, props.progress.staleClass)(
             <.div(progress.explanation),
-            countRow(progress, props.children).filter(_ => progress.status =!= GroupStatus.Empty),
+            countRow(progress, props.children),
             now.toOption.flatMap(nextWindow(progress, props.site, _))
           ): VdomNode
         .getOrElse(EmptyVdom)
