@@ -14,6 +14,7 @@ import edu.gemini.aspen.giapi.data.ObservationEvent
 import fs2.Stream
 import fs2.concurrent.SignallingRef
 import giapi.client.ObsEvent
+import lucuma.core.model.sequence.Dataset.Filename
 import lucuma.core.model.sequence.Step
 import observe.common.EventsGQL.RecordDatasetMutation.Data.RecordDataset.Dataset
 import observe.model.Observation
@@ -39,8 +40,12 @@ import scala.concurrent.duration.*
  * The files of one dataset label: those that reported an event, those closed in GDS and those the
  * instrument finished writing.
  */
-final case class ScorpioFiles(seen: Set[String], ended: Set[String], written: Set[String]):
-  def pending: Set[String] = seen -- written
+final case class ScorpioFiles(
+  seen:    Set[Filename],
+  ended:   Set[Filename],
+  written: Set[Filename]
+):
+  def pending: Set[Filename] = seen -- written
 
 object ScorpioFiles:
   val Empty: ScorpioFiles = ScorpioFiles(Set.empty, Set.empty, Set.empty)
@@ -54,7 +59,10 @@ object ScorpioInstrumentActions:
   // Time allowed after the observe command for the last files to report the end of their exposure
   val DrainTimeout: FiniteDuration = 10.seconds
 
-  private def fileClient[F[_]: Monad as F](gds: GdsClient[F], file: String): KeywordsClient[F] =
+  // The ODB commands know the dataset of a file by this id
+  def datasetKey(file: Filename): ImageFileId = ImageFileId(file.format)
+
+  private def fileClient[F[_]: Monad as F](gds: GdsClient[F], file: Filename): KeywordsClient[F] =
     new KeywordsClient[F]:
       def setKeywords(id: ImageFileId, keywords: KeywordBag, finalFlag: Boolean): F[Unit] =
         gds.setKeywords(id, keywords, file.some)
@@ -65,8 +73,8 @@ object ScorpioInstrumentActions:
 
       def keywordsBundler: KeywordsBundler[F] = GdsInstrument.kb[F]
 
-  private def fileKeywords(file: String, dataset: Option[Dataset.Reference]): KeywordBag =
-    KeywordBag(StringKeyword(KeywordName.ORIGNAME, s"$file.fits")) |+|
+  private def fileKeywords(file: Filename, dataset: Option[Dataset.Reference]): KeywordBag =
+    KeywordBag(StringKeyword(KeywordName.ORIGNAME, file.format)) |+|
       dataset.foldMap: d =>
         KeywordBag(
           StringKeyword(KeywordName.GEMPRGID, d.observation.label.programReference.label),
@@ -75,11 +83,18 @@ object ScorpioInstrumentActions:
         )
 
   /**
+   * The file an event names. The name must be a dataset file name written exactly as the ODB
+   * formats it, because GDS knows the file by the text of the event.
+   */
+  def fileOf(e: ObsEvent): Option[Filename] =
+    Filename.parse(s"${e.fileName}.fits").filter(GdsClient.json.gdsFileName(_) === e.fileName)
+
+  /**
    * Handles one observation event of the label. The first event of a file records its dataset and
    * sends its name and reference. Later events record the stages of the dataset. The end of the
    * exposure also sends the end keywords and closes the file in GDS. A GDS failure is logged and
    * does not stop the observation: GDS then writes the file with the keywords of the label. An ODB
-   * failure is raised.
+   * failure is raised. An event with a name that is not a dataset file name is logged and ignored.
    */
   def onEvent[F[_]: {MonadCancelThrow as F, Logger}](
     obsId:     Observation.Id,
@@ -90,41 +105,44 @@ object ScorpioInstrumentActions:
     files:     Ref[F, ScorpioFiles],
     sendAfter: KeywordsClient[F] => F[Unit]
   )(e: ObsEvent): F[Unit] =
-    val file: String                 = e.fileName
-    val fileId: ImageFileId          = ImageFileId(file)
-    val client: KeywordsClient[F]    = fileClient(gds, file)
-    def logged(fa: F[Unit]): F[Unit] =
-      fa.handleErrorWith(t => Logger[F].error(t)(s"Could not send the keywords of file $file"))
+    fileOf(e).fold(
+      Logger[F].warn(s"Ignoring ${e.event} of $label, not a dataset file name: ${e.fileName}")
+    ): file =>
+      val fileId: ImageFileId          = datasetKey(file)
+      val client: KeywordsClient[F]    = fileClient(gds, file)
+      def logged(fa: F[Unit]): F[Unit] =
+        fa.handleErrorWith: t =>
+          Logger[F].error(t)(s"Could not send the keywords of file ${file.format}")
 
-    // shortcut: the exposure start is the first event of the file, split it if OBS_PREP comes early
-    val before: F[Unit] =
-      files.update(f => f.copy(seen = f.seen + file)) *>
-        odb
-          .datasetStartExposure(obsId, stepId, fileId)
-          .flatMap: d =>
-            logged(client.setKeywords(label, fileKeywords(file, d.reference), finalFlag = false))
+      // shortcut: the exposure start is the first event of the file, split it if OBS_PREP comes early
+      val before: F[Unit] =
+        files.update(f => f.copy(seen = f.seen + file)) *>
+          odb
+            .datasetStartExposure(obsId, stepId, fileId)
+            .flatMap: d =>
+              logged(client.setKeywords(label, fileKeywords(file, d.reference), finalFlag = false))
 
-    val after: F[Unit] =
-      logged(sendAfter(client) *> client.closeImage(label))
-        .guarantee(files.update(f => f.copy(ended = f.ended + file)))
+      val after: F[Unit] =
+        logged(sendAfter(client) *> client.closeImage(label))
+          .guarantee(files.update(f => f.copy(ended = f.ended + file)))
 
-    val stage: F[Unit] = e.event match
-      case ObservationEvent.OBS_END_ACQ          => odb.datasetEndExposure(obsId, fileId).void
-      case ObservationEvent.OBS_START_READOUT    => odb.datasetStartReadout(obsId, fileId).void
-      case ObservationEvent.OBS_END_READOUT      => odb.datasetEndReadout(obsId, fileId).void
-      case ObservationEvent.OBS_START_DSET_WRITE => odb.datasetStartWrite(obsId, fileId).void
-      case ObservationEvent.OBS_END_DSET_WRITE   =>
-        odb
-          .datasetEndWrite(obsId, fileId)
-          .void
-          .guarantee(files.update(f => f.copy(written = f.written + file)))
-      case _                                     => F.unit
+      val stage: F[Unit] = e.event match
+        case ObservationEvent.OBS_END_ACQ          => odb.datasetEndExposure(obsId, fileId).void
+        case ObservationEvent.OBS_START_READOUT    => odb.datasetStartReadout(obsId, fileId).void
+        case ObservationEvent.OBS_END_READOUT      => odb.datasetEndReadout(obsId, fileId).void
+        case ObservationEvent.OBS_START_DSET_WRITE => odb.datasetStartWrite(obsId, fileId).void
+        case ObservationEvent.OBS_END_DSET_WRITE   =>
+          odb
+            .datasetEndWrite(obsId, fileId)
+            .void
+            .guarantee(files.update(f => f.copy(written = f.written + file)))
+        case _                                     => F.unit
 
-    files.get.flatMap: st =>
-      (before.unlessA(st.seen(file)) *>
-        stage *>
-        after.whenA(e.event == ObservationEvent.OBS_END_ACQ && !st.ended(file)))
-        .unlessA(st.written(file))
+      files.get.flatMap: st =>
+        (before.unlessA(st.seen(file)) *>
+          stage *>
+          after.whenA(e.event == ObservationEvent.OBS_END_ACQ && !st.ended(file)))
+          .unlessA(st.written(file))
 
   // With no file seen the events are not arriving, and waiting does not help
   private def drain[F[_]: {Temporal, Logger}](
@@ -141,7 +159,7 @@ object ScorpioInstrumentActions:
         Logger[F]
           .warn(
             s"Scorpio reported ${f.written.size} of $expected files as written. " +
-              s"Not written: ${f.pending.toList.sorted.mkString(", ")}"
+              s"Not written: ${f.pending.toList.map(_.format).sorted.mkString(", ")}"
           )
           .whenA(f.pending.nonEmpty || f.written.size < expected)
 
@@ -156,7 +174,7 @@ object ScorpioInstrumentActions:
     label:    ImageFileId,
     expected: Int,
     handle:   Ref[F, ScorpioFiles] => ObsEvent => F[Unit],
-    forget:   String => F[Unit]
+    forget:   Filename => F[Unit]
   )(observe: F[ObserveCommandResult]): Stream[F, ObserveCommandResult] =
     for
       es     <- Stream.resource(events)
@@ -233,7 +251,7 @@ object ScorpioInstrumentActions:
                   .toList
                   .traverse_(_.sendAfter(fileId))
             ),
-          f => env.odb.datasetAbort(env.obsId, ImageFileId(f))
+          f => env.odb.datasetAbort(env.obsId, datasetKey(f))
         )(preamble(fileId, env)).evalMap(tail(fileId, stepId, env))
 
       override def observeActions(

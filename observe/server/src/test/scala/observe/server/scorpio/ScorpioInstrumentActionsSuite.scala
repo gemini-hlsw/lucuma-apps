@@ -12,6 +12,7 @@ import fs2.Stream
 import giapi.client.ObsEvent
 import io.circe.Json
 import lucuma.core.model.Observation
+import lucuma.core.model.sequence.Dataset.Filename
 import lucuma.core.model.sequence.Step
 import munit.CatsEffectSuite
 import observe.model.dhs.ImageFileId
@@ -35,9 +36,13 @@ import scala.concurrent.duration.*
 class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
   given Logger[IO] = NoOpLogger.impl[IO]
 
-  private val label  = ImageFileId("S20261214S0001")
-  private val obsId  = Observation.Id.fromLong(1L).get
-  private val stepId = Step.Id.fromUuid(UUID.fromString("00000000-0000-0000-0000-000000000001"))
+  private val label = ImageFileId("S20261214S0001")
+  private val f1    = "S20261214S0001_001"
+  private val f2    = "S20261214S0001_002"
+
+  private def names(files: Set[Filename]): Set[String] = files.map(GdsClient.json.gdsFileName)
+  private val obsId                                    = Observation.Id.fromLong(1L).get
+  private val stepId                                   = Step.Id.fromUuid(UUID.fromString("00000000-0000-0000-0000-000000000001"))
 
   private def event(e: ObservationEvent, file: String): ObsEvent = ObsEvent(e, file, label.value)
 
@@ -101,52 +106,66 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
   test("each file gets its name on its first event, and its end keywords and close at OBS_END_ACQ"):
     run(
       List(
-        event(ObservationEvent.OBS_PREP, "f1"),
-        event(ObservationEvent.OBS_START_ACQ, "f1"),
-        event(ObservationEvent.OBS_PREP, "f2"),
-        event(ObservationEvent.OBS_END_ACQ, "f1"),
-        event(ObservationEvent.OBS_END_DSET_WRITE, "f1"),
-        event(ObservationEvent.OBS_END_ACQ, "f2")
+        event(ObservationEvent.OBS_PREP, f1),
+        event(ObservationEvent.OBS_START_ACQ, f1),
+        event(ObservationEvent.OBS_PREP, f2),
+        event(ObservationEvent.OBS_END_ACQ, f1),
+        event(ObservationEvent.OBS_END_DSET_WRITE, f1),
+        event(ObservationEvent.OBS_END_ACQ, f2)
       )
     ).map: (sent, files, _) =>
       assertEquals(
         sent,
         List(
-          ("keywords", "f1".some, List("ORIGNAME")),
-          ("keywords", "f2".some, List("ORIGNAME")),
-          ("keywords", "f1".some, List("AMEND")),
-          ("close-observation", "f1".some, Nil),
-          ("keywords", "f2".some, List("AMEND")),
-          ("close-observation", "f2".some, Nil)
+          ("keywords", f1.some, List("ORIGNAME")),
+          ("keywords", f2.some, List("ORIGNAME")),
+          ("keywords", f1.some, List("AMEND")),
+          ("close-observation", f1.some, Nil),
+          ("keywords", f2.some, List("AMEND")),
+          ("close-observation", f2.some, Nil)
         )
       )
-      assertEquals(files.ended, Set("f1", "f2"))
-      assertEquals(files.pending, Set("f2"))
+      assertEquals(names(files.ended), Set(f1, f2))
+      assertEquals(names(files.pending), Set(f2))
 
   test("each file is one dataset in the ODB, with the stages its events report"):
     run(
       List(
-        event(ObservationEvent.OBS_PREP, "f1"),
-        event(ObservationEvent.OBS_PREP, "f2"),
-        event(ObservationEvent.OBS_END_ACQ, "f1"),
-        event(ObservationEvent.OBS_START_DSET_WRITE, "f1"),
-        event(ObservationEvent.OBS_END_DSET_WRITE, "f1"),
-        event(ObservationEvent.OBS_END_DSET_WRITE, "f1")
+        event(ObservationEvent.OBS_PREP, f1),
+        event(ObservationEvent.OBS_PREP, f2),
+        event(ObservationEvent.OBS_END_ACQ, f1),
+        event(ObservationEvent.OBS_START_DSET_WRITE, f1),
+        event(ObservationEvent.OBS_END_DSET_WRITE, f1),
+        event(ObservationEvent.OBS_END_DSET_WRITE, f1)
       )
     ).map: (_, files, calls) =>
       assertEquals(
         calls,
-        List("record f1", "record f2", "endExposure f1", "startWrite f1", "endWrite f1")
+        List(s"record $f1.fits",
+             s"record $f2.fits",
+             s"endExposure $f1.fits",
+             s"startWrite $f1.fits",
+             s"endWrite $f1.fits"
+        )
       )
-      assertEquals(files.pending, Set("f2"))
+      assertEquals(names(files.pending), Set(f2))
+
+  test("an event with a name that is not a dataset file name is ignored"):
+    run(
+      List("f1", "S20261214S0001_1", s"$f1.fits", "S20261214S1_001")
+        .map(event(ObservationEvent.OBS_PREP, _))
+    ).map: (sent, files, calls) =>
+      assertEquals(sent, Nil)
+      assertEquals(calls, Nil)
+      assertEquals(files, ScorpioFiles.Empty)
 
   test("a GDS failure for one file is not raised and the file still ends"):
     run(
-      List(event(ObservationEvent.OBS_END_ACQ, "f1"), event(ObservationEvent.OBS_END_ACQ, "f2")),
-      failOn = Set("f1")
+      List(event(ObservationEvent.OBS_END_ACQ, f1), event(ObservationEvent.OBS_END_ACQ, f2)),
+      failOn = Set(f1)
     ).map: (sent, files, _) =>
-      assertEquals(files.ended, Set("f1", "f2"))
-      assert(sent.contains(("close-observation", "f2".some, Nil)))
+      assertEquals(names(files.ended), Set(f1, f2))
+      assert(sent.contains(("close-observation", f2.some, Nil)))
 
   // Runs the whole flow: the events arrive every 100 ms and the observe command ends at 150 ms
   private def collect(
@@ -175,7 +194,7 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
                        files =>
                          ScorpioInstrumentActions
                            .onEvent[IO](obsId, stepId, label, odb, gds, files, _ => IO.unit),
-                       f => forgotten.update(_ :+ f)
+                       f => forgotten.update(_ :+ GdsClient.json.gdsFileName(f))
                      )(IO.sleep(150.millis) *> result)
                      .compile
                      .lastOrError
@@ -188,27 +207,27 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
 
   private val twoFiles: List[ObsEvent] =
     List(
-      event(ObservationEvent.OBS_PREP, "f1"),
-      event(ObservationEvent.OBS_END_ACQ, "f1"),
-      event(ObservationEvent.OBS_END_DSET_WRITE, "f1"),
-      event(ObservationEvent.OBS_END_ACQ, "f2"),
-      event(ObservationEvent.OBS_END_DSET_WRITE, "f2")
+      event(ObservationEvent.OBS_PREP, f1),
+      event(ObservationEvent.OBS_END_ACQ, f1),
+      event(ObservationEvent.OBS_END_DSET_WRITE, f1),
+      event(ObservationEvent.OBS_END_ACQ, f2),
+      event(ObservationEvent.OBS_END_DSET_WRITE, f2)
     )
 
   List(ObserveCommandResult.Success, ObserveCommandResult.Stopped).foreach: result =>
     test(s"files that end after a $result observe command still get their close and end of write"):
       collect(twoFiles, result, expected = 2).map: (r, sent, calls, forgotten) =>
         assertEquals(r, result)
-        assert(sent.contains(("close-observation", "f1".some, Nil)))
-        assert(sent.contains(("close-observation", "f2".some, Nil)))
-        assert(calls.contains("endWrite f1"))
-        assert(calls.contains("endWrite f2"))
+        assert(sent.contains(("close-observation", f1.some, Nil)))
+        assert(sent.contains(("close-observation", f2.some, Nil)))
+        assert(calls.contains(s"endWrite $f1.fits"))
+        assert(calls.contains(s"endWrite $f2.fits"))
         assertEquals(forgotten, Nil)
 
   test("an aborted observe command does not wait, and forgets the files that were not written"):
     collect(twoFiles, ObserveCommandResult.Aborted, expected = 2).map: (_, _, calls, forgotten) =>
-      assert(!calls.contains("endWrite f1"))
-      assertEquals(forgotten, List("f1"))
+      assert(!calls.contains(s"endWrite $f1.fits"))
+      assertEquals(forgotten, List(f1))
 
   test("an event of another label is ignored, and no file seen does not wait"):
     collect(List(ObsEvent(ObservationEvent.OBS_PREP, "x1", "other")),
@@ -223,4 +242,4 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
     collectWith(twoFiles, IO.raiseError(new RuntimeException("observe failed")), expected = 2)
       .map: (r, _, _, forgotten) =>
         assert(r.isLeft)
-        assertEquals(forgotten, List("f1"))
+        assertEquals(forgotten, List(f1))
