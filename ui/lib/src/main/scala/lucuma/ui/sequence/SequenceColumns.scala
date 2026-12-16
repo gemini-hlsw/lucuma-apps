@@ -1039,14 +1039,14 @@ object SequenceColumns:
     val ForGhost: Map[ColumnId, ColumnSize] =
       CommonColumnSizes ++ Map(
         GhostResolutionColumnId        -> FixedSize(90.toPx),
-        GhostBlueGroupColumnId         -> Resizable(287.toPx, min = 240.toPx, max = 410.toPx),
-        GhostRedGroupColumnId          -> Resizable(287.toPx, min = 240.toPx, max = 410.toPx),
-        GhostRedExposureCountColumnId  -> Resizable(50.toPx, min = 40.toPx, max = 70.toPx),
-        GhostRedExposureTimeColumnId   -> Resizable(77.toPx, min = 77.toPx, max = 130.toPx),
+        GhostBlueGroupColumnId         -> FixedSize(0.toPx),
+        GhostRedGroupColumnId          -> FixedSize(0.toPx),
+        GhostRedExposureCountColumnId  -> Resizable(50.toPx, min = 40.toPx),
+        GhostRedExposureTimeColumnId   -> Resizable(77.toPx, min = 77.toPx),
         GhostRedReadModeColumnId       -> FixedSize(80.toPx),
         GhostRedBinningColumnId        -> FixedSize(80.toPx),
-        GhostBlueExposureCountColumnId -> Resizable(50.toPx, min = 40.toPx, max = 70.toPx),
-        GhostBlueExposureTimeColumnId  -> Resizable(77.toPx, min = 77.toPx, max = 130.toPx),
+        GhostBlueExposureCountColumnId -> Resizable(50.toPx, min = 40.toPx),
+        GhostBlueExposureTimeColumnId  -> Resizable(77.toPx, min = 77.toPx),
         GhostBlueReadModeColumnId      -> FixedSize(80.toPx),
         GhostBlueBinningColumnId       -> FixedSize(80.toPx)
       )
