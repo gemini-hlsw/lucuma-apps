@@ -49,7 +49,7 @@ object GroupProgressDisplay:
         case _: GroupProgress.Complete      =>
           "Enough elements are complete and every constraint is met. Remaining observations are no longer needed."
         case _: GroupProgress.Unschedulable =>
-          "This group can't be completed without action. See the violations below."
+          "This group can't be completed without action."
 
   /**
    * Whether a waiver only acknowledges a miss that the group's own settings already let pass: an

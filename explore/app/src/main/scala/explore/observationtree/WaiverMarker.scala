@@ -3,6 +3,7 @@
 
 package explore.observationtree
 
+import cats.syntax.all.*
 import explore.Icons
 import explore.components.ui.ExploreStyles
 import japgolly.scalajs.react.*
@@ -22,10 +23,12 @@ object WaiverMarker:
 
   private val component = ScalaFnComponent[Props]: props =>
     if props.count > 0 then
-      val marker: VdomNode =
-        LayeredIcon(fixedWidth = true, clazz = ExploreStyles.GroupWaiverMarker)(
-          Icons.Shield,
-          TextLayer(props.count.toString, inverse = false)
-        )
-      marker
+      val label =
+        if props.count === 1 then "1 waiver in effect" else s"${props.count} waivers in effect"
+      LayeredIcon(fixedWidth = true, clazz = ExploreStyles.GroupWaiverMarker)(
+        ^.role       := "img",
+        ^.aria.label := label,
+        Icons.Shield,
+        TextLayer(props.count.toString, inverse = false)
+      ): VdomNode
     else EmptyVdom

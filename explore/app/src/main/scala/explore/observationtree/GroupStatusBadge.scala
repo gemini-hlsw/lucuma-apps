@@ -19,7 +19,7 @@ import lucuma.react.fa.FontAwesomeIcon
 /**
  * A group's progress status, as an icon and a label, followed by its count of complete out of
  * required elements when `showCount` is set and the group has one. It has no tooltip: callers add
- * their own, and may use the progress's `explanation`.
+ * their own.
  */
 case class GroupStatusBadge(
   progress:  GroupProgress,
