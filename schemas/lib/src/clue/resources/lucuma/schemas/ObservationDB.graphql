@@ -13500,6 +13500,100 @@ input GoaPropertiesInput {
   privateHeader: Boolean
 }
 
+"""The type of a group's constraints (see `GroupConstraints`)."""
+enum GroupConstraintsType {
+  """
+  The group requires all of its elements, and may constrain their timing.
+  """
+  AND
+
+  """The group requires some number of its elements, and nothing more."""
+  OR
+}
+
+"""
+What a group requires of its elements.  An AND group (`AndGroupConstraints`)
+requires all of them and may constrain their timing.  An OR group
+(`OrGroupConstraints`) requires `minimumRequired` of them and nothing more.
+"""
+interface GroupConstraints {
+  """Which kind of constraints these are."""
+  type: GroupConstraintsType!
+}
+
+"""
+The constraints of an AND group, which requires all of its elements.
+Inactive elements are left out (see `GroupProgress`).
+"""
+type AndGroupConstraints implements GroupConstraints {
+  """Always `AND`."""
+  type: GroupConstraintsType!
+
+  """Whether the elements must be completed in order."""
+  ordered: Boolean!
+
+  """
+  The least time between one element's completion and the start of the
+  next, if any.
+  """
+  minimumInterval: TimeSpan
+
+  """
+  The most time between one element's completion and the completion of the
+  next, if any.  Mutually exclusive with `sameNight`.
+  """
+  maximumInterval: TimeSpan
+
+  """
+  Whether a violation of `minimumInterval` or `maximumInterval` makes the group
+  unschedulable until it is waived.  When false, the default, the violation is
+  reported in the group's `GroupProgress.permitted` and the group carries on,
+  and the intervals limit only when the next element is preferred, not when it
+  is allowed (see `GroupWindow`).  Violations of the group's other constraints
+  always make it unschedulable until waived.
+  """
+  strictIntervals: Boolean!
+
+  """
+  If true, all observations in this group must be scheduled on the same night.
+  Mutually exclusive with `maximumInterval`.
+  """
+  sameNight: Boolean!
+
+  """
+  On any night when at least one of this group's observations completes, at
+  least this many must complete that night.  Nights on which none complete are
+  unconstrained.  Null means no minimum.  A per-observation calibration group
+  (a science observation with its calibrations) counts as one observation.
+  Daytime calibrations are ignored, so it completes with its science
+  observation and any tellurics.  Mutually exclusive with `sameNight`.
+  """
+  minimumObservationsPerNight: PosShort
+
+  """
+  No more than this many of this group's observations may complete on any one
+  night.  Null means no maximum.  Counted as for `minimumObservationsPerNight`.
+  Mutually exclusive with `sameNight`.
+  """
+  maximumObservationsPerNight: PosShort
+}
+
+"""
+The constraints of an OR group, which requires some number of its elements
+and has no other constraints.
+"""
+type OrGroupConstraints implements GroupConstraints {
+  """Always `OR`."""
+  type: GroupConstraintsType!
+
+  """
+  How many of the group's elements must be completed.  It never exceeds the
+  number of elements, unless the group is empty: it is lowered automatically
+  when elements leave a group that still has some.
+  """
+  minimumRequired: PosShort!
+}
+
 """A group of observations and other groups."""
 type Group {
   id: GroupId!
@@ -13520,54 +13614,11 @@ type Group {
   description: NonEmptyString
 
   """
-  How many do we need to complete? If this is null then it means we have to complete them all
+  What the group requires of its elements: all of them, possibly with
+  constraints on their timing, in an AND group (`AndGroupConstraints`), or
+  some number of them in an OR group (`OrGroupConstraints`).
   """
-  minimumRequired: NonNegShort
-
-  """Do they need to be completed in order?"""
-  ordered: Boolean!
-
-  """
-  Is there a minimum required and/or maximum allowed timespan between observations?
-  """
-  minimumInterval: TimeSpan
-  maximumInterval: TimeSpan
-
-  """
-  Whether a violation of `minimumInterval` or `maximumInterval` makes the group
-  unschedulable until it is waived.  When false, the default, the violation is
-  reported in the group's `GroupProgress.permitted` and the group carries on,
-  and the intervals limit only when the next element is preferred, not when it
-  is allowed (see `GroupWindow`).  Violations of the group's other constraints
-  always make it unschedulable until waived.
-  """
-  strictIntervals: Boolean!
-
-  """
-  If true, all observations in this group must be scheduled on the same night.
-  Mutually exclusive with `maximumInterval`.
-  Only valid for AND groups.
-  """
-  sameNight: Boolean!
-
-  """
-  On any night when at least one of this group's observations completes, at
-  least this many must complete that night.  Nights on which none complete are
-  unconstrained.  Null means no minimum.  Every completion counts, including an
-  OR group's extras, through the night the group completes; later ones don't.
-  A per-observation calibration group (a science observation with its
-  calibrations) counts as one observation.  Daytime calibrations are ignored,
-  so it completes with its science observation and any tellurics.  Mutually
-  exclusive with `sameNight`.
-  """
-  minimumObservationsPerNight: PosShort
-
-  """
-  No more than this many of this group's observations may complete on any one
-  night.  Null means no maximum.  Counted as for `minimumObservationsPerNight`.
-  Mutually exclusive with `sameNight`.
-  """
-  maximumObservationsPerNight: PosShort
+  constraints: GroupConstraints!
 
   """Contained elements"""
   elements(includeDeleted: Boolean! = false): [GroupElement!]!
@@ -14134,49 +14185,51 @@ input GroupElementInput @oneOf {
   observationId: ObservationId
 }
 
-input GroupPropertiesInput {
-  """Group name (optional)."""
-  name: NonEmptyString
+"""
+What a group requires of its elements, as `GroupConstraints` describes.
+Exactly one of the fields must be given.
+"""
+input GroupConstraintsInput @oneOf {
+  """An AND group, which requires all of its elements."""
+  and: AndGroupConstraintsInput
 
-  """Group description (optional)."""
-  description: NonEmptyString
+  """An OR group, which requires some number of its elements."""
+  or: OrGroupConstraintsInput
+}
 
-  """
-  Minimum number of elements to be observed. If unspecified then all elements
-  will be observed. If specified it must be at least 1. For a non-empty group it
-  may not exceed the number of elements the group already has; an empty group
-  accepts any positive value. It is lowered automatically if elements are later
-  removed, but is left alone once the group is empty.
-  """
-  minimumRequired: NonNegShort
-
-  """
-  If true, elements will be observed in order. Defaults to false if left unspecified.
-  """
+"""
+An AND group's constraints, as in `AndGroupConstraints`.  A field left out is
+unchanged when editing an AND group, and otherwise takes its default: false,
+or null (no constraint).
+"""
+input AndGroupConstraintsInput {
+  """If true, elements will be observed in order."""
   ordered: Boolean
 
   """
-  If specified, elements will be separated by at least `minimumInterval`.
+  If specified, elements will be separated by at least `minimumInterval`.  It
+  may not exceed `maximumInterval`.
   """
   minimumInterval: TimeSpanInput
 
-  """If specified, elements will be separated by at most `maximumInterval`."""
+  """
+  If specified, elements will be separated by at most `maximumInterval`.
+  Mutually exclusive with `sameNight`.
+  """
   maximumInterval: TimeSpanInput
 
   """
   If true, a violation of the minimum or maximum interval makes the group
   unschedulable until it is waived.  If false, the violation is permitted and
-  the group carries on.  Defaults to false if left unspecified.  A change
-  applies to the violations that have already happened: turning it on makes
-  every permitted interval violation that isn't waived count against the
-  group, and turning it off permits them.
+  the group carries on.  A change applies to the violations that have already
+  happened: turning it on makes every permitted interval violation that isn't
+  waived count against the group, and turning it off permits them.
   """
   strictIntervals: Boolean
 
   """
   If true, all observations in this group must be scheduled on the same night.
-  Mutually exclusive with `maximumInterval`.
-  Only valid for AND groups.
+  Mutually exclusive with `maximumInterval` and the per-night limits.
   """
   sameNight: Boolean
 
@@ -14195,6 +14248,35 @@ input GroupPropertiesInput {
   `minimumObservationsPerNight`.  Mutually exclusive with `sameNight`.
   """
   maximumObservationsPerNight: PosShort
+}
+
+"""An OR group's constraints, as in `OrGroupConstraints`."""
+input OrGroupConstraintsInput {
+  """
+  How many of the group's elements must be observed.  For a non-empty group it
+  may not exceed the number of elements the group already has; an empty group
+  accepts any value.  It is lowered automatically if elements are later
+  removed, but is left alone once the group is empty.
+  """
+  minimumRequired: PosShort!
+}
+
+input GroupPropertiesInput {
+  """Group name (optional)."""
+  name: NonEmptyString
+
+  """Group description (optional)."""
+  description: NonEmptyString
+
+  """
+  What the group requires of its elements: `and` for an AND group, `or` for
+  an OR group.  When creating a group, it is an AND group with the default
+  settings unless this says otherwise.  When editing, the fields given change
+  as usual if the group is already of that type; otherwise the group becomes
+  that type, dropping its old type's settings and starting from the new
+  type's defaults plus the fields given.  It cannot be set to null.
+  """
+  constraints: GroupConstraintsInput
 
   """
   Parent group (optional). If specified then parent index must also be specified.
@@ -21397,6 +21479,73 @@ input WhereObservationReference {
   index: WhereOrderPosInt
 }
 
+"""
+Matches a group's constraints (`GroupConstraints`).  `and` matches only AND
+groups and `or` only OR groups, so giving both matches nothing.
+"""
+input WhereGroupConstraints {
+  """Matches the type of the constraints."""
+  type: WhereEqGroupConstraintsType
+
+  """Matches an AND group whose constraints match."""
+  and: WhereAndGroupConstraints
+
+  """Matches an OR group whose constraints match."""
+  or: WhereOrGroupConstraints
+}
+
+"""
+Filters on equality (or not) of a group's constraints type and the supplied
+criteria.  All supplied criteria must match, but usually only one is selected.
+"""
+input WhereEqGroupConstraintsType {
+  """Matches if the type is exactly the supplied value."""
+  EQ: GroupConstraintsType
+
+  """Matches if the type is not the supplied value."""
+  NEQ: GroupConstraintsType
+
+  """Matches if the type is any of the supplied options."""
+  IN: [GroupConstraintsType!]
+
+  """Matches if the type is none of the supplied values."""
+  NIN: [GroupConstraintsType!]
+}
+
+"""Matches an AND group's constraints (`AndGroupConstraints`)."""
+input WhereAndGroupConstraints {
+  """Matches whether the group's elements must be observed in order."""
+  ordered: WhereBoolean
+
+  """Matches the group's minimum interval between elements, if any."""
+  minimumInterval: WhereOptionOrderTimeSpan
+
+  """Matches the group's maximum interval between elements, if any."""
+  maximumInterval: WhereOptionOrderTimeSpan
+
+  """
+  Matches whether violations of the group's intervals make it unschedulable.
+  """
+  strictIntervals: WhereBoolean
+
+  """
+  Matches whether the group's elements must all be observed in one night.
+  """
+  sameNight: WhereBoolean
+
+  """Matches the group's minimum number of observations per night, if any."""
+  minimumObservationsPerNight: WhereOptionOrderPosShort
+
+  """Matches the group's maximum number of observations per night, if any."""
+  maximumObservationsPerNight: WhereOptionOrderPosShort
+}
+
+"""Matches an OR group's constraints (`OrGroupConstraints`)."""
+input WhereOrGroupConstraints {
+  """Matches how many of the group's elements must be observed."""
+  minimumRequired: WhereOrderPosShort
+}
+
 input WhereGroup {
   """
   A list of nested group filters that all must match in order for the AND group as a whole to match.
@@ -21446,36 +21595,8 @@ input WhereGroup {
   """Matches whether the group is managed by the system."""
   system: WhereBoolean
 
-  """
-  Matches how many of the group's elements must be observed.  Null means all
-  of them, so `IS_NULL: true` matches groups that require every element.
-  """
-  minimumRequired: WhereOptionOrderNonNegShort
-
-  """Matches whether the group's elements must be observed in order."""
-  ordered: WhereBoolean
-
-  """Matches the group's minimum interval between elements, if any."""
-  minimumInterval: WhereOptionOrderTimeSpan
-
-  """Matches the group's maximum interval between elements, if any."""
-  maximumInterval: WhereOptionOrderTimeSpan
-
-  """
-  Matches whether violations of the group's intervals make it unschedulable.
-  """
-  strictIntervals: WhereBoolean
-
-  """
-  Matches whether the group's elements must all be observed in one night.
-  """
-  sameNight: WhereBoolean
-
-  """Matches the group's minimum number of observations per night, if any."""
-  minimumObservationsPerNight: WhereOptionOrderPosShort
-
-  """Matches the group's maximum number of observations per night, if any."""
-  maximumObservationsPerNight: WhereOptionOrderPosShort
+  """Matches the group's constraints (`Group.constraints`)."""
+  constraints: WhereGroupConstraints
 }
 
 """
@@ -22299,43 +22420,33 @@ input WhereOptionOrderTimestamp {
 }
 
 """
-Filters on equality or order comparisons of an optional count property.  All
-supplied criteria must match, but usually only one is selected.
+Filters on equality or order comparisons of a count property.  All supplied
+criteria must match, but usually only one is selected.
 """
-input WhereOptionOrderNonNegShort {
-  """
-  When `true`, matches if the count is not defined.  When `false` matches if
-  the count is defined.
-  """
-  IS_NULL: Boolean
-
+input WhereOrderPosShort {
   """Matches if the count is exactly the supplied value."""
-  EQ: NonNegShort
+  EQ: PosShort
 
   """Matches if the count is not the supplied value."""
-  NEQ: NonNegShort
+  NEQ: PosShort
 
   """Matches if the count is any of the supplied options."""
-  IN: [NonNegShort!]
+  IN: [PosShort!]
 
   """Matches if the count is none of the supplied values."""
-  NIN: [NonNegShort!]
+  NIN: [PosShort!]
 
   """Matches if the count is ordered after (>) the supplied value."""
-  GT: NonNegShort
+  GT: PosShort
 
   """Matches if the count is ordered before (<) the supplied value."""
-  LT: NonNegShort
+  LT: PosShort
 
-  """
-  Matches if the count is ordered after or equal (>=) the supplied value.
-  """
-  GTE: NonNegShort
+  """Matches if the count is ordered after or equal (>=) the supplied value."""
+  GTE: PosShort
 
-  """
-  Matches if the count is ordered before or equal (<=) the supplied value.
-  """
-  LTE: NonNegShort
+  """Matches if the count is ordered before or equal (<=) the supplied value."""
+  LTE: PosShort
 }
 
 """

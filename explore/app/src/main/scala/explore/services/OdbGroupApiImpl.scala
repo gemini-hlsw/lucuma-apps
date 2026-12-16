@@ -70,8 +70,14 @@ trait OdbGroupApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]):
           programId = programId.assign,
           SET = GroupPropertiesInput(
             parentGroup = parentId.orIgnore,
-            minimumInterval = TimeSpan.Zero.toInput.assign,
-            maximumInterval = TimeSpan.Zero.toInput.assign
+            constraints = GroupConstraintsInput
+              .And(
+                AndGroupConstraintsInput(
+                  minimumInterval = TimeSpan.Zero.toInput.assign,
+                  maximumInterval = TimeSpan.Zero.toInput.assign
+                )
+              )
+              .assign
           ).assign
         )
       .processErrors

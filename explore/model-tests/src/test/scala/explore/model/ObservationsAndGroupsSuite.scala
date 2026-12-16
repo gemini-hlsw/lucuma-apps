@@ -8,6 +8,7 @@ import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.NonNegShort
 import explore.model.arb.ArbObservation
 import lucuma.core.enums.CloneSequenceMode
+import lucuma.core.model.group.GroupConstraints
 import munit.ScalaCheckSuite
 import org.scalacheck.Gen
 import org.scalacheck.Prop.*
@@ -27,14 +28,7 @@ class ObservationsAndGroupsSuite extends ScalaCheckSuite:
     Group(
       groupId(n),
       none,
-      none,
-      none,
-      none,
-      false,
-      false,
-      false,
-      none,
-      none,
+      GroupConstraints.Default,
       false,
       Nil,
       parent.map(groupId),
