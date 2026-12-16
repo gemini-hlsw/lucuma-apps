@@ -386,6 +386,10 @@ private trait SequenceTableBuilder[S, D: Eq](protected val instrument: Instrumen
                       s"${SequenceRowHeight.withExtraLines(step.datasets.length).value}px"
                   case _                                                    => TagMod.empty
                 ,
+                selectableRowIdOpt
+                  .filter(_ => step.hasProgressRow)
+                  .map(id => ScorpioChannelBars.rowHeight(step, id.stepId, props.progress))
+                  .whenDefined,
                 ObserveStyles.RowIdle.unless_(step.isSelected || step.isLoaded),
                 ObserveStyles.StepRowWithBreakpoint.when_(stepHasBreakpoint),
                 ObserveStyles.StepRowInserted.when_(stepWasInserted),

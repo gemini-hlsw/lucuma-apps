@@ -15,6 +15,7 @@ import lucuma.react.common.*
 import lucuma.ui.sequence.StepTypeDisplay
 import observe.model.NsRunningState
 import observe.model.ObserveStage
+import observe.model.ScorpioChannel
 import observe.model.SequenceStatus
 import observe.model.StepProgress
 import observe.model.Subsystem
@@ -47,6 +48,8 @@ case class NodAndShuffleStepState(
 /**
  * @param nodAndShuffle
  *   set if the step nods and shuffles
+ * @param scorpioChannels
+ *   the exposure count of each planned channel of a Scorpio step
  */
 case class StepProgressCell(
   clientMode:         ClientMode,
@@ -65,6 +68,7 @@ case class StepProgressCell(
   exposureTime:       TimeSpan,
   progress:           Option[StepProgress],
   nodAndShuffle:      Option[NodAndShuffleStepState],
+  scorpioChannels:    List[(ScorpioChannel, Int)],
   isPreview:          Boolean
 ) extends ReactFnProps(StepProgressCell):
 
@@ -124,14 +128,18 @@ object StepProgressCell
           EmptyVdom
         else if (props.isRunning)
           props.nodAndShuffle.fold[VdomNode](
-            ObservationProgressBar(
-              props.obsId,
-              props.stepId,
-              props.sequenceStatus,
-              props.exposureTime,
-              props.progress,
-              props.fileIds,
-              props.isPausedInStep
+            <.div(ObserveStyles.StepProgressColumn)(
+              ObservationProgressBar(
+                props.obsId,
+                props.stepId,
+                props.sequenceStatus,
+                props.exposureTime,
+                props.progress,
+                props.fileIds,
+                props.isPausedInStep
+              ),
+              props.nodAndShuffleProgress.collect:
+                case f: StepProgress.Files => ScorpioChannelBars(f, props.scorpioChannels)
             )
           ): nodAndShuffle =>
             NodAndShuffleProgressBars(
