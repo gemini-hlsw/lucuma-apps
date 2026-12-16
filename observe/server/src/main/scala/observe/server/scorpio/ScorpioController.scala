@@ -97,9 +97,10 @@ object ScorpioConfig:
       new ScorpioConfig:
         override val configuration: Configuration = c
         override val exposureTime: TimeSpan       = d.totalExposureTime
-        // One file for each exposure of each detector, as configured in detectors
+        // Each planned channel writes a file for each exposure of its pair, see detectors
         override val fileCount: Int               =
-          List(d.g.orElse(d.r), d.z.orElse(d.i)).flatten.foldMap(_.exposureCount.value)
+          List((d.g, d.r), (d.z, d.i)).foldMap: (a, b) =>
+            a.orElse(b).foldMap(_.exposureCount.value) * List(a, b).flatten.size
 
 trait ScorpioController[F[_]] extends GiapiInstrumentController[F, ScorpioConfig]:
   def gdsClient: GdsClient[F]

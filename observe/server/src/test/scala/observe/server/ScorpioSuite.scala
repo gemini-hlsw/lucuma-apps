@@ -91,6 +91,21 @@ class ScorpioSuite extends TestCommon {
     )
   }
 
+  test("each planned channel writes a file for each exposure of its pair") {
+    def files(d: ScorpioDynamicConfig): Option[Int] =
+      ScorpioConfig(d, repeats.some).toOption.map(_.fileCount)
+    val off                                         = scorpioDynamicCfg.copy(g = none, r = none)
+
+    // g and r share a controller, which takes the count of g
+    assertEquals(files(scorpioDynamicCfg), 2.some)
+    assertEquals(files(off.copy(r = vis(10, 2).some)), 2.some)
+    assertEquals(files(off.copy(g = vis(5, 3).some, z = vis(5, 4).some)), 7.some)
+    assertEquals(files(off.copy(g = vis(5, 3).some, r = vis(5, 3).some, i = vis(5, 1).some)),
+                 7.some
+    )
+    assertEquals(files(off), 0.some)
+  }
+
   test("SeqTranslate builds a Scorpio step from a Scorpio execution config") {
     for {
       services <- defaultServices

@@ -103,8 +103,18 @@ class GdsClientSuite extends munit.CatsEffectSuite:
   test("requests for one file carry file_name"):
     val ks = KeywordBag(StringKeyword(KeywordName.INSTRUMENT, "The INSTR."))
     assertEquals(
-      KeywordRequest(id, ks, "label_1".some).asJson.hcursor.get[String]("file_name"),
-      "label_1".asRight
+      KeywordRequest(id, ks, "label_1".some).asJson,
+      json"""{
+        "data_label" : "label",
+        "file_name" : "label_1",
+        "keywords" : [
+          {
+            "keyword" : "INSTRUME",
+            "value_type" : "STRING",
+            "value" : "The INSTR."
+          }
+        ]
+      }"""
     )
     assertEquals(
       IdRequest(id, "label_1".some).asJson,
