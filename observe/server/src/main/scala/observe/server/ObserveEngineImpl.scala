@@ -1177,17 +1177,21 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
       case EngineUpdate(ee, _)             =>
         ee match
           // TODO: Sequence completed event not emitted by engine.
-          case EngineEvent.PartialResult(i, s, _, Partial(ObsProgress(t, r, v)))   =>
+          case EngineEvent.PartialResult(i, s, _, Partial(ObsProgress(t, r, v)))         =>
             Stream.emit(
               ProgressEvent(ObservationProgress(i, StepProgress.Regular(s, t, r.value, v)))
             )
-          case EngineEvent.PartialResult(i, s, _, Partial(NsProgress(t, r, v, u))) =>
+          case EngineEvent.PartialResult(i, s, _, Partial(NsProgress(t, r, v, u)))       =>
             Stream.emit(
               ProgressEvent(ObservationProgress(i, StepProgress.NodAndShuffle(s, t, r.value, v, u)))
             )
+          case EngineEvent.PartialResult(i, s, _, Partial(FilesProgress(t, r, v, e, f))) =>
+            Stream.emit(
+              ProgressEvent(ObservationProgress(i, StepProgress.Files(s, t, r.value, v, e, f)))
+            )
           // case EngineEvent.Busy(id, clientId)                                       =>
           //   Stream.emit(UserNotification(SubsystemConflict(id), clientId))
-          case EngineEvent.SingleRunCompleted(c, _)                                =>
+          case EngineEvent.SingleRunCompleted(c, _)                                      =>
             Stream.emits(
               singleActionClientEvent(
                 c,
@@ -1195,7 +1199,7 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
                 ClientEvent.SingleActionState.Completed
               ).toList
             ) ++ buildObserveStateStream(svs, odbProxy)
-          case EngineEvent.SingleRunFailed(c, Result.Error(msg))                   =>
+          case EngineEvent.SingleRunFailed(c, Result.Error(msg))                         =>
             Stream.emits(
               singleActionClientEvent(
                 c,
@@ -1206,27 +1210,27 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
             ) ++
               Stream.emit(SequenceFailed(c.obsId, msg): TargetedClientEvent) ++
               buildObserveStateStream(svs, odbProxy)
-          case EngineEvent.StepComplete(obsId)                                     =>
+          case EngineEvent.StepComplete(obsId)                                           =>
             Stream.emit(StepComplete(obsId): TargetedClientEvent) ++
               buildObserveStateStream(svs, odbProxy)
-          case EngineEvent.SequenceHeld(obsId)                                     =>
+          case EngineEvent.SequenceHeld(obsId)                                           =>
             Stream.emit(SequenceHeld(obsId): TargetedClientEvent) ++
               buildObserveStateStream(svs, odbProxy)
-          case EngineEvent.BreakpointReached(obsId)                                =>
+          case EngineEvent.BreakpointReached(obsId)                                      =>
             Stream.emit(BreakpointReached(obsId): TargetedClientEvent) ++
               buildObserveStateStream(svs, odbProxy)
-          case EngineEvent.SequenceComplete(obsId)                                 =>
+          case EngineEvent.SequenceComplete(obsId)                                       =>
             Stream.emit(ClientEvent.SequenceComplete(obsId): TargetedClientEvent) ++
               buildObserveStateStream(svs, odbProxy)
-          case EngineEvent.Failed(obsId, _, _, Result.Error(msg))                  =>
+          case EngineEvent.Failed(obsId, _, _, Result.Error(msg))                        =>
             Stream.emit(SequenceFailed(obsId, msg): TargetedClientEvent) ++
               buildObserveStateStream(svs, odbProxy)
-          case EngineEvent.LoadFailed(obsId, _, Result.Error(msg))                 =>
+          case EngineEvent.LoadFailed(obsId, _, Result.Error(msg))                       =>
             Stream.emit(SequenceFailed(obsId, msg): TargetedClientEvent) ++
               buildObserveStateStream(svs, odbProxy)
-          case e if e.isModelUpdate                                                =>
+          case e if e.isModelUpdate                                                      =>
             buildObserveStateStream(svs, odbProxy)
-          case _                                                                   => Stream.empty
+          case _                                                                         => Stream.empty
   }
 
   override val clientEventStream: Stream[F, TargetedClientEvent] =

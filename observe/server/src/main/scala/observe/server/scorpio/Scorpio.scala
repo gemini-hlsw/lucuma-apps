@@ -72,14 +72,14 @@ final case class Scorpio[F[_]: {Logger, Temporal as F}](
 
   override def calcObserveTime: TimeSpan = config.exposureTime
 
-  // Scorpio does not report exposure progress yet
+  // ScorpioInstrumentActions reports the progress of the files
   override def observeProgress(
     total:   TimeSpan,
     elapsed: InstrumentHandler.ElapsedTime
   ): Stream[F, Progress] = Stream.empty
 
   override def instrumentActions: InstrumentActions[F] =
-    ScorpioInstrumentActions[F](controller, config.fileCount)
+    ScorpioInstrumentActions[F](controller, config)
 
 }
 

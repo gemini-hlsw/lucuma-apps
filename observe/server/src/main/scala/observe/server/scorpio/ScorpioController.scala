@@ -3,13 +3,14 @@
 
 package observe.server.scorpio
 
+import cats.effect.Async
 import cats.effect.Resource
-import cats.effect.Sync
 import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
 import fs2.Stream
 import giapi.client.GiapiClient
 import giapi.client.GiapiConfig
+import giapi.client.ItemGetter
 import giapi.client.ObsEvent
 import giapi.client.commands.Configuration
 import giapi.client.scorpio.ScorpioClient
@@ -18,6 +19,7 @@ import lucuma.core.model.sequence.scorpio.ScorpioChannelConfig
 import lucuma.core.model.sequence.scorpio.ScorpioDynamicConfig
 import lucuma.core.model.sequence.scorpio.ScorpioFpuMask
 import lucuma.core.util.TimeSpan
+import observe.model.ScorpioChannel
 import observe.server.AbstractGiapiInstrumentController
 import observe.server.GiapiInstrumentController
 import observe.server.ObserveFailure
@@ -30,7 +32,13 @@ import scala.math.BigDecimal.RoundingMode
 trait ScorpioConfig:
   def configuration: Configuration
   def exposureTime: TimeSpan
-  def fileCount: Int
+  // The planned channels, each with the settings it exposes with
+  def channels: Map[ScorpioChannel, ScorpioChannelConfig.Vis]
+
+  // Each planned channel writes a file for each of its exposures
+  def fileCount: Int = channels.values.toList.foldMap(_.exposureCount.value)
+
+  def channelTime(c: ScorpioChannel): Option[TimeSpan] = channels.get(c).map(_.exposureTime)
 
 object ScorpioConfig:
   private given GiapiConfig[Boolean] = _.toString
@@ -95,24 +103,39 @@ object ScorpioConfig:
   ): Either[ObserveFailure, ScorpioConfig] =
     giapiConfiguration(d, repeats).map: c =>
       new ScorpioConfig:
-        override val configuration: Configuration = c
-        override val exposureTime: TimeSpan       = d.totalExposureTime
-        // Each planned channel writes a file for each exposure of its pair, see detectors
-        override val fileCount: Int               =
-          List((d.g, d.r), (d.z, d.i)).foldMap: (a, b) =>
-            a.orElse(b).foldMap(_.exposureCount.value) * List(a, b).flatten.size
+        override val configuration: Configuration                            = c
+        override val exposureTime: TimeSpan                                  = d.totalExposureTime
+        // A planned channel exposes with the settings of its pair, see detectors
+        override val channels: Map[ScorpioChannel, ScorpioChannelConfig.Vis] =
+          val gr = d.g.orElse(d.r)
+          val zi = d.z.orElse(d.i)
+          List(
+            ScorpioChannel.G -> (d.g *> gr),
+            ScorpioChannel.R -> (d.r *> gr),
+            ScorpioChannel.I -> (d.i *> zi),
+            ScorpioChannel.Z -> (d.z *> zi)
+          ).collect { case (c, Some(v)) => c -> v }.toMap
+
+/** A change of a status item of one channel of the detectors. */
+enum ChannelStatus:
+  case FileName(channel: ScorpioChannel, file: String)
+  case TimeRemaining(channel: ScorpioChannel, remaining: TimeSpan)
 
 trait ScorpioController[F[_]] extends GiapiInstrumentController[F, ScorpioConfig]:
   def gdsClient: GdsClient[F]
 
   def obsEvents: Resource[F, Stream[F, ObsEvent]]
 
+  def channelStatus: Stream[F, ChannelStatus]
+
   def abort: F[Unit]
 
 object ScorpioController:
   val Name: String = "Scorpio"
 
-  def apply[F[_]: {Sync, Logger, LoggerFactory}](
+  def statusItem(c: ScorpioChannel, item: String): String = s"SCO:DC:VIS_${c.tag}.$item"
+
+  def apply[F[_]: {Async, Logger, LoggerFactory}](
     client: ScorpioClient[F],
     gds:    GdsClient[F]
   ): ScorpioController[F] =
@@ -126,6 +149,19 @@ object ScorpioController:
       override val gdsClient: GdsClient[F] = gds
 
       override def obsEvents: Resource[F, Stream[F, ObsEvent]] = client.giapi.obsEvents
+
+      override def channelStatus: Stream[F, ChannelStatus] =
+        def item[A: ItemGetter](c: ScorpioChannel, name: String): Stream[F, A] =
+          Stream.eval(client.giapi.stream[A](statusItem(c, name))).flatten
+
+        Stream
+          .emits(ScorpioChannel.values.toList)
+          .map: c =>
+            item[String](c, "fileName")
+              .map(ChannelStatus.FileName(c, _))
+              .merge(item[Int](c, "timeRemaining").map: ms =>
+                ChannelStatus.TimeRemaining(c, TimeSpan.unsafeFromMicroseconds(ms.max(0) * 1000L)))
+          .parJoinUnbounded
 
       override val name: String = Name
 

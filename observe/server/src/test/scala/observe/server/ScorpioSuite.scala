@@ -6,7 +6,9 @@ package observe.server
 import cats.data.NonEmptyList
 import cats.effect.IO
 import cats.effect.Ref
+import cats.effect.testkit.TestControl
 import cats.syntax.all.*
+import edu.gemini.aspen.giapi.data.ObservationEvent
 import eu.timepit.refined.types.numeric.PosInt
 import giapi.client.commands.Configuration
 import lucuma.core.enums.Breakpoint
@@ -34,9 +36,15 @@ import lucuma.core.util.TimeSpan
 import lucuma.core.util.Timestamp
 import observe.common.ObsQueriesGql.ObsQuery.Data.Observation as ODBObservation
 import observe.model.CurrentConditions
+import observe.model.ScorpioChannel
+import observe.model.dhs.ImageFileId
 import observe.server.TestCommon.*
 import observe.server.odb.OdbObservationData
+import observe.server.scorpio.ChannelStatus
 import observe.server.scorpio.ScorpioConfig
+import observe.server.scorpio.ScorpioControllerSim
+
+import scala.concurrent.duration.*
 
 class ScorpioSuite extends TestCommon:
 
@@ -104,6 +112,40 @@ class ScorpioSuite extends TestCommon:
                  7.some
     )
     assertEquals(files(off), 0.some)
+
+  test("a planned channel exposes for the time of its pair"):
+    val c = ScorpioConfig(scorpioDynamicCfg, repeats.some).toOption.get
+    assertEquals(
+      ScorpioChannel.values.toList.map(c.channelTime),
+      List(vis(5, 1).exposureTime.some, vis(5, 1).exposureTime.some, none, none)
+    )
+
+  test("the simulation writes a file for each exposure of each planned channel, with its name"):
+    val label = ImageFileId("S20261216S0001")
+    val cfg   =
+      ScorpioConfig(scorpioDynamicCfg.copy(g = vis(5, 2).some, r = none, z = vis(3, 1).some),
+                    repeats.some
+      ).toOption.get
+    TestControl.executeEmbed:
+      for
+        ctrl   <- ScorpioControllerSim[IO]
+        _      <- ctrl.applyConfig(cfg)
+        status <- ctrl.channelStatus.take(3).compile.toList.start
+        _      <- IO.sleep(1.milli)
+        events <- ctrl.obsEvents.use: es =>
+                    es.filter(_.event == ObservationEvent.OBS_END_DSET_WRITE)
+                      .take(3)
+                      .compile
+                      .toList
+                      .both(ctrl.observe(label, TimeSpan.Zero))
+                      .map(_._1)
+        names  <- status.joinWithNever
+      yield
+        assertEquals(events.map(_.fileName).toSet, Set(1, 2, 3).map(n => f"${label.value}_$n%03d"))
+        assertEquals(
+          names.collect { case ChannelStatus.FileName(c, _) => c }.sortBy(_.ordinal),
+          List(ScorpioChannel.G, ScorpioChannel.G, ScorpioChannel.Z)
+        )
 
   test("SeqTranslate builds a Scorpio step from a Scorpio execution config"):
     for {
