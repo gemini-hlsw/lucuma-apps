@@ -287,6 +287,7 @@ trait SequenceTableDefs[D] extends SequenceRowBuilder[D]:
                                   loaded.flatMap(_.pendingObserveCmd)
                                 )
                             ,
+                            scorpioChannels = ScorpioChannelBars.planned(step),
                             isPreview = isPreview
                           )
                       }

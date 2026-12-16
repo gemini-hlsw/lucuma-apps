@@ -100,6 +100,12 @@ object ObserveStyles:
 
   val ObservationStepProgressBar: Css = Css("observe-observation-progress-bar")
   val NodAndShuffleProgress: Css      = Css("observe-nod-and-shuffle-progress")
+  val StepProgressColumn: Css         = Css("observe-step-progress-column")
+  val ScorpioChannels: Css            = Css("observe-scorpio-channels")
+  val ScorpioChannel: Css             = Css("observe-scorpio-channel")
+  val ScorpioChannelName: Css         = Css("observe-scorpio-channel-name")
+  val ScorpioChannelOverdue: Css      = Css("observe-scorpio-channel-overdue")
+  val ScorpioChannelFailed: Css       = Css("observe-scorpio-channel-failed")
   val NodAndShuffleNodBar: Css        = Css("observe-nod-and-shuffle-nod-bar")
   val ControlButtonStrip: Css         = Css("observe-control-button-strip")
   val EndOfCycleControls: Css         = Css("observe-end-of-cycle-controls")
