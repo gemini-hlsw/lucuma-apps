@@ -132,11 +132,15 @@ class SubsystemControlModesRoutesSuite extends munit.CatsEffectSuite with TestRo
     val updated: SubsystemControlModes = Initial.copy(gmos = SubsystemControlMode.Full)
     for
       e      <- env()
-      events <- e.topic.subscribe(10).take(1).compile.toList.start
-      _      <- IO.sleep(scala.concurrent.duration.DurationInt(200).millis)
-      p      <- e.routes.orNotFound.run(Request[IO](Method.POST, uri"/").withEntity(updated.asJson))
+      // The subscription is live before the POST, so the event is not missed
+      r      <- e.topic
+                  .subscribeAwait(10)
+                  .use: sub =>
+                    e.routes.orNotFound
+                      .run(Request[IO](Method.POST, uri"/").withEntity(updated.asJson))
+                      .product(sub.take(1).compile.toList)
+      (p, ev) = r
       s      <- e.saved.get
-      ev     <- events.joinWithNever
     yield
       assertEquals(p.status, Status.NoContent)
       assertEquals(s, updated)

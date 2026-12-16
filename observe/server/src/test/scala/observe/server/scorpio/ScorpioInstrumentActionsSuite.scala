@@ -6,6 +6,7 @@ package observe.server.scorpio
 import cats.effect.IO
 import cats.effect.Ref
 import cats.effect.Resource
+import cats.effect.testkit.TestControl
 import cats.syntax.all.*
 import edu.gemini.aspen.giapi.data.ObservationEvent
 import fs2.Stream
@@ -188,31 +189,33 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
     expected: Int,
     tailTime: FiniteDuration = Duration.Zero
   ) =
-    for
-      sent      <- Ref.of[IO, Vector[Sent]](Vector.empty)
-      calls     <- Ref.of[IO, Vector[String]](Vector.empty)
-      forgotten <- Ref.of[IO, Vector[String]](Vector.empty)
-      odb        = recordingOdb(calls)
-      gds        = recordingGds(sent, Set.empty)
-      r         <- ScorpioInstrumentActions
-                     .collect[IO](
-                       Resource.pure(Stream.emits(events).metered(100.millis) ++ Stream.never[IO]),
-                       label,
-                       expected,
-                       files =>
-                         ScorpioInstrumentActions
-                           .onEvent[IO](obsId, stepId, label, odb, gds, files, _ => IO.unit),
-                       f => forgotten.update(_ :+ GdsClient.json.gdsFileName(f))
-                     )(IO.sleep(150.millis) *> result)
-                     .evalTap(_ => IO.sleep(tailTime))
-                     .compile
-                     .lastOrError
-                     .timeout(5.seconds)
-                     .attempt
-      s         <- sent.get
-      c         <- calls.get
-      f         <- forgotten.get
-    yield (r, s.toList, c.toList, f.toList)
+    // Simulated time, the order of the events and the command must not depend on the machine
+    TestControl.executeEmbed:
+      for
+        sent      <- Ref.of[IO, Vector[Sent]](Vector.empty)
+        calls     <- Ref.of[IO, Vector[String]](Vector.empty)
+        forgotten <- Ref.of[IO, Vector[String]](Vector.empty)
+        odb        = recordingOdb(calls)
+        gds        = recordingGds(sent, Set.empty)
+        r         <- ScorpioInstrumentActions
+                       .collect[IO](
+                         Resource.pure(Stream.emits(events).metered(100.millis) ++ Stream.never[IO]),
+                         label,
+                         expected,
+                         files =>
+                           ScorpioInstrumentActions
+                             .onEvent[IO](obsId, stepId, label, odb, gds, files, _ => IO.unit),
+                         f => forgotten.update(_ :+ GdsClient.json.gdsFileName(f))
+                       )(IO.sleep(150.millis) *> result)
+                       .evalTap(_ => IO.sleep(tailTime))
+                       .compile
+                       .lastOrError
+                       .timeout(5.seconds)
+                       .attempt
+        s         <- sent.get
+        c         <- calls.get
+        f         <- forgotten.get
+      yield (r, s.toList, c.toList, f.toList)
 
   private val twoFiles: List[ObsEvent] =
     List(
