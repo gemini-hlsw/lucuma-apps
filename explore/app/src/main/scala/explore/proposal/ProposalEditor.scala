@@ -48,9 +48,9 @@ import lucuma.core.enums.GeminiCallForProposalsType
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.ProgramUserRole
 import lucuma.core.enums.ProposalStatus
+import lucuma.core.enums.SchedulingMode
 import lucuma.core.enums.ScienceSubtype
 import lucuma.core.enums.Site
-import lucuma.core.enums.SchedulingMode
 import lucuma.core.enums.TooActivation
 import lucuma.core.model.Program
 import lucuma.core.model.User

@@ -24,8 +24,8 @@ import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.ProposalStatus
-import lucuma.core.enums.Site
 import lucuma.core.enums.SchedulingMode
+import lucuma.core.enums.Site
 import lucuma.core.enums.TooActivation
 import lucuma.core.model.Program
 import lucuma.core.model.StandardUser
