@@ -42,7 +42,7 @@ object Versions {
   val lucumaServers          = "0.120.2"
   val mouse                  = "1.4.0"
   val monocle                = "3.3.0"
-  val mUnit                  = "1.3.6"
+  val mUnit                  = "1.3.7"
   val mUnitCatsEffect        = "2.2.1"
   val mUnitScalacheck        = "1.3.1"
   val openTelemetry          = "1.68.0" // must match otel4s, see .scala-steward.conf
