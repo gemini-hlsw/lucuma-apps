@@ -10,6 +10,7 @@ import eu.timepit.refined.types.numeric.PosInt
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
 import explore.config.offsets.OffsetInput
+import explore.config.offsets.TelescopeConfigGeneratorType
 import explore.model.display.given
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.util.Effect
@@ -20,6 +21,7 @@ import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
 import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ImagingPattern.SkyBracket
+import lucuma.schemas.model.ImagingSegment
 import lucuma.schemas.model.ImagingVariant
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
@@ -52,6 +54,20 @@ object ImagingVariantEditor
           // Both sky copies of the pattern take this seed, so the sky positions repeat.
           SkyBracket.skyOffsets.modify(_.map(_.seeded(Random.nextLong())))(updated)
 
+      def segmentSummary(pattern: ImagingPattern, segment: ImagingSegment): String =
+        val purpose: String   = segment.purpose match
+          case OffsetPurpose.Object => "Object"
+          case OffsetPurpose.Sky    => "Sky"
+        val count: String     = segment.count.fold("all")(n => s"× $n")
+        val generator: String =
+          TelescopeConfigGeneratorType
+            .fromTelescopeConfigGenerator(pattern.generators.lift(segment.generator.value).flatten)
+            .shortName
+        val guiding: String   = segment.guiding.fold("guiding per offset"):
+          case StepGuideState.Enabled  => "guided"
+          case StepGuideState.Disabled => "not guided"
+        s"$purpose $count · $generator (#${segment.generator}) · $guiding"
+
       def offsetsEditor(
         pattern:            View[ImagingPattern],
         exposuresPerOffset: View[PosInt]
@@ -63,7 +79,12 @@ object ImagingVariantEditor
           .fold[VdomNode](
             React.Fragment(
               <.label("Offsets", HelpIcon("configuration/imaging/offsets.md".refined)),
-              <.span("Custom offset pattern. It can be edited through the API."),
+              <.div(
+                pattern.get.segments.toList
+                  .map(s => <.div(segmentSummary(pattern.get, s)))
+                  .toTagMod,
+                <.div("Custom offset pattern. It can be edited through the API.")
+              ),
               ImagingOffsetsEditor.exposuresPerOffsetInput(
                 "exposures-per-offset".refined,
                 exposuresPerOffset,
