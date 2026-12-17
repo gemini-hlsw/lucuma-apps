@@ -62,6 +62,8 @@ import lucuma.ui.syntax.all.given
  * @param coaddsReadonly - Disables only the coadds control.
  * @param enforceRules - When false, a time that breaks `exposureRules` is set and only flagged on
  *    the field. Used by the requirements, where the rules are those of the selected configuration.
+ * @param timeNote - Shown beside the Time & Count exposure time. Used where the exposure that runs
+ *    is not the one typed, e.g. GMOS nod & shuffle, which rounds it.
  */
 case class ExposureTimeModeEditorOptional(
   instrument:               Option[Instrument],
@@ -83,7 +85,8 @@ case class ExposureTimeModeEditorOptional(
   allowRevertCustomization: Boolean = true,
   resetToDerived:           Option[Callback] = none,
   coaddsReadonly:           Boolean = false,
-  enforceRules:             Boolean = true
+  enforceRules:             Boolean = true,
+  timeNote:                 Option[String] = none
 ) extends ReactFnProps[ExposureTimeModeEditorOptional](ExposureTimeModeEditorOptional.component)
 
 object ExposureTimeModeEditorOptional:
@@ -235,6 +238,7 @@ object ExposureTimeModeEditorOptional:
               labelClass,
               controlsWrapper,
               props.coaddsReadonly,
-              props.enforceRules
+              props.enforceRules,
+              props.timeNote
             )
         )

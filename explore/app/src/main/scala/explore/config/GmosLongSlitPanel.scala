@@ -10,6 +10,7 @@ import explore.components.*
 import explore.components.ui.ExploreStyles
 import explore.model.ExposureTimeRules
 import explore.model.Help
+import explore.model.formats.durationMs
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.*
 import lucuma.core.model.ExposureTimeMode
@@ -92,6 +93,40 @@ trait GmosLongSlitPanelProps[Grating, Filter, Fpu]
   /** The nod & shuffle option, when it is on. The mode comes with or without it. */
   def nodAndShuffle: Option[Aligner[GmosNodAndShuffleOption, GmosNodAndShuffleConfigInput]]
 
+  /**
+   * The exposure time mode together with the nod & shuffle option. A time and count mode sets the
+   * time of a whole step, which is 2 x time per position x cycles, so an edit of one of the three
+   * changes another and both are sent at once.
+   */
+  def exposureAndNodAndShuffle: View[(ExposureTimeMode, Option[GmosNodAndShuffleOption])]
+
+  def exposureTimeModeView: View[ExposureTimeMode] =
+    exposureAndNodAndShuffle.zoom(_._1): edit =>
+      (exposureTimeMode, option) =>
+        val next: ExposureTimeMode = edit(exposureTimeMode)
+        (next, option.map(_.withExposureTimeMode(exposureTimeMode, next)))
+
+  // Nod & shuffle rounds the time per position, so a step is not always as long as asked.
+  override def exposureTimeNote: Option[String] =
+    val (current: ExposureTimeMode, option: Option[GmosNodAndShuffleOption]) =
+      exposureAndNodAndShuffle.get
+    (GmosNodAndShuffleOption.StepTime.getOption(current), option.map(_.stepTime))
+      .mapN((asked, step) => Option.when(asked =!= step)(step))
+      .flatten
+      .map(step => s"adjusted to ${durationMs.reverseGet(step)} s")
+
+  /** The nod & shuffle option, where its times are linked to the time of a step. */
+  def nodAndShuffleLinkedTimes: Option[View[GmosNodAndShuffleOption]] =
+    val (current: ExposureTimeMode, option: Option[GmosNodAndShuffleOption]) =
+      exposureAndNodAndShuffle.get
+    option
+      .filter(_ => GmosNodAndShuffleOption.StepTime.getOption(current).isDefined)
+      .map: nodAndShuffle =>
+        exposureAndNodAndShuffle.zoom(_._2.getOrElse(nodAndShuffle)): edit =>
+          (exposureTimeMode, option) =>
+            val next: GmosNodAndShuffleOption = edit(option.getOrElse(nodAndShuffle))
+            (GmosNodAndShuffleOption.StepTime.replace(next.stepTime)(exposureTimeMode), next.some)
+
   /** Nod & shuffle has slits of its own. */
   def slitFpuType: GmosFpuType =
     if nodAndShuffle.isDefined then GmosFpuType.NodAndShuffle else GmosFpuType.LongSlit
@@ -100,6 +135,7 @@ trait GmosLongSlitPanelProps[Grating, Filter, Fpu]
     nodAndShuffle.map: aligner =>
       GmosNodAndShuffleFields(
         nodAndShuffle = aligner,
+        linkedTimes = nodAndShuffleLinkedTimes,
         presets = GmosNodAndShufflePreset.ForLongSlit,
         disabled = disabled,
         showCustomization = showCustomization,

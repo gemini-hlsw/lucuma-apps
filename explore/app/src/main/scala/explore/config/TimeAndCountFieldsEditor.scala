@@ -42,7 +42,8 @@ case class TimeAndCountFieldsEditor(
   makeId:          NonEmptyString => NonEmptyString,
   labelClass:      Css,
   controlsWrapper: (VdomNode, Css) => VdomNode,
-  enforceRules:    Boolean = true
+  enforceRules:    Boolean = true,
+  timeNote:        Option[String] = none
 ) extends ReactFnProps[TimeAndCountFieldsEditor](TimeAndCountFieldsEditor.component)
 
 object TimeAndCountFieldsEditor extends ConfigurationFormats:
@@ -85,7 +86,8 @@ object TimeAndCountFieldsEditor extends ConfigurationFormats:
             tooltipOptions = TooltipOptions(position = Tooltip.Position.Bottom),
             postAddons =
               exposureTime.get.fold(List(props.calibrationRole.renderRequiredForITCIcon))(_ => Nil),
-            units = "s",
+            // Where the time that runs is not the one typed, it is said beside it.
+            units = props.timeNote.fold("s")(note => s"s ($note)"),
             disabled = props.readonly
           ).clearable(^.autoComplete.off),
           ExploreStyles.ExposureTimeModeTime
