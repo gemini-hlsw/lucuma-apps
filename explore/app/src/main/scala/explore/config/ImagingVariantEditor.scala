@@ -12,6 +12,7 @@ import explore.components.ui.ExploreStyles
 import explore.config.offsets.OffsetInput
 import explore.config.offsets.TelescopeConfigGeneratorType
 import explore.model.display.given
+import io.circe.syntax.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.util.Effect
 import japgolly.scalajs.react.vdom.html_<^.*
@@ -23,10 +24,13 @@ import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ImagingPattern.SkyBracket
 import lucuma.schemas.model.ImagingSegment
 import lucuma.schemas.model.ImagingVariant
+import lucuma.schemas.odb.input.*
+import lucuma.ui.components.CopyControl
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
 import lucuma.ui.syntax.all.given
 
+import scala.scalajs.LinkingInfo
 import scala.util.Random
 
 /**
@@ -207,6 +211,10 @@ object ImagingVariantEditor
               preImaging.zoom(ImagingVariant.PreImaging.exposuresPerOffset),
               props.readonly
             )
+          ),
+        Option.when[VdomNode](LinkingInfo.developmentMode):
+          <.div(ExploreStyles.ImagingPreImagingOffsetsLabel)(
+            CopyControl("Copy variant JSON", props.variant.get.toInput.asJson.spaces2)
           )
       )
     )
