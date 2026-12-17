@@ -769,7 +769,6 @@ extension (p: ImagingPattern)
           generator = s.generator,
           purpose = s.purpose,
           count = s.count.orUnassign,
-          all = if s.count.isEmpty then true.assign else Input.unassign,
           guiding = s.guiding.orUnassign
         )
     )
