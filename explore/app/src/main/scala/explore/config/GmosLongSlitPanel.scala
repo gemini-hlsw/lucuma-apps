@@ -10,12 +10,12 @@ import explore.components.*
 import explore.components.ui.ExploreStyles
 import explore.model.ExposureTimeRules
 import explore.model.Help
-import explore.model.formats.durationMs
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.*
 import lucuma.core.model.ExposureTimeMode
 import lucuma.core.util.Display
 import lucuma.core.util.Enumerated
+import lucuma.core.util.TimeSpan
 import lucuma.refined.*
 import lucuma.schemas.ObservationDB.Types.GmosNodAndShuffleConfigInput
 import lucuma.schemas.model.GmosNodAndShuffleOption
@@ -106,14 +106,16 @@ trait GmosLongSlitPanelProps[Grating, Filter, Fpu]
         val next: ExposureTimeMode = edit(exposureTimeMode)
         (next, option.map(_.withExposureTimeMode(exposureTimeMode, next)))
 
-  // Nod & shuffle rounds the time per position, so a step is not always as long as asked.
-  override def exposureTimeNote: Option[String] =
+  /**
+   * The time and count exposure time, where the step does not last that. Nod & shuffle rounds the
+   * time per position, so a step is not always as long as asked.
+   */
+  def nodAndShuffleAdjustedFrom: Option[TimeSpan] =
     val (current: ExposureTimeMode, option: Option[GmosNodAndShuffleOption]) =
       exposureAndNodAndShuffle.get
     (GmosNodAndShuffleOption.StepTime.getOption(current), option.map(_.stepTime))
-      .mapN((asked, step) => Option.when(asked =!= step)(step))
+      .mapN((asked, step) => Option.when(asked =!= step)(asked))
       .flatten
-      .map(step => s"adjusted to ${durationMs.reverseGet(step)} s")
 
   /** The nod & shuffle option, where its times are linked to the time of a step. */
   def nodAndShuffleLinkedTimes: Option[View[GmosNodAndShuffleOption]] =
@@ -136,6 +138,7 @@ trait GmosLongSlitPanelProps[Grating, Filter, Fpu]
       GmosNodAndShuffleFields(
         nodAndShuffle = aligner,
         linkedTimes = nodAndShuffleLinkedTimes,
+        adjustedFrom = nodAndShuffleAdjustedFrom,
         presets = GmosNodAndShufflePreset.ForLongSlit,
         disabled = disabled,
         showCustomization = showCustomization,

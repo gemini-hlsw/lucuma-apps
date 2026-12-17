@@ -99,10 +99,6 @@ trait GmosSpectroscopyPanelProps[Grating, Filter, Fpu]:
   def explicitWavelengthDithersView: View[Option[NonEmptyList[WavelengthDither]]]
   def exposureTimeModeView: View[ExposureTimeMode]
 
-  /** Shown beside a time and count exposure time, where the exposure that runs is another. */
-  def exposureTimeNote: Option[String] =
-    none
-
   /**
    * The spatial positions editor. Long slit stores a `SlitTelescopeConfigs` and MOS a plain list of
    * offsets, so each mode supplies its own editor rather than the form knowing which shape it has.
@@ -269,8 +265,7 @@ abstract class GmosSpectroscopyPanelBuilder[
                 readonly = !props.permissions.isFullEdit,
                 units = props.units,
                 calibrationRole = props.calibrationRole,
-                idPrefix = "gmosSpectroscopy".refined,
-                timeNote = props.exposureTimeNote
+                idPrefix = "gmosSpectroscopy".refined
               ),
               props.modeSpecificFields(props.permissions.isReadonly)
             ),

@@ -41,8 +41,7 @@ final case class ExposureTimeModeEditor(
   revertCustomization:      Callback = Callback.empty,
   allowRevertCustomization: Boolean = true,
   resetToDerived:           Option[Callback] = none,
-  coaddsReadonly:           Boolean = false,
-  timeNote:                 Option[String] = none
+  coaddsReadonly:           Boolean = false
 ) extends ReactFnProps(ExposureTimeModeEditor)
 
 object ExposureTimeModeEditor
@@ -73,7 +72,6 @@ object ExposureTimeModeEditor
           props.revertCustomization,
           props.allowRevertCustomization,
           props.resetToDerived,
-          props.coaddsReadonly,
-          timeNote = props.timeNote
+          props.coaddsReadonly
         )
     )

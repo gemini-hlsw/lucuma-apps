@@ -39,10 +39,12 @@ import lucuma.ui.syntax.all.given
  *
  * `linkedTimes` is there with a time and count exposure time mode, which sets the time of a whole
  * step: the time per position and the cycles are then edited through it, and the step follows.
+ * `adjustedFrom` is that time, where the step does not last it.
  */
 case class GmosNodAndShuffleFields(
   nodAndShuffle:            Aligner[GmosNodAndShuffleOption, GmosNodAndShuffleConfigInput],
   linkedTimes:              Option[View[GmosNodAndShuffleOption]],
+  adjustedFrom:             Option[TimeSpan],
   presets:                  NonEmptyList[GmosNodAndShufflePreset],
   disabled:                 Boolean,
   showCustomization:        Boolean,
@@ -226,7 +228,12 @@ object GmosNodAndShuffleFields
             ^.id := "nod-and-shuffle-step",
             ExploreStyles.FormValue,
             s"${seconds(option.stepTime)} s (2 × ${seconds(option.timePerPosition)} s × ${option.shuffleCycles})"
-          )
+          ),
+          props.adjustedFrom.map: asked =>
+            React.Fragment(
+              <.span,
+              <.label(ExploreStyles.FormValue, s"(Adjusted from ${seconds(asked)} s)")
+            )
         )
       )
     )
