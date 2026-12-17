@@ -114,21 +114,24 @@ class TcsNorthControllerEpics[F[_]: {Async, Parallel, Logger}](
   override def altairUnpark: F[ApplyCommandResult] = altairController.unpark
 
   /**
-   * The guide state with the state of Altair. If Altair cannot be read, the rest of the guide state
-   * is still given, and it has no Altair state.
+   * The guide state with the state of Altair, which is read only if the observation uses Altair. If
+   * it cannot be read, the rest of the guide state is still given, and it has no Altair state.
    */
   override def getGuideState: F[GuideState] =
     for {
-      g <- super.getGuideState
-      a <- altairController.guideState.attempt.flatMap {
-             case Right(s) => s.some.pure[F]
-             case Left(e)  =>
-               Logger[F].debug(e)("Cannot read the Altair state").as(none)
-           }
+      g <- readGuideState
+      a <- altairController.guideState.handleErrorWith(e =>
+             Logger[F].warn(e)("Cannot read the Altair state").as(none)
+           )
     } yield g.copy(altair = a)
 
-  override def altairDisableGuide: F[ApplyCommandResult] =
-    altairController.disableGuide.as(ApplyCommandResult.Completed)
+  /**
+   * As in TCC, where `AO disable` is the only way to stop guiding, disabling the guide also opens
+   * the AO loop and flattens the mirror, after the M1 and M2 guide (the outer loop) is off. That
+   * includes the slew, the target swap and the target restore, which disable the guide too.
+   */
+  override def disableGuide: F[ApplyCommandResult] =
+    super.disableGuide <* altairController.disableGuide
 
   override protected def defaultLightSource(config: TcsConfig): LightSource =
     config.altair.fold(LightSource.Sky)(_ => LightSource.AO)
@@ -139,7 +142,7 @@ class TcsNorthControllerEpics[F[_]: {Async, Parallel, Logger}](
   override protected def restoreTargetFilter: F[Unit] = altairController.restoreTargetFilter
 
   override protected def enableAltairGuide(altair: AltairGuideConfig): F[Unit] =
-    altairController.enableGuide(altair, stopAllWfs.void *> disableGuide.void)
+    altairController.enableGuide(altair, stopAllWfs.void *> super.disableGuide.void)
 
   override protected def startAltairLgsCorrections(altair: AltairGuideConfig): F[Unit] =
     altairController.startLgsCorrections(altair)

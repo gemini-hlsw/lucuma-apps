@@ -116,10 +116,12 @@ trait AltairController[F[_]] {
   def disableGuide: F[Unit]
 
   /**
-   * The state of Altair that TCC shows in its guide picture and in its Altair panel. It fails if
-   * Altair cannot be read.
+   * The state of Altair that TCC shows in its guide picture and in its Altair panel. It is `None`,
+   * without reading Altair, if the observation does not use it, which is when it was not configured
+   * since Navigate started or it was configured without Altair. It fails if Altair is used and
+   * cannot be read. SFO is only read with the laser, and if that fails it is taken as off.
    */
-  def guideState: F[AltairGuideState]
+  def guideState: F[Option[AltairGuideState]]
 
   /**
    * The Altair part of enabling the guide that has to be done after the M1 and M2 guide (the outer
@@ -478,18 +480,51 @@ object AltairController {
               modeParameters
             }
 
-          override def guideState: F[AltairGuideState] = (
-            sys.status.aoLoopRunning,
-            sys.status.aoLoopSettled,
-            sys.status.usingLaserWfs,
-            sys.status.strapOn,
-            sys.status.sfoOn,
-            sys.status.strapLoopClosed,
-            sys.status.sfoLoopClosed,
-            sys.status.oiBlend,
-            sys.status.lgsP1Source,
-            sys.status.lgsOiSource
-          ).mapN(AltairGuideState.apply).verifiedRun(ConnectionTimeout)
+          override def guideState: F[Option[AltairGuideState]] =
+            modeRef.get.flatMap(_.traverse(_ => readGuideState))
+
+          private val readGuideState: F[AltairGuideState] =
+            (
+              sys.status.aoLoopRunning,
+              sys.status.aoLoopSettled,
+              sys.status.usingLaserWfs,
+              sys.status.strapOn,
+              sys.status.strapLoopClosed,
+              sys.status.sfoLoopClosed,
+              sys.status.oiBlend,
+              sys.status.lgsP1Source,
+              sys.status.lgsOiSource
+            ).mapN { (loop, settled, laser, strap, strapLoop, sfoLoop, oi, p1, loi) =>
+              (
+                laser,
+                (sfo: Boolean) =>
+                  AltairGuideState(loop,
+                                   settled,
+                                   laser,
+                                   strap,
+                                   sfo,
+                                   strapLoop,
+                                   sfoLoop,
+                                   oi,
+                                   p1,
+                                   loi
+                  )
+              )
+            }.verifiedRun(ConnectionTimeout)
+              .flatMap { (laser, state) =>
+                sfoOn(laser).map(state)
+              }
+
+          /** SFO is only used with the laser, and its status is not always reachable */
+          private def sfoOn(laser: Boolean): F[Boolean] =
+            if (laser)
+              sys.status.sfoOn
+                .verifiedRun(ConnectionTimeout)
+                .handleErrorWith(e =>
+                  Logger[F].warn(e)("Cannot read if SFO is integrating, so it is taken as off") *>
+                    false.pure[F]
+                )
+            else false.pure[F]
 
           override def disableGuide: F[Unit] =
             modeRef.get.flatMap {
@@ -595,6 +630,7 @@ object AltairController {
               case AltairMode.Ngs =>
                 // TCC repeats the follow command because "the first attempt often fails"
                 tcsFollow(false) *> waitForProbeToStop *>
+                  tcsFollow(false) *> waitForProbeToStop *>
                   waitForAltairIdle *>
                   tcsPark
               case mode           =>

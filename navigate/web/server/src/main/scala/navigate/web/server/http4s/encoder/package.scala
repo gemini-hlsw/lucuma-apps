@@ -54,19 +54,7 @@ package object encoder {
       "to"   -> s.to.asJson
     )
 
-  given Encoder[AltairGuideState] = s =>
-    Json.obj(
-      "aoLoopClosed"    -> s.aoLoopClosed.asJson,
-      "aoLoopSettled"   -> s.aoLoopSettled.asJson,
-      "laserMode"       -> s.laserMode.asJson,
-      "strapOn"         -> s.strapOn.asJson,
-      "sfoOn"           -> s.sfoOn.asJson,
-      "strapLoopClosed" -> s.strapLoopClosed.asJson,
-      "sfoLoopClosed"   -> s.sfoLoopClosed.asJson,
-      "oiBlend"         -> s.oiBlend.asJson,
-      "lgsP1Source"     -> s.lgsP1Source.asJson,
-      "lgsOiSource"     -> s.lgsOiSource.asJson
-    )
+  given Encoder[AltairGuideState] = Encoder.AsObject.derived
 
   given Encoder[GuideState] = s => {
     val m2fields: List[(String, Json)] = s.m2Guide match {

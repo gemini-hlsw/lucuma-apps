@@ -52,7 +52,8 @@ object TestAltairEpicsSystem {
     ngsNdFilter:     Option[AltairNdFilter],
     lgsNdFilter:     Option[AltairNdFilter],
     commands:        List[String],
-    unreachable:     Boolean
+    unreachable:     Boolean,
+    sfoUnreachable:  Boolean = false
   )
 
   val defaultState: State = State(
@@ -86,7 +87,16 @@ object TestAltairEpicsSystem {
     unreachable = false
   )
 
-  def build[F[_]: MonadThrow](s: Ref[F, State]): AltairEpicsSystem[F] =
+  /**
+   * @param tcs
+   *   if it is given, the AO loop follows the `aoCorrect` command of the TCS, as the real one does:
+   *   it is closed if the last command was `ON`, and opened if it was anything else. Until a
+   *   command is given it is as the state says.
+   */
+  def build[F[_]: MonadThrow](
+    s:   Ref[F, State],
+    tcs: Option[Ref[F, TestTcsEpicsSystem.State]] = none
+  ): AltairEpicsSystem[F] =
     new AltairEpicsSystem[F] {
       private def record[A](
         name: String
@@ -103,6 +113,19 @@ object TestAltairEpicsSystem {
             if (st.unreachable) MonadThrow[F].raiseError[A](new Exception("Altair unreachable"))
             else f(st).pure[F]
           )
+        )
+
+      private def readF[A](f: State => F[A]): VerifiedEpics[F, F, A] =
+        VerifiedEpics.liftF(
+          s.get.flatMap(st =>
+            if (st.unreachable) MonadThrow[F].raiseError[A](new Exception("Altair unreachable"))
+            else f(st)
+          )
+        )
+
+      private def aoLoopRunningNow(st: State): F[Boolean] =
+        tcs.fold(st.aoLoopRunning.pure[F])(
+          _.get.map(_.aoCorrect.value.fold(st.aoLoopRunning)(_ === "ON"))
         )
 
       override val status: AltairEpicsSystem.AltairStatus[F] =
@@ -128,13 +151,17 @@ object TestAltairEpicsSystem {
           override def flattenBusy: VerifiedEpics[F, F, Boolean]             =
             read(_.flattenBusy)
           override def aoLoopRunning: VerifiedEpics[F, F, Boolean]           =
-            read(_.aoLoopRunning)
+            readF(aoLoopRunningNow)
           override def aoLoopSettled: VerifiedEpics[F, F, Boolean]           =
             read(_.aoLoopSettled)
           override def strapOn: VerifiedEpics[F, F, Boolean]                 =
             read(_.strapOn)
           override def sfoOn: VerifiedEpics[F, F, Boolean]                   =
-            read(_.sfoOn)
+            readF(st =>
+              if (st.sfoUnreachable)
+                MonadThrow[F].raiseError[Boolean](new Exception("SFO unreachable"))
+              else st.sfoOn.pure[F]
+            )
           override def strapLoopClosed: VerifiedEpics[F, F, Boolean]         =
             read(_.strapLoopClosed)
           override def sfoLoopClosed: VerifiedEpics[F, F, Boolean]           =

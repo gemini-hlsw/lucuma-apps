@@ -41,7 +41,7 @@ class TcsNorthControllerSimSuite extends CatsEffectSuite {
     }
   }
 
-  test("The last Altair guide state is kept, and the AO loop is opened when disabling") {
+  test("The last Altair guide state is kept, and disabling the guide opens the AO loop") {
     for {
       sim <- TcsNorthControllerSim.build[IO]
       _   <- sim.enableGuide(telescopeGuide,
@@ -53,15 +53,12 @@ class TcsNorthControllerSimSuite extends CatsEffectSuite {
       s2  <- altairState(sim)
       _   <- sim.disableGuide
       s3  <- altairState(sim)
-      _   <- sim.altairDisableGuide
-      s4  <- altairState(sim)
     } yield {
       val closed = AltairGuideState.default
         .copy(aoLoopClosed = true, aoLoopSettled = true, oiBlend = true)
       assertEquals(s1, closed.some)
       assertEquals(s2, closed.some)
-      assertEquals(s3, closed.some)
-      assertEquals(s4, closed.copy(aoLoopClosed = false, aoLoopSettled = false).some)
+      assertEquals(s3, closed.copy(aoLoopClosed = false, aoLoopSettled = false).some)
     }
   }
 

@@ -490,10 +490,6 @@ object NavigateEngine {
           new AltairController.AltairException("Altair is only available at Gemini North")
         )
 
-    // After the M1 and M2 guide is off, the AO loop is opened
-    private def disableAltairGuide: F[Unit] =
-      if (site === Site.GN) services.tcsNorth.altairDisableGuide.void else Async[F].unit
-
     override def altairFollow(enable: Boolean): F[CommandResult] = simpleCommand(
       engine,
       AltairFollow(enable),
@@ -554,7 +550,7 @@ object NavigateEngine {
             .replace(GuideOff)
         )
         .as(
-          services.tcsCommon.disableGuide <* disableAltairGuide
+          services.tcsCommon.disableGuide
         )
     ) <* postTelescopeGuideConfig(GuideConfig.defaultGuideConfig)
 

@@ -50,6 +50,8 @@ import navigate.epics.TestChannel
 import navigate.model.AcMechsState
 import navigate.model.AcWindow
 import navigate.model.AltairConfig
+import navigate.model.AltairGuideConfig
+import navigate.model.AltairGuideMode
 import navigate.model.AltairGuideState
 import navigate.model.AutoparkAowfs
 import navigate.model.AutoparkGems
@@ -1557,6 +1559,53 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     }
   }
 
+  epicsTest("Enabling the guide with Altair restarts the sensors that the Altair setup stopped") {
+    val period = TimeSpan.unsafeFromMicroseconds(5000)
+    val altair = AltairGuideConfig(correct = true, AltairGuideMode.Ngs(false)).some
+
+    for {
+      (st, ctr, altr) <- createControllerWithAltair(Site.GN)
+      _               <- setWfsTrackingState(st.tcs, Focus[State](_.oiwfsTrackingState))
+      _               <- st.tcs.update(_.focus(_.guideStatus).replace(defaultGuideState))
+      // Stopping the sensors reads the state of their circular buffers and their exposure time
+      _               <- st.oiw.update(_.focus(_.integrationTime.value).replace(0.005.some))
+      _               <- List(st.p1, st.p2, st.oiw).traverse_(
+                           _.update(
+                             _.focus(_.circularBufferImageEnabled.value)
+                               .replace("FALSE".some)
+                               .focus(_.circularBufferAoEnabled.value)
+                               .replace("FALSE".some)
+                               .focus(_.circularBufferFgEnabled.value)
+                               .replace("FALSE".some)
+                           )
+                         )
+      _               <- altr.configure(ngsAltair.some)
+      _               <- ctr.oiwfsObserve(period)
+      // Altair stops the sensors, and the readout is what restarts them
+      _               <- st.tcs.update(_.focus(_.oiwfs.observe).replace(WfsObserveChannelState.default))
+      _               <- ctr.enableGuide(guideConfig(TipTiltSource.OIWFS, M1Source.OIWFS), altair)
+      r               <- st.tcs.get
+    } yield {
+      assertEquals(r.aoCorrect.value, "ON".some)
+      assertEquals(r.oiwfs.observe.interval.value.flatMap(_.toDoubleOption),
+                   period.toSeconds.toDouble.some
+      )
+    }
+  }
+
+  epicsTest("Disabling the guide opens the AO loop at GN, wherever it is disabled") {
+    for {
+      (st, ctr, altr) <- createControllerWithAltair(Site.GN)
+      _               <- altr.configure(ngsAltair.some)
+      _               <- st.altair.update(_.copy(aoLoopRunning = true))
+      _               <- ctr.disableGuide
+      r               <- st.tcs.get
+    } yield {
+      assertEquals(r.aoCorrect.value, "OFF".some)
+      assertEquals(r.aoFlatten.value, "1".some)
+    }
+  }
+
   epicsTest("Set guide mode OIWFS to OIWFS") {
     val guideCfg = guideConfig(TipTiltSource.OIWFS, M1Source.OIWFS).copy(
       probeGuide = ProbeGuide(GuideProbe.GmosOIWFS, GuideProbe.GmosOIWFS).some
@@ -1783,23 +1832,24 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
 
   epicsTest("Read guide state with the Altair state at GN") {
     for {
-      (st, ctr) <- createController(Site.GN)
-      d         <- ctr.getGuideState
-      _         <- st.altair.update(
-                     _.copy(
-                       aoLoopRunning = true,
-                       aoLoopSettled = true,
-                       usingLaserWfs = true,
-                       strapOn = true,
-                       sfoOn = false,
-                       strapLoopClosed = true,
-                       sfoLoopClosed = false,
-                       oiBlend = false,
-                       lgsP1Source = true,
-                       lgsOiSource = false
-                     )
-                   )
-      g         <- ctr.getGuideState
+      (st, ctr, altr) <- createControllerWithAltair(Site.GN)
+      _               <- altr.configure(ngsAltair.some)
+      d               <- ctr.getGuideState
+      _               <- st.altair.update(
+                           _.copy(
+                             aoLoopRunning = true,
+                             aoLoopSettled = true,
+                             usingLaserWfs = true,
+                             strapOn = true,
+                             sfoOn = true,
+                             strapLoopClosed = true,
+                             sfoLoopClosed = false,
+                             oiBlend = false,
+                             lgsP1Source = true,
+                             lgsOiSource = false
+                           )
+                         )
+      g               <- ctr.getGuideState
     } yield {
       assertEquals(d.altair, AltairGuideState.default.some)
       assertEquals(
@@ -1809,7 +1859,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
           aoLoopSettled = true,
           laserMode = true,
           strapOn = true,
-          sfoOn = false,
+          sfoOn = true,
           strapLoopClosed = true,
           sfoLoopClosed = false,
           oiBlend = false,
@@ -1817,6 +1867,34 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
           lgsOiSource = false
         ).some
       )
+    }
+  }
+
+  epicsTest("The guide state has no Altair state if the observation does not use Altair") {
+    for {
+      (st, ctr, altr) <- createControllerWithAltair(Site.GN)
+      _               <- st.altair.update(_.copy(aoLoopRunning = true))
+      g1              <- ctr.getGuideState
+      _               <- altr.configure(ngsAltair.some)
+      _               <- altr.configure(none)
+      g2              <- ctr.getGuideState
+    } yield {
+      assertEquals(g1.altair, none)
+      assertEquals(g2.altair, none)
+    }
+  }
+
+  epicsTest("The Altair state is given without SFO if the SFO status cannot be read") {
+    for {
+      (st, ctr, altr) <- createControllerWithAltair(Site.GN)
+      _               <- altr.configure(ngsAltair.some)
+      _               <- st.altair.update(_.copy(sfoUnreachable = true, sfoOn = true))
+      ngs             <- ctr.getGuideState
+      _               <- st.altair.update(_.copy(usingLaserWfs = true))
+      laser           <- ctr.getGuideState
+    } yield {
+      assertEquals(ngs.altair, AltairGuideState.default.some)
+      assertEquals(laser.altair, AltairGuideState.default.copy(laserMode = true).some)
     }
   }
 
@@ -1910,10 +1988,11 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
 
   epicsTest("An unreachable Altair does not prevent reading the telescope and guide states") {
     for {
-      (st, ctr) <- createController(Site.GN)
-      _         <- st.altair.update(_.copy(unreachable = true))
-      t         <- ctr.getTelescopeState
-      g         <- ctr.getGuideState
+      (st, ctr, altr) <- createControllerWithAltair(Site.GN)
+      _               <- altr.configure(ngsAltair.some)
+      _               <- st.altair.update(_.copy(unreachable = true))
+      t               <- ctr.getTelescopeState
+      g               <- ctr.getGuideState
     } yield {
       assertEquals(t.altair, MechSystemState(Parked, NotFollowing))
       assertEquals(g.altair, none)
@@ -4174,6 +4253,15 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
   def createController(site: Site = Site.GS)(using
     Dispatcher[IO]
   ): IO[(StateRefs[IO], TcsBaseControllerEpics[IO])] =
+    createControllerWithAltair(site).map((refs, ctr, _) => (refs, ctr))
+
+  /**
+   * The controller, and the Altair controller that the controller of GN uses, so the tests can
+   * configure Altair
+   */
+  def createControllerWithAltair(site: Site = Site.GS)(using
+    Dispatcher[IO]
+  ): IO[(StateRefs[IO], TcsBaseControllerEpics[IO], AltairController[IO])] =
     for {
       tcs  <- Ref.of[IO, TestTcsEpicsSystem.State](
                 TestTcsEpicsSystem.defaultState
@@ -4198,7 +4286,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
               )
       ecs  <- Ref.of[IO, TestEcsEpicsSystem.State](TestEcsEpicsSystem.defaultState)
       ao   <- Ref.of[IO, TestAltairEpicsSystem.State](TestAltairEpicsSystem.defaultState)
-      altr <- AltairController.fromEpics[IO](TestAltairEpicsSystem.build(ao),
+      altr <- AltairController.fromEpics[IO](TestAltairEpicsSystem.build(ao, tcs.some),
                                              TestTcsEpicsSystem.build(tcs),
                                              TestScsEpicsSystem.build(scs),
                                              DefaultTimeout
@@ -4206,7 +4294,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
     } yield {
       val oiSys = TestOiwfsEpicsSystem.build(oiw, oi)
 
-      (
+      val result = (
         StateRefs(tcs, p1, p2, oiw, gmoi, f2oi, oi, mcs, scs, crcs, ags, ac, ecs, ao),
         (site === Site.GS).fold(
           new TcsSouthControllerEpics[IO](
@@ -4232,7 +4320,7 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
           new TcsNorthControllerEpics[IO](
             EpicsSystemsNorth(
               oiSys,
-              TestAltairEpicsSystem.build(ao),
+              TestAltairEpicsSystem.build(ao, tcs.some),
               BaseEpicsSystems(
                 TestTcsEpicsSystem.build(tcs),
                 TestWfsEpicsSystem.build("PWFS1", p1),
@@ -4252,6 +4340,8 @@ class TcsBaseControllerEpicsSuite extends CatsEffectSuite {
           )
         )
       )
+
+      (result._1, result._2, altr)
     }
 
   def normalizeAnglePosDegree(a: Double): Double =

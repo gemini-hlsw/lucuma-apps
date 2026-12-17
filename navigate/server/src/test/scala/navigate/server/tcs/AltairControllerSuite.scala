@@ -5,7 +5,6 @@ package navigate.server.tcs
 
 import cats.effect.IO
 import cats.effect.Ref
-import cats.effect.Resource
 import cats.effect.std.Dispatcher
 import cats.effect.testkit.TestControl
 import cats.syntax.all.*
@@ -44,19 +43,6 @@ class AltairControllerSuite extends CatsEffectSuite {
   )(using munit.Location): Unit =
     altairScsTest(name, mirrorLoop)((ctrl, tcs, ao, _) => body(ctrl, tcs, ao))
 
-  /**
-   * Altair closes its loop when the TCS applies the `aoCorrect` command, and opens it when the
-   * state is off, which takes a little while. Without this, the loop never changes.
-   */
-  private def aoLoopFollowsCorrect(
-    tcs: Ref[IO, TestTcsEpicsSystem.State],
-    ao:  Ref[IO, TestAltairEpicsSystem.State]
-  ): IO[Nothing] =
-    (IO.sleep(300.milliseconds) *>
-      tcs.get.flatMap(s =>
-        s.aoCorrect.value.traverse_(c => ao.update(_.copy(aoLoopRunning = c === "ON")))
-      )).foreverM
-
   private def altairScsTest(name: String, mirrorLoop: Boolean = true)(
     body: (
       AltairController[IO],
@@ -73,13 +59,13 @@ class AltairControllerSuite extends CatsEffectSuite {
             tcs  <- Ref.of[IO, TestTcsEpicsSystem.State](TestTcsEpicsSystem.defaultState)
             ao   <- Ref.of[IO, TestAltairEpicsSystem.State](TestAltairEpicsSystem.defaultState)
             scs  <- Ref.of[IO, TestScsEpicsSystem.State](TestScsEpicsSystem.defaultState)
-            ctrl <- AltairController.fromEpics[IO](TestAltairEpicsSystem.build(ao),
-                                                   TestTcsEpicsSystem.build(tcs),
-                                                   TestScsEpicsSystem.build(scs),
-                                                   5.seconds
+            ctrl <- AltairController.fromEpics[IO](
+                      TestAltairEpicsSystem.build(ao, tcs.some.filter(_ => mirrorLoop)),
+                      TestTcsEpicsSystem.build(tcs),
+                      TestScsEpicsSystem.build(scs),
+                      5.seconds
                     )
-            _    <- (if (mirrorLoop) aoLoopFollowsCorrect(tcs, ao).background else Resource.unit[IO])
-                      .surround(body(ctrl, tcs, ao, scs))
+            _    <- body(ctrl, tcs, ao, scs)
           } yield ()
         }
       )
@@ -273,7 +259,7 @@ class AltairControllerSuite extends CatsEffectSuite {
     AltairGuideConfig(false, AltairGuideMode.Ngs(false))
 
   altairTest("Enabling the guide in NGS stops the guiding, flattens and closes the loop") {
-    (ctrl, tcs, ao) =>
+    (ctrl, tcs, _) =>
       for {
         _       <- ctrl.configure(config(AltairMode.Ngs).some)
         _       <- tcs.update(_.copy(aoFlatten = TestChannel.State.default))
@@ -282,7 +268,6 @@ class AltairControllerSuite extends CatsEffectSuite {
         _       <- ctrl.enableGuide(ngsGuide, stop)
         stopped <- seen.get
         st      <- tcs.get
-        as      <- ao.get
       } yield {
         // The guiding was stopped before the mirror was flattened and the loop closed
         assertEquals(stopped, List((none[String], none[String])))
@@ -290,7 +275,6 @@ class AltairControllerSuite extends CatsEffectSuite {
         assertEquals(st.aoCorrect.value, "ON".some)
         assertEquals(st.aoCorrectMatrix.value, "0".some)
         assertEquals(st.aoCorrectGains.value, "0".some)
-        assert(as.aoLoopRunning)
       }
   }
 
@@ -319,12 +303,10 @@ class AltairControllerSuite extends CatsEffectSuite {
         _    <- ctrl.enableGuide(ngsGuideOff, seen.update(_ + 1))
         n    <- seen.get
         s    <- tcs.get
-        as   <- ao.get
       } yield {
         assertEquals(n, 0)
         assertEquals(s.aoCorrect.value, "OFF".some)
         assertEquals(s.aoFlatten.value, "1".some)
-        assert(!as.aoLoopRunning)
       }
   }
 
@@ -368,6 +350,7 @@ class AltairControllerSuite extends CatsEffectSuite {
       ).traverse_ { (magnitude, expected) =>
         for {
           _ <- ao.update(_.copy(aoLoopRunning = false))
+          _ <- tcs.update(_.copy(aoCorrect = TestChannel.State.default))
           _ <- ctrl.configure(config(AltairMode.Ngs).copy(guideStarMagnitude = magnitude).some)
           _ <- ctrl.enableGuide(ngsGuide, IO.unit)
           s <- tcs.get
@@ -421,16 +404,14 @@ class AltairControllerSuite extends CatsEffectSuite {
   altairTest("Disabling the guide opens the loop in NGS and flattens the mirror") {
     (ctrl, tcs, ao) =>
       for {
-        _  <- ctrl.configure(config(AltairMode.Ngs).some)
-        _  <- ao.update(_.copy(aoLoopRunning = true))
-        _  <- tcs.update(_.copy(aoFlatten = TestChannel.State.default))
-        _  <- ctrl.disableGuide
-        s  <- tcs.get
-        as <- ao.get
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        _ <- ao.update(_.copy(aoLoopRunning = true))
+        _ <- tcs.update(_.copy(aoFlatten = TestChannel.State.default))
+        _ <- ctrl.disableGuide
+        s <- tcs.get
       } yield {
         assertEquals(s.aoCorrect.value, "OFF".some)
         assertEquals(s.aoFlatten.value, "1".some)
-        assert(!as.aoLoopRunning)
       }
   }
 

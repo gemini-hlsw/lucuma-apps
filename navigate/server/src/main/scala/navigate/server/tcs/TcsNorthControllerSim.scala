@@ -86,12 +86,12 @@ class TcsNorthControllerSim[F[_]: Async](stateRef: SignallingRef[F, TcsSimState]
     super.enableGuide(config, altair) <*
       altair.traverse_(a => stateRef.update(TcsSimState.altair.replace(altairGuideState(a))))
 
-  override def altairDisableGuide: F[ApplyCommandResult] =
-    stateRef
-      .update(
+  /** Disabling the guide also opens the AO loop, as the real controller does */
+  override def disableGuide: F[ApplyCommandResult] =
+    super.disableGuide <*
+      stateRef.update(
         TcsSimState.altair.modify(_.copy(aoLoopClosed = false, aoLoopSettled = false))
       )
-      .as(ApplyCommandResult.Completed)
 
   override def getGuideState: F[GuideState] =
     (super.getGuideState, stateRef.get.map(_.altair)).mapN((g, a) => g.copy(altair = a.some))
