@@ -29,7 +29,7 @@ object Versions {
   val http4sOtel4s           = "0.20.1"
   val http4sScalaXml         = "0.24.1"
   val javaTimeJs             = "2.11.0"
-  val jwt                    = "12.0.0"
+  val jwt                    = "12.0.1"
   val kittens                = "3.5.0"
   val log4Cats               = "2.8.0"
   val log4CatsLogLevel       = "0.3.1"
