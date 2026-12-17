@@ -42,6 +42,7 @@ import lucuma.core.model.ExposureTimeMode
 import lucuma.core.model.PosAngleConstraint
 import lucuma.core.model.TimingWindow
 import lucuma.core.model.Tracking
+import lucuma.core.model.group.GroupConstraints
 import lucuma.itc.AltairParameters
 import lucuma.itc.ItcCcd
 import lucuma.itc.client.GraphResult
@@ -84,6 +85,7 @@ object reusability:
   given Reusability[ScorpioBlockTimeline.Step] = Reusability.byEq
   given Reusability[BandedProgramTime]         = Reusability.byEq
   given Reusability[Group]                     = Reusability.byEq
+  given Reusability[GroupConstraints]          = Reusability.byEq
   given Reusability[GroupWarning]              = Reusability.byEq
   given Reusability[BlindOffset]               = Reusability.byEq
   given [V: Eq]: Reusability[Perishable[V]]    = Reusability.byEq

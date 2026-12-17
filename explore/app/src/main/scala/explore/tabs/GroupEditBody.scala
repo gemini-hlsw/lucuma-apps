@@ -9,8 +9,6 @@ import cats.syntax.all.*
 import clue.data.syntax.*
 import crystal.react.hooks.*
 import eu.timepit.refined.cats.given
-import eu.timepit.refined.numeric.NonNegative
-import eu.timepit.refined.types.numeric.NonNegShort
 import eu.timepit.refined.types.numeric.PosShort
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.Icons
@@ -21,10 +19,12 @@ import explore.model.Group
 import explore.model.ProgramTimeRange
 import explore.model.enums.GroupWarning
 import explore.model.inputCodecs
+import explore.model.reusability.given
 import explore.services.OdbApi
 import explore.syntax.ui.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.core.model.group.GroupConstraints
 import lucuma.core.optics.syntax.lens.*
 import lucuma.core.util.CalculatedValue
 import lucuma.core.util.Display
@@ -34,7 +34,10 @@ import lucuma.react.*
 import lucuma.react.common.*
 import lucuma.react.primereact.*
 import lucuma.refined.*
+import lucuma.schemas.ObservationDB.Types.AndGroupConstraintsInput
+import lucuma.schemas.ObservationDB.Types.GroupConstraintsInput
 import lucuma.schemas.ObservationDB.Types.GroupPropertiesInput
+import lucuma.schemas.ObservationDB.Types.OrGroupConstraintsInput
 import lucuma.schemas.odb.input.*
 import lucuma.ui.components.TimeSpanView
 import lucuma.ui.format.TimeSpanFormatter.HoursMinutesAbbreviation
@@ -65,27 +68,58 @@ object GroupEditBody
 
       given Display[GroupEditType] = Display.byShortName(_.tag)
 
+      // sc-7398 A new AND group has zero delays (immediate execution), as `createGroup` sets.
+      val DefaultAnd: GroupConstraints.And =
+        GroupConstraints.And.Default.copy(
+          minimumInterval = TimeSpan.Zero.some,
+          maximumInterval = TimeSpan.Zero.some
+        )
+
+      val DefaultOr: GroupConstraints.Or = GroupConstraints.Or(PosShort.unsafeFrom(1))
+
+      // Total lenses onto each kind's constraints. The AND form is shown only for an AND group, and
+      // the OR form only for an OR group, so the fallbacks are only seen if the group changes kind
+      // under an edit (an undo, or another user's change). Setting one then converts the group, as
+      // the ODB does when given constraints of the other kind.
+      val andLens: Lens[Group, GroupConstraints.And] =
+        Lens[Group, GroupConstraints.And](_.andConstraints.getOrElse(GroupConstraints.And.Default))(
+          a => Group.constraints.replace(a)
+        )
+
+      val orLens: Lens[Group, GroupConstraints.Or] =
+        Lens[Group, GroupConstraints.Or](g =>
+          GroupConstraints.or.getOption(g.constraints).getOrElse(DefaultOr)
+        )(o => Group.constraints.replace(o))
+
       val intervalsLens: Lens[Group, (Option[TimeSpan], Option[TimeSpan])] =
-        Group.minimumInterval.disjointZip(Group.maximumInterval)
+        andLens.andThen(
+          GroupConstraints.And.minimumInterval.disjointZip(GroupConstraints.And.maximumInterval)
+        )
 
       val sameNightAndMaxIntervalLens: Lens[Group, (Boolean, Option[TimeSpan])] =
-        Group.sameNight.disjointZip(Group.maximumInterval)
+        andLens.andThen(
+          GroupConstraints.And.sameNight.disjointZip(GroupConstraints.And.maximumInterval)
+        )
 
       // sameNight is mutually exclusive with maximumInterval and the observations per night limits.
       val sameNightAndExclusivesLens
         : Lens[Group, (Boolean, Option[TimeSpan], Option[PosShort], Option[PosShort])] =
-        (Group.sameNight,
-         Group.maximumInterval,
-         Group.minimumObservationsPerNight,
-         Group.maximumObservationsPerNight
-        ).disjointZip
+        andLens.andThen(
+          (GroupConstraints.And.sameNight,
+           GroupConstraints.And.maximumInterval,
+           GroupConstraints.And.minimumObservationsPerNight,
+           GroupConstraints.And.maximumObservationsPerNight
+          ).disjointZip
+        )
 
       val obsPerNightLens: Lens[Group, (Option[PosShort], Option[PosShort])] =
-        Group.minimumObservationsPerNight.disjointZip(Group.maximumObservationsPerNight)
+        andLens.andThen(
+          GroupConstraints.And.minimumObservationsPerNight
+            .disjointZip(GroupConstraints.And.maximumObservationsPerNight)
+        )
 
-      val minRequiredAndIntervalsLens
-        : Lens[Group, (Option[NonNegShort], Option[TimeSpan], Option[TimeSpan])] =
-        (Group.minimumRequired, Group.minimumInterval, Group.maximumInterval).disjointZip
+      def andProps(input: AndGroupConstraintsInput): GroupPropertiesInput =
+        GroupPropertiesInput(constraints = GroupConstraintsInput.And(input).assign)
 
       def isIntervalError(min: Option[TimeSpan], max: TimeSpan, useMax: Boolean): Boolean =
         // If either is unset, the API is fine with it
@@ -109,16 +143,27 @@ object GroupEditBody
         props.group
           .undoableView(lens, a => odbApi.updateGroup(group.get.id, prop(a)))
 
+      val group0 = props.group.get
+
       for
         ctx            <- useGivenContext(AppContext)
         editType       <- useStateView:
-                            if props.group.get.isAnd then GroupEditType.And else GroupEditType.Or
-        minIntervalV   <- useStateView(props.group.get.minimumInterval)
-        maxIntervalV   <- useStateView(props.group.get.maximumInterval.orEmpty)
-        useMaxInterval <- useStateView(props.group.get.maximumInterval.isDefined)
-        _              <- useEffectWithDeps(props.group.get.minimumInterval): ots =>
+                            if group0.isAnd then GroupEditType.And else GroupEditType.Or
+        _              <- useEffectWithDeps(props.group.get.isAnd): isAnd =>
+                            editType.set(if isAnd then GroupEditType.And else GroupEditType.Or)
+        // The last constraints of each kind, so that switching kinds and back restores them: the
+        // ODB drops the old kind's settings when a group changes kind.
+        lastAnd        <- useStateView(group0.andConstraints.getOrElse(DefaultAnd))
+        lastOr         <-
+          useStateView(GroupConstraints.or.getOption(group0.constraints).getOrElse(DefaultOr))
+        _              <- useEffectWithDeps(props.group.get.constraints):
+                            _.fold(lastAnd.set, lastOr.set)
+        minIntervalV   <- useStateView(group0.andConstraints.flatMap(_.minimumInterval))
+        maxIntervalV   <- useStateView(group0.andConstraints.flatMap(_.maximumInterval).orEmpty)
+        useMaxInterval <- useStateView(group0.andConstraints.flatMap(_.maximumInterval).isDefined)
+        _              <- useEffectWithDeps(props.group.get.andConstraints.flatMap(_.minimumInterval)): ots =>
                             minIntervalV.set(ots)
-        _              <- useEffectWithDeps(props.group.get.maximumInterval): ots =>
+        _              <- useEffectWithDeps(props.group.get.andConstraints.flatMap(_.maximumInterval)): ots =>
                             ots.fold(useMaxInterval.set(false))(ts =>
                               maxIntervalV.set(ts) >> useMaxInterval.set(true)
                             )
@@ -126,47 +171,57 @@ object GroupEditBody
         _                <-
           useEffectWithDeps((minIntervalV.get, maxIntervalV.get, useMaxInterval.get)):
             (min, max, useMax) =>
-              val optMax = if useMax then max.some else none
+              val group                = props.group.get
+              val optMax               = if useMax then max.some else none
+              val (groupMin, groupMax) = intervalsLens.get(group)
               if (
-                !isIntervalError(min, max, useMax) &&
-                (props.group.get.minimumInterval =!= min || props.group.get.maximumInterval =!= optMax)
+                group.isAnd && !isIntervalError(min, max, useMax) &&
+                (groupMin =!= min || groupMax =!= optMax)
               )
                 groupModViewBase(
                   props.group,
                   intervalsLens,
                   (n, x) =>
-                    GroupPropertiesInput(
-                      minimumInterval = n.map(_.toInput).orUnassign,
-                      maximumInterval = x.map(_.toInput).orUnassign
+                    andProps(
+                      AndGroupConstraintsInput(
+                        minimumInterval = n.map(_.toInput).orUnassign,
+                        maximumInterval = x.map(_.toInput).orUnassign
+                      )
                     ),
                   ctx.odbApi
                 ).set((min, optMax))
               else Callback.empty
-        nameDisplay      <- useState(props.group.get.name)
+        nameDisplay      <- useState(group0.name)
         intervalError    <-
           useMemo((minIntervalV.get, maxIntervalV.get, useMaxInterval.get)): (min, max, useMax) =>
             Option.when(isIntervalError(min, max, useMax))(intervalErrorString).orUndefined
-        minPerNightV     <- useStateView(props.group.get.minimumObservationsPerNight)
-        maxPerNightV     <- useStateView(props.group.get.maximumObservationsPerNight)
-        _                <- useEffectWithDeps(props.group.get.minimumObservationsPerNight):
-                              minPerNightV.set
-        _                <- useEffectWithDeps(props.group.get.maximumObservationsPerNight):
-                              maxPerNightV.set
+        minPerNightV     <-
+          useStateView(group0.andConstraints.flatMap(_.minimumObservationsPerNight))
+        maxPerNightV     <-
+          useStateView(group0.andConstraints.flatMap(_.maximumObservationsPerNight))
+        _                <-
+          useEffectWithDeps(props.group.get.andConstraints.flatMap(_.minimumObservationsPerNight)):
+            minPerNightV.set
+        _                <-
+          useEffectWithDeps(props.group.get.andConstraints.flatMap(_.maximumObservationsPerNight)):
+            maxPerNightV.set
         // Both limits are sent together so the ODB never sees them out of order.
         _                <-
           useEffectWithDeps((minPerNightV.get, maxPerNightV.get)): (min, max) =>
+            val group = props.group.get
             if (
-              !isObsPerNightError(min, max) &&
-              (props.group.get.minimumObservationsPerNight =!= min ||
-                props.group.get.maximumObservationsPerNight =!= max)
+              group.isAnd && !isObsPerNightError(min, max) &&
+              obsPerNightLens.get(group) =!= ((min, max))
             )
               groupModViewBase(
                 props.group,
                 obsPerNightLens,
                 (n, x) =>
-                  GroupPropertiesInput(
-                    minimumObservationsPerNight = n.orUnassign,
-                    maximumObservationsPerNight = x.orUnassign
+                  andProps(
+                    AndGroupConstraintsInput(
+                      minimumObservationsPerNight = n.orUnassign,
+                      maximumObservationsPerNight = x.orUnassign
+                    )
                   ),
                 ctx.odbApi
               ).set((min, max))
@@ -177,6 +232,7 @@ object GroupEditBody
       yield
         val group = props.group.get
         val isAnd = group.isAnd
+        val andC  = andLens.get(group)
 
         val isDisabled: Boolean = props.readonly
 
@@ -184,25 +240,37 @@ object GroupEditBody
           groupModViewBase(props.group, lens, prop, ctx.odbApi)
 
         val minRequiredV = groupModView(
-          Group.minimumRequired,
-          m => GroupPropertiesInput(minimumRequired = m.orUnassign)
+          orLens.andThen(GroupConstraints.Or.minimumRequired),
+          m =>
+            GroupPropertiesInput(constraints =
+              GroupConstraintsInput.Or(OrGroupConstraintsInput(m)).assign
+            )
         )
         val nameV        = groupModView(
           Group.name,
           n => GroupPropertiesInput(name = n.orUnassign)
         )
         val orderedV     =
-          groupModView(Group.ordered, o => GroupPropertiesInput(ordered = o.assign))
+          groupModView(
+            andLens.andThen(GroupConstraints.And.ordered),
+            o => andProps(AndGroupConstraintsInput(ordered = o.assign))
+          )
 
         val sameNightV =
-          groupModView(Group.sameNight, sn => GroupPropertiesInput(sameNight = sn.assign))
+          groupModView(
+            andLens.andThen(GroupConstraints.And.sameNight),
+            sn => andProps(AndGroupConstraintsInput(sameNight = sn.assign))
+          )
 
         val sameNightAndMaxIntervalV =
           groupModView(
             sameNightAndMaxIntervalLens,
             (sn, mi) =>
-              GroupPropertiesInput(sameNight = sn.assign,
-                                   maximumInterval = mi.map(_.toInput).orUnassign
+              andProps(
+                AndGroupConstraintsInput(
+                  sameNight = sn.assign,
+                  maximumInterval = mi.map(_.toInput).orUnassign
+                )
               )
           )
 
@@ -210,36 +278,42 @@ object GroupEditBody
           groupModView(
             sameNightAndExclusivesLens,
             (sn, mi, minN, maxN) =>
-              GroupPropertiesInput(
-                sameNight = sn.assign,
-                maximumInterval = mi.map(_.toInput).orUnassign,
-                minimumObservationsPerNight = minN.orUnassign,
-                maximumObservationsPerNight = maxN.orUnassign
+              andProps(
+                AndGroupConstraintsInput(
+                  sameNight = sn.assign,
+                  maximumInterval = mi.map(_.toInput).orUnassign,
+                  minimumObservationsPerNight = minN.orUnassign,
+                  maximumObservationsPerNight = maxN.orUnassign
+                )
               )
           )
 
-        val minRequiredAndIntervalsV =
+        // Every field of the new kind is sent, so that switching kinds (and undoing a switch)
+        // restores them all.
+        val constraintsV =
           groupModView(
-            minRequiredAndIntervalsLens,
-            (r, n, x) =>
-              GroupPropertiesInput(minimumRequired = r.orUnassign,
-                                   minimumInterval = n.map(_.toInput).orUnassign,
-                                   maximumInterval = x.map(_.toInput).orUnassign
-              )
+            Group.constraints,
+            c => GroupPropertiesInput(constraints = c.toInput.assign)
           )
 
-        // sc-7398 When switching to And, default the maximumInterval to zero (immediate execution).
-        // But, if there is a minimumInterval set, it can be no less than the minimumInterval.
-        // Also when switching to AND, if there isn't already a minimumInterval, set it to zero
-        // instead of null.
-        // sc-7039 sameNight and maximumInterval are mutually exclusive, so when switching to AND
-        // with sameNight enabled we must leave maximumInterval as null.
+        // Switching kinds restores the last constraints of the new kind, adjusted for what may
+        // have changed meanwhile: elements may have left an OR group, subgroups (which can't have
+        // per-night limits) may have been added, and sameNight excludes maximumInterval.
         def setForEditType(t: GroupEditType): Callback =
           if t === GroupEditType.And then
-            val newMin = minIntervalV.get.orEmpty
-            val newMax = Option.unless(group.sameNight)(newMin.max(maxIntervalV.get))
-            minRequiredAndIntervalsV.set(none, newMin.some, newMax)
-          else minRequiredV.set(NonNegShort.from(1).toOption)
+            val restored   = lastAnd.get
+            val perNightOk =
+              if props.hasSubgroups then
+                restored
+                  .copy(minimumObservationsPerNight = none, maximumObservationsPerNight = none)
+              else restored
+            val newAnd     =
+              if perNightOk.sameNight then perNightOk.copy(maximumInterval = none)
+              else perNightOk
+            constraintsV.set(newAnd)
+          else
+            val n = lastOr.get.minimumRequired.value.toInt.min(props.elementsLength).max(1)
+            constraintsV.set(GroupConstraints.Or(PosShort.unsafeFrom(n.toShort)))
 
         val changeGroupTypeButtons =
           <.div(ExploreStyles.GroupChangeButtons)(
@@ -294,20 +368,16 @@ object GroupEditBody
           InputNumber(
             "minRequiredInput",
             placeholder = "1",
-            value = minRequiredV.get.fold(js.undefined)(_.value),
+            value = minRequiredV.get.value,
             // An empty group has nothing to choose from, so there's nothing to edit.
             disabled = isDisabled || props.elementsLength === 0,
             min = 1,
             max = props.elementsLength,
-            size = minRequiredV.get.fold(js.undefined)(_.toString.length),
+            size = minRequiredV.get.value.toString.length,
             onValueChange = e =>
-              // Clamp to [1, elementsLength]. Note that clearing the input must not result in an
-              // unset minimumRequired, which would turn the group into an AND group.
-              val newMin = e.valueOption
-                .map(v => v.toInt.min(props.elementsLength).max(1))
-                .orElse(1.some)
-                .flatMap(v => NonNegShort.from(v.toShort).toOption)
-              minRequiredV.set(newMin)
+              // Clamp to [1, elementsLength]. Clearing the input sets it to 1.
+              val newMin = e.valueOption.fold(1)(v => v.toInt.min(props.elementsLength).max(1))
+              PosShort.from(newMin.toShort).toOption.foldMap(minRequiredV.set)
           ),
           s" of ${props.elementsLength} observations/subgroups"
         )
@@ -326,7 +396,7 @@ object GroupEditBody
               LucumaPrimeStyles.CheckboxWithLabel,
               Checkbox(
                 id = "same-night-check",
-                checked = group.sameNight,
+                checked = andC.sameNight,
                 onChange = sn =>
                   if sn then
                     sameNightAndExclusivesV.set((true, none, none, none)) >>
@@ -361,7 +431,7 @@ object GroupEditBody
             id = "useMaxDelay",
             checked = useMaxInterval.get,
             onChange = useMax =>
-              if useMax && group.sameNight then
+              if useMax && andC.sameNight then
                 sameNightAndMaxIntervalV.set((false, maxIntervalV.get.some))
               else useMaxInterval.set(useMax),
             disabled = isDisabled
@@ -396,7 +466,7 @@ object GroupEditBody
               tooltip = obsPerNightTooltip,
               tooltipOptions = DefaultTooltipOptions
             )
-          ).unless(group.sameNight)
+          ).unless(andC.sameNight)
         )
 
         val plannedTime =
@@ -474,9 +544,9 @@ object GroupEditTitle
                     .format(timeEstimateRange.minimum.value)} min"
             <.span(s", $str", ExploreStyles.GroupEditTitleTimes, cvter.staleClass)
         val andOrStr: VdomNode =
-          if group.isAnd then if group.ordered then "Ordered" else "Any order"
-          else
-            s"Choose ${group.minimumRequired.getOrElse(1.refined[NonNegative])} of ${elementsLength}"
+          if group.isAnd then
+            if group.andConstraints.exists(_.ordered) then "Ordered" else "Any order"
+          else s"Choose ${group.minimumRequired.fold(1)(_.value.toInt)} of ${elementsLength}"
 
         <.span(
           ExploreStyles.GroupEditHelpIcon,

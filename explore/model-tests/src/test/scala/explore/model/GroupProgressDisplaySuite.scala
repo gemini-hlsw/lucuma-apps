@@ -21,6 +21,7 @@ import lucuma.core.model.ObservingNight
 import lucuma.core.model.User
 import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupConstraintWaiver
+import lucuma.core.model.group.GroupConstraints
 import lucuma.core.model.group.GroupProgress
 import lucuma.core.model.group.GroupWindow
 import lucuma.core.syntax.display.*
@@ -224,14 +225,7 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
     Group(
       Group.Id.fromLong(2L).get,
       none,
-      none,
-      none,
-      none,
-      false,
-      false,
-      false,
-      none,
-      none,
+      GroupConstraints.Default,
       false,
       Nil,
       GroupId.some,

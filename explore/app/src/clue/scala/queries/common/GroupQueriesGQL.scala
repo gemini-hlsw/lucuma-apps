@@ -19,16 +19,24 @@ object GroupQueriesGQL:
       {
         id
         name
-        minimumRequired
-        ordered
-        sameNight
-        minimumObservationsPerNight
-        maximumObservationsPerNight
+        constraints {
+          __typename
+          type
+          ... on AndGroupConstraints {
+            ordered
+            minimumInterval $TimeSpanSubquery
+            maximumInterval $TimeSpanSubquery
+            strictIntervals
+            sameNight
+            minimumObservationsPerNight
+            maximumObservationsPerNight
+          }
+          ... on OrGroupConstraints {
+            minimumRequired
+          }
+        }
         system
         calibrationRoles
-        minimumInterval $TimeSpanSubquery
-        maximumInterval $TimeSpanSubquery
-        strictIntervals
         timeEstimateRange $CalculatedProgramTimeRangeSubquery
         progress $CalculatedGroupProgressSubquery
         standing $CalculatedGroupStandingSubquery

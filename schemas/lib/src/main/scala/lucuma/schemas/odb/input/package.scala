@@ -21,6 +21,7 @@ import lucuma.core.math.BrightnessUnits.*
 import lucuma.core.math.dimensional.*
 import lucuma.core.model.*
 import lucuma.core.model.ExposureTimeMode.*
+import lucuma.core.model.group.GroupConstraints
 import lucuma.core.model.sequence.Atom
 import lucuma.core.model.sequence.Step
 import lucuma.core.model.sequence.StepConfig
@@ -339,6 +340,30 @@ extension (a: AltairConfiguration)
     )
 
 extension (ts: TimeSpan) def toInput: TimeSpanInput = TimeSpanInput.Microseconds(ts.toMicroseconds)
+
+extension (a: GroupConstraints.And)
+  /** Every field, so that the ODB replaces all of an AND group's constraints. */
+  def toInput: AndGroupConstraintsInput =
+    AndGroupConstraintsInput(
+      ordered = a.ordered.assign,
+      minimumInterval = a.minimumInterval.map(_.toInput).orUnassign,
+      maximumInterval = a.maximumInterval.map(_.toInput).orUnassign,
+      strictIntervals = a.strictIntervals.assign,
+      sameNight = a.sameNight.assign,
+      minimumObservationsPerNight = a.minimumObservationsPerNight.orUnassign,
+      maximumObservationsPerNight = a.maximumObservationsPerNight.orUnassign
+    )
+
+extension (c: GroupConstraints)
+  /**
+   * Every field of the constraints' kind. Given for a group of the other kind, it converts the
+   * group.
+   */
+  def toInput: GroupConstraintsInput =
+    c.fold(
+      a => GroupConstraintsInput.And(a.toInput),
+      o => GroupConstraintsInput.Or(OrGroupConstraintsInput(o.minimumRequired))
+    )
 
 extension (etm: ExposureTimeMode)
   def toInput: ExposureTimeModeInput = etm match
