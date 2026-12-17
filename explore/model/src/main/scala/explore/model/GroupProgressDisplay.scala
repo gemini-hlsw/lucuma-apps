@@ -36,7 +36,7 @@ object GroupProgressDisplay:
     /** The number of elements the group requires, for every status but empty. */
     def required: Option[PosInt] =
       progress match
-        case GroupProgress.Empty            => None
+        case _: GroupProgress.Empty         => None
         case p: GroupProgress.Pending       => Some(p.required)
         case p: GroupProgress.Ongoing       => Some(p.required)
         case p: GroupProgress.Complete      => Some(p.required)
@@ -49,8 +49,11 @@ object GroupProgressDisplay:
     /** What the status means for this group. */
     def explanation: String =
       progress match
-        case GroupProgress.Empty            =>
-          "Nothing to observe. Inactive observations, daytime calibrations and empty subgroups don't count."
+        case p: GroupProgress.Empty         =>
+          if p.waived.isEmpty then
+            "Nothing to observe. Inactive observations, daytime calibrations and empty subgroups don't count."
+          else
+            "Nothing left to observe. Every element was rejected in QA, and the rejections are waived."
         case _: GroupProgress.Pending       =>
           "Nothing has started executing yet."
         case p: GroupProgress.Ongoing       =>
@@ -219,6 +222,9 @@ object GroupProgressDisplay:
    *   the number that count toward the group
    * @param rejected
    *   the completed observations that don't count because they were rejected in QA
+   * @param waived
+   *   those of the rejected observations whose rejection is waived, so that the group no longer
+   *   needs them
    * @param other
    *   whether QA rejections don't account for the whole difference: completions out of order, after
    *   the group was complete, or of observations marked complete without being observed, don't
@@ -228,12 +234,17 @@ object GroupProgressDisplay:
     visible:   Int,
     completed: Int,
     rejected:  List[(Observation, ObservationQaState)],
+    waived:    Set[Observation.Id],
     other:     Boolean
   ):
     def lines: List[String] =
       val summary       = s"$visible complete; $completed count toward the group."
       val rejectedLines = rejected.map: (obs, state) =>
-        s"${obs.reference.fold(obs.id.show)(_.label)} doesn't count: rejected in QA (${state.name})."
+        val name   = obs.reference.fold(obs.id.show)(_.label)
+        val reason = s"rejected in QA (${state.name})"
+        if waived.contains(obs.id) then
+          s"$name doesn't count: $reason, and waived, so the group no longer needs it."
+        else s"$name doesn't count: $reason."
       val otherLine     =
         Option.when(other)(
           "Some completions don't count: out of order, after the group was complete, or marked complete without being observed."
@@ -261,8 +272,13 @@ object GroupProgressDisplay:
       case Left(_)  => false
     val rejected                        =
       completedObs.flatMap(obs => obs.qa.state.filter(RejectedQaStates.contains).map(obs -> _))
+    val waived: Set[Observation.Id]     = progress.waived
+      .map(_.violation)
+      .collect:
+        case GroupConstraintViolation.Waivable.RejectedElement(Right(oid)) => oid
+      .toSet
     val visible                         = completedObs.size + completeSubgroups
     val completed                       = progress.completed.value
     Option.when(visible =!= completed || rejected.nonEmpty)(
-      CountExplanation(visible, completed, rejected, visible - rejected.size =!= completed)
+      CountExplanation(visible, completed, rejected, waived, visible - rejected.size =!= completed)
     )

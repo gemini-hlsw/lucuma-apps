@@ -60,6 +60,8 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
     waiver(2L, GroupConstraintViolation.Waivable.MaximumInterval(Right(ObsId)))
   private val orderWaiver           =
     waiver(3L, GroupConstraintViolation.Waivable.Order(Right(ObsId)))
+  private val rejectionWaiver       =
+    waiver(5L, GroupConstraintViolation.Waivable.RejectedElement(Right(ObsId)))
 
   private val waivedProgress: GroupProgress =
     GroupProgress.Complete(ThreeDone,
@@ -91,7 +93,17 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
     )
 
   test("an empty group has no count"):
-    assertEquals(GroupProgress.Empty.count, None)
+    assertEquals(GroupProgress.Empty().count, None)
+
+  test("an empty group says whether waived rejections emptied it"):
+    assertEquals(
+      GroupProgress.Empty().explanation,
+      "Nothing to observe. Inactive observations, daytime calibrations and empty subgroups don't count."
+    )
+    assertEquals(
+      GroupProgress.Empty(List(rejectionWaiver)).explanation,
+      "Nothing left to observe. Every element was rejected in QA, and the rejections are waived."
+    )
 
   test("every other status counts complete out of required"):
     assertEquals(GroupProgress.Pending(Three).count, Some("0 / 3"))
@@ -256,6 +268,22 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
       List(
         "2 complete; 1 count toward the group.",
         s"${failed.id.show} doesn't count: rejected in QA (Fail)."
+      ).some
+    )
+
+  test("a rejected observation whose rejection is waived is no longer needed"):
+    val failed      = completedObs(ObservationQaState.Fail.some)
+    val progress    = GroupProgress.Complete(
+      NonNegInt.unsafeFrom(1),
+      PosInt.unsafeFrom(1),
+      List(waiver(4L, GroupConstraintViolation.Waivable.RejectedElement(failed.id.asRight)))
+    )
+    val explanation = countExplanation(progress, List(completedObs(none).asLeft, failed.asLeft))
+    assertEquals(
+      explanation.map(_.lines),
+      List(
+        "2 complete; 1 count toward the group.",
+        s"${failed.id.show} doesn't count: rejected in QA (Fail), and waived, so the group no longer needs it."
       ).some
     )
 
