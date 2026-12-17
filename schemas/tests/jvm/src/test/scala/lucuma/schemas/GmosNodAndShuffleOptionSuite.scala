@@ -98,7 +98,9 @@ class GmosNodAndShuffleOptionSuite extends FunSuite:
 
   test("a new step time: the cycles and the time per position go back to their defaults"):
     val edited: GmosNodAndShuffleOption =
-      Default.copy(explicitTimePerPosition = 30.secTimeSpan.some, explicitShuffleCycles = cycles(3).some)
+      Default.copy(explicitTimePerPosition = 30.secTimeSpan.some,
+                   explicitShuffleCycles = cycles(3).some
+      )
     val linked: GmosNodAndShuffleOption = edited.forStepTime(600.secTimeSpan)
     assertEquals(linked.explicitTimePerPosition, none)
     assertEquals(linked.explicitShuffleCycles, none)
@@ -163,11 +165,16 @@ class GmosNodAndShuffleOptionSuite extends FunSuite:
         s"$position s per position, then $count cycles"
       )
       assertAsOdb(
-        start.withLinkedTimePerPosition(time).withLinkedShuffleCycles(cycles(count).some).withLinkedShuffleCycles(none),
+        start
+          .withLinkedTimePerPosition(time)
+          .withLinkedShuffleCycles(cycles(count).some)
+          .withLinkedShuffleCycles(none),
         s"$position s per position, then $count cycles and back"
       )
 
-  test("exposure time mode: a new time and count time sets the cycles and the time per position anew"):
+  test(
+    "exposure time mode: a new time and count time sets the cycles and the time per position anew"
+  ):
     val edited: GmosNodAndShuffleOption =
       Default.forStepTime(600.secTimeSpan).withLinkedShuffleCycles(cycles(10).some)
     val option: GmosNodAndShuffleOption =
@@ -179,12 +186,16 @@ class GmosNodAndShuffleOptionSuite extends FunSuite:
     val edited: GmosNodAndShuffleOption =
       Default.forStepTime(600.secTimeSpan).withLinkedShuffleCycles(cycles(10).some)
     assertEquals(
-      edited.withExposureTimeMode(timeAndCount(edited.stepTime), timeAndCount(edited.stepTime, count = 5)),
+      edited.withExposureTimeMode(timeAndCount(edited.stepTime),
+                                  timeAndCount(edited.stepTime, count = 5)
+      ),
       edited
     )
 
   test("exposure time mode: signal to noise leaves nod & shuffle alone"):
-    assertEquals(Default.withExposureTimeMode(timeAndCount(600.secTimeSpan), SignalToNoiseMode), Default)
+    assertEquals(Default.withExposureTimeMode(timeAndCount(600.secTimeSpan), SignalToNoiseMode),
+                 Default
+    )
 
   test("exposure time mode: turning time and count on keeps what was set"):
     val edited: GmosNodAndShuffleOption = Default.copy(explicitShuffleCycles = cycles(4).some)
