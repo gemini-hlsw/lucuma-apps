@@ -10,6 +10,7 @@ import cats.data.NonEmptyList
 import cats.data.OptionT
 import cats.syntax.all.*
 import clue.FetchClient
+import clue.data.Input
 import clue.data.syntax.*
 import clue.syntax.*
 import eu.timepit.refined.*
@@ -48,6 +49,7 @@ import lucuma.react.gridlayout.*
 import lucuma.react.table.*
 import lucuma.react.table.facade.compat as raw
 import lucuma.ui.aladin.Fov
+import lucuma.ui.aladin.ImageSurvey
 import lucuma.ui.enums.Theme
 import lucuma.ui.table.hooks.*
 import org.typelevel.log4cats.Logger
@@ -306,14 +308,16 @@ object UserPreferencesQueries:
 
   object AsterismPreferences:
     private def toEntry(
-      id:          Int,
-      fovRA:       Option[Long],
-      fovDec:      Option[Long],
-      viewOffsetP: Option[Long],
-      viewOffsetQ: Option[Long],
-      saturation:  Option[Int],
-      brightness:  Option[Int],
-      targetIds:   List[String]
+      id:                 Int,
+      fovRA:              Option[Long],
+      fovDec:             Option[Long],
+      viewOffsetP:        Option[Long],
+      viewOffsetQ:        Option[Long],
+      saturation:         Option[Int],
+      brightness:         Option[Int],
+      imageSurvey:        Option[ImageSurvey],
+      imageSurveyDefault: Option[ImageSurvey],
+      targetIds:          List[String]
     ): Option[(AsterismKey, AsterismVisualOptions)] =
       targetIds
         .traverse(Target.Id.parse)
@@ -344,7 +348,9 @@ object UserPreferencesQueries:
                                        fovDecAngle,
                                        offset,
                                        rangeProp(saturation),
-                                       rangeProp(brightness)
+                                       rangeProp(brightness),
+                                       imageSurvey,
+                                       imageSurveyDefault
           )
 
     def queryAsterism[F[_]: MonadThrow](
@@ -367,6 +373,8 @@ object UserPreferencesQueries:
                       r.viewOffsetQ,
                       r.saturation,
                       r.brightness,
+                      r.imageSurvey,
+                      r.imageSurveyDefault,
                       r.lucumaAsterisms.map(_.targetId)
               )
             .collect:
@@ -389,6 +397,8 @@ object UserPreferencesQueries:
                     r.viewOffsetQ,
                     r.saturation,
                     r.brightness,
+                    r.imageSurvey,
+                    r.imageSurveyDefault,
                     r.lucumaAsterisms.map(_.targetId)
             ).fold(acc): (key, opts) =>
               UserPreferences.asterismPreferences.modify(_ + (key -> opts))(acc)
@@ -401,7 +411,8 @@ object UserPreferencesQueries:
       fovDec:     Option[Angle] = None,
       saturation: Option[Int] = None,
       brightness: Option[Int] = None,
-      offset:     Option[Offset] = None
+      offset:     Option[Offset] = None,
+      survey:     Option[(Option[ImageSurvey], Option[ImageSurvey])] = None
     )(using FetchClient[F, UserPreferencesDB]): F[Option[Int]] =
       AsterismUpsert[F]
         .execute(
@@ -414,6 +425,8 @@ object UserPreferencesQueries:
             fovDec = fovDec.map(_.toMicroarcseconds).orIgnore,
             viewOffsetP = offset.map(_.p.toAngle.toMicroarcseconds).orIgnore,
             viewOffsetQ = offset.map(_.q.toAngle.toMicroarcseconds).orIgnore,
+            imageSurvey = survey.fold(Input.ignore)(_._1.orUnassign),
+            imageSurveyDefault = survey.fold(Input.ignore)(_._2.orUnassign),
             lucumaAsterisms = LucumaAsterismArrRelInsertInput(
               data =
                 targetId.map(t => LucumaAsterismInsertInput(targetId = t.toString.assign)).toList,
@@ -435,7 +448,11 @@ object UserPreferencesQueries:
               brightness.isDefined
             ),
             ExploreAsterismPreferencesUpdateColumn.ViewOffsetP.some.filter(_ => offset.isDefined),
-            ExploreAsterismPreferencesUpdateColumn.ViewOffsetQ.some.filter(_ => offset.isDefined)
+            ExploreAsterismPreferencesUpdateColumn.ViewOffsetQ.some.filter(_ => offset.isDefined),
+            ExploreAsterismPreferencesUpdateColumn.ImageSurvey.some.filter(_ => survey.isDefined),
+            ExploreAsterismPreferencesUpdateColumn.ImageSurveyDefault.some.filter(_ =>
+              survey.isDefined
+            )
           ).flattenOption
         )
         .raiseGraphQLErrors
