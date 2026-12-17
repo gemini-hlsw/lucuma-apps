@@ -6,7 +6,9 @@ package observe.server
 import cats.data.NonEmptyList
 import cats.effect.IO
 import cats.effect.Ref
+import cats.effect.testkit.TestControl
 import cats.syntax.all.*
+import edu.gemini.aspen.giapi.data.ObservationEvent
 import eu.timepit.refined.types.numeric.PosInt
 import giapi.client.commands.Configuration
 import lucuma.core.enums.Breakpoint
@@ -15,6 +17,7 @@ import lucuma.core.enums.Instrument
 import lucuma.core.enums.ObserveClass
 import lucuma.core.enums.ScorpioChannelSelection
 import lucuma.core.enums.ScorpioDisperser
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.enums.ScorpioFpu
 import lucuma.core.enums.ScorpioVisReadoutMode
 import lucuma.core.enums.SequenceType
@@ -34,9 +37,14 @@ import lucuma.core.util.TimeSpan
 import lucuma.core.util.Timestamp
 import observe.common.ObsQueriesGql.ObsQuery.Data.Observation as ODBObservation
 import observe.model.CurrentConditions
+import observe.model.dhs.ImageFileId
 import observe.server.TestCommon.*
 import observe.server.odb.OdbObservationData
+import observe.server.scorpio.ChannelStatus
 import observe.server.scorpio.ScorpioConfig
+import observe.server.scorpio.ScorpioControllerSim
+
+import scala.concurrent.duration.*
 
 class ScorpioSuite extends TestCommon:
 
@@ -105,6 +113,40 @@ class ScorpioSuite extends TestCommon:
     )
     assertEquals(files(off), 0.some)
 
+  test("a planned channel exposes for the time of its pair"):
+    val c = ScorpioConfig(scorpioDynamicCfg, repeats.some).toOption.get
+    assertEquals(
+      ScorpioFilter.visible.toList.map(c.channelTime),
+      List(vis(5, 1).exposureTime.some, vis(5, 1).exposureTime.some, none, none)
+    )
+
+  test("the simulation writes a file for each exposure of each planned channel, with its name"):
+    val label = ImageFileId("S20261216S0001")
+    val cfg   =
+      ScorpioConfig(scorpioDynamicCfg.copy(g = vis(5, 2).some, r = none, z = vis(3, 1).some),
+                    repeats.some
+      ).toOption.get
+    TestControl.executeEmbed:
+      for
+        ctrl   <- ScorpioControllerSim[IO]
+        _      <- ctrl.applyConfig(cfg)
+        status <- ctrl.channelStatus.take(3).compile.toList.start
+        _      <- IO.sleep(1.milli)
+        events <- ctrl.obsEvents.use: es =>
+                    es.filter(_.event == ObservationEvent.OBS_END_DSET_WRITE)
+                      .take(3)
+                      .compile
+                      .toList
+                      .both(ctrl.observe(label, TimeSpan.Zero))
+                      .map(_._1)
+        names  <- status.joinWithNever
+      yield
+        assertEquals(events.map(_.fileName).toSet, Set(1, 2, 3).map(n => f"${label.value}_$n%03d"))
+        assertEquals(
+          names.collect { case ChannelStatus.FileName(c, _) => c }.sortBy(_.ordinal),
+          List(ScorpioFilter.G, ScorpioFilter.G, ScorpioFilter.Z)
+        )
+
   test("SeqTranslate builds a Scorpio step from a Scorpio execution config"):
     for {
       services <- defaultServices
@@ -130,11 +172,12 @@ class ScorpioSuite extends TestCommon:
     assertEquals(loaded.map(_.currentSequenceType), SequenceType.Science.some)
     assertEquals(state.sequencesByInstrument.keySet, Set[Instrument](Instrument.Scorpio))
 
-  test("The Scorpio step time is the longest total exposure of its channels"):
-    assertEquals(
-      ScorpioConfig(scorpioDynamicCfg, repeats.some).map(_.exposureTime.toMicroseconds),
-      20_000_000L.asRight
-    )
+  test("The Scorpio step time is the longest total exposure of the settings sent to the pairs"):
+    def seconds(d: ScorpioDynamicConfig): Either[ObserveFailure, Long] =
+      ScorpioConfig(d, repeats.some).map(_.exposureTime.toMicroseconds / 1_000_000L)
+    // r exposes with the settings of g, 5 s once
+    assertEquals(seconds(scorpioDynamicCfg), 5L.asRight)
+    assertEquals(seconds(scorpioDynamicCfg.copy(z = vis(3, 4).some)), 12L.asRight)
 
   test("A long slit step selects the slit and sets up nod and read"):
     assertEquals(

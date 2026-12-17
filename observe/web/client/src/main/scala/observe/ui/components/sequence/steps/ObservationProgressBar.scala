@@ -54,7 +54,7 @@ object ObservationProgressBar
                       props.isStepInterruptRequested
                     )
       yield
-        val label: String =
+        val step: String =
           renderProgressLabel(
             props.fileIds,
             props.runningProgress.as(smooth.remaining),
@@ -63,6 +63,14 @@ object ObservationProgressBar
             props.isPausedInStep,
             props.progress.filter(_.stepId === props.stepId).map(_.stage)
           ).text
+
+        val label: String =
+          (step :: props.runningProgress.collect {
+            case f: StepProgress.Regular if f.expected > 0 =>
+              filesCount(f)
+          }.toList)
+            .filterNot(_.isEmpty)
+            .mkString(" - ")
 
         SegmentedProgressBar(
           List(label),

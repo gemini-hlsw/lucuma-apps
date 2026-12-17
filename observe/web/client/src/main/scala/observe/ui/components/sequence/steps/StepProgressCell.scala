@@ -8,6 +8,7 @@ import cats.syntax.all.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.Instrument
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.model.Observation
 import lucuma.core.model.sequence.Step
 import lucuma.core.util.TimeSpan
@@ -47,6 +48,8 @@ case class NodAndShuffleStepState(
 /**
  * @param nodAndShuffle
  *   set if the step nods and shuffles
+ * @param scorpioChannels
+ *   the exposure count of each planned channel of a Scorpio step
  */
 case class StepProgressCell(
   clientMode:         ClientMode,
@@ -65,6 +68,7 @@ case class StepProgressCell(
   exposureTime:       TimeSpan,
   progress:           Option[StepProgress],
   nodAndShuffle:      Option[NodAndShuffleStepState],
+  scorpioChannels:    List[(ScorpioFilter, Int)],
   isPreview:          Boolean
 ) extends ReactFnProps(StepProgressCell):
 
@@ -81,6 +85,12 @@ case class StepProgressCell(
 
   private val isLoadedStep: Boolean =
     loadedStepId.contains_(stepId)
+
+  private val filesProgress: Option[StepProgress.Regular] =
+    nodAndShuffleProgress.collect { case r: StepProgress.Regular if r.expected > 0 => r }
+
+  // The server knows the settings the detectors are sent, which the step's own may not match
+  private val barExposureTime: TimeSpan = filesProgress.fold(exposureTime)(_.total)
 
 object StepProgressCell
     extends ReactFnComponent[StepProgressCell](props =>
@@ -124,14 +134,26 @@ object StepProgressCell
           EmptyVdom
         else if (props.isRunning)
           props.nodAndShuffle.fold[VdomNode](
-            ObservationProgressBar(
-              props.obsId,
-              props.stepId,
-              props.sequenceStatus,
-              props.exposureTime,
-              props.progress,
-              props.fileIds,
-              props.isPausedInStep
+            <.div(ObserveStyles.StepProgressColumn)(
+              // The bar restarts when its length changes, as when the first report arrives
+              React.Fragment.withKey(props.barExposureTime.toMicroseconds.toString)(
+                ObservationProgressBar(
+                  props.obsId,
+                  props.stepId,
+                  props.sequenceStatus,
+                  props.barExposureTime,
+                  props.progress,
+                  props.fileIds,
+                  props.isPausedInStep
+                )
+              ),
+              props.filesProgress.map: f =>
+                ScorpioChannelBars(
+                  f,
+                  props.scorpioChannels,
+                  props.sequenceStatus,
+                  props.isPausedInStep
+                )
             )
           ): nodAndShuffle =>
             NodAndShuffleProgressBars(

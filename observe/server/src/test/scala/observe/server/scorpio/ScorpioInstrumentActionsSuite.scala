@@ -10,12 +10,17 @@ import cats.effect.testkit.TestControl
 import cats.syntax.all.*
 import edu.gemini.aspen.giapi.data.ObservationEvent
 import fs2.Stream
+import fs2.concurrent.SignallingRef
 import giapi.client.ObsEvent
 import io.circe.Json
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.model.Observation
 import lucuma.core.model.sequence.Dataset.Filename
 import lucuma.core.model.sequence.Step
+import lucuma.core.util.TimeSpan
 import munit.CatsEffectSuite
+import observe.model.FileStage
+import observe.model.ObserveStage
 import observe.model.dhs.ImageFileId
 import observe.model.enums.KeywordName
 import observe.model.enums.ObserveCommandResult
@@ -181,7 +186,7 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
     result:   ObserveCommandResult,
     expected: Int
   ): IO[(ObserveCommandResult, List[Sent], List[String], List[String])] =
-    collectWith(events, IO.pure(result), expected).map((r, s, c, f) => (r.toOption.get, s, c, f))
+    collectWith(events, IO.pure(result), expected).map((r, s, c, f, _) => (r.toOption.get, s, c, f))
 
   private def collectWith(
     events:   List[ObsEvent],
@@ -197,11 +202,14 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
         forgotten <- Ref.of[IO, Vector[String]](Vector.empty)
         odb        = recordingOdb(calls)
         gds        = recordingGds(sent, Set.empty)
+        files     <- SignallingRef[IO].of(ScorpioFiles.Empty)
         r         <- ScorpioInstrumentActions
                        .collect[IO](
                          Resource.pure(Stream.emits(events).metered(100.millis) ++ Stream.never[IO]),
                          label,
                          expected,
+                         files,
+                         Stream.empty,
                          files =>
                            ScorpioInstrumentActions
                              .onEvent[IO](obsId, stepId, label, odb, gds, files, _ => IO.unit),
@@ -215,7 +223,8 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
         s         <- sent.get
         c         <- calls.get
         f         <- forgotten.get
-      yield (r, s.toList, c.toList, f.toList)
+        st        <- files.get
+      yield (r, s.toList, c.toList, f.toList, st)
 
   private val twoFiles: List[ObsEvent] =
     List(
@@ -242,7 +251,7 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
 
   test("a late event of a forgotten file is skipped"):
     collectWith(twoFiles, IO.pure(ObserveCommandResult.Aborted), 2, tailTime = 300.millis)
-      .map: (r, sent, calls, forgotten) =>
+      .map: (r, sent, calls, forgotten, _) =>
         assert(r.isRight)
         assertEquals(forgotten, List(f1))
         assert(!calls.contains(s"endExposure $f1.fits"))
@@ -264,6 +273,135 @@ class ScorpioInstrumentActionsSuite extends CatsEffectSuite:
 
   test("a failed observe command forgets the files that were not written"):
     collectWith(twoFiles, IO.raiseError(new RuntimeException("observe failed")), expected = 2)
-      .map: (r, _, _, forgotten) =>
+      .map: (r, _, _, forgotten, _) =>
         assert(r.isLeft)
         assertEquals(forgotten, List(f1))
+
+  private def stages(files: ScorpioFiles): Map[String, FileStage] =
+    files.files.map((n, f) => GdsClient.json.gdsFileName(n) -> f.stage)
+
+  test("each file follows its stage from its events"):
+    run(
+      List(
+        event(ObservationEvent.OBS_PREP, f1),
+        event(ObservationEvent.OBS_PREP, f2),
+        event(ObservationEvent.OBS_END_ACQ, f1),
+        event(ObservationEvent.OBS_START_READOUT, f2),
+        event(ObservationEvent.OBS_END_DSET_WRITE, f1)
+      )
+    ).map: (_, files, _) =>
+      assertEquals(stages(files), Map(f1 -> FileStage.Done, f2 -> FileStage.ReadingOut))
+
+  test("a file that was not written when the observe command ends is failed"):
+    collectWith(twoFiles, IO.pure(ObserveCommandResult.Aborted), expected = 2)
+      .map: (_, _, _, _, files) =>
+        assertEquals(stages(files), Map(f1 -> FileStage.Failed))
+
+  private def secs(n: Long): TimeSpan = TimeSpan.unsafeFromMicroseconds(n * 1_000_000L)
+
+  test("the progress counts down the step, and each file with a channel"):
+    val file  = Filename.parse(s"$f1.fits").get
+    val other = Filename.parse(s"$f2.fits").get
+    val st    = ScorpioFiles(
+      Map(
+        file  -> ScorpioFile(2.seconds, FileStage.Exposure),
+        other -> ScorpioFile(1.second, FileStage.Writing)
+      ),
+      Set.empty,
+      Set.empty,
+      channels = Map(file -> (ScorpioFilter.G, 1))
+    )
+    val p     = ScorpioInstrumentActions.progress(
+      st,
+      now = 7.seconds,
+      start = 0.seconds.some,
+      total = secs(30),
+      expected = 4,
+      planned = c => Option.when(c === ScorpioFilter.G)(secs(20))
+    )
+    assertEquals(p.remaining.value, secs(23))
+    assertEquals(p.stage, ObserveStage.Exposure)
+    assertEquals(p.expected, 4)
+    assertEquals(p.files.map(_.file.value), List(f1, f2))
+    assertEquals(p.files.map(_.remaining), List(secs(15).some, none))
+    assertEquals(p.files.map(_.overdue), List(false, false))
+
+  test("a file is overdue past its planned time by the larger of 10 seconds and 20 percent"):
+    assert(!ScorpioInstrumentActions.isOverdue(secs(20), secs(30)))
+    assert(ScorpioInstrumentActions.isOverdue(secs(20), secs(31)))
+    assert(!ScorpioInstrumentActions.isOverdue(secs(100), secs(120)))
+    assert(ScorpioInstrumentActions.isOverdue(secs(100), secs(121)))
+
+  private def fileName(c: ScorpioFilter, f: String): ChannelStatus = ChannelStatus.FileName(c, f)
+
+  private def withEvents(st: ScorpioFiles, files: String*): ScorpioFiles =
+    st.copy(files =
+      st.files ++ files.map(f =>
+        Filename.parse(s"$f.fits").get -> ScorpioFile(0.seconds, FileStage.Exposure)
+      )
+    )
+
+  private def channelsOf(st: ScorpioFiles): List[(String, Option[ScorpioFilter], Option[Int])] =
+    ScorpioInstrumentActions
+      .progress(st, 1.second, 0.seconds.some, secs(10), 3, _ => secs(10).some)
+      .files
+      .map(f => (f.file.value, f.channel, f.exposure))
+
+  test(
+    "a file gets its channel and exposure number whether its name comes before or after its event"
+  ):
+    val before = withEvents(
+      ScorpioFiles.Empty.withStatus(label, fileName(ScorpioFilter.G, f1)),
+      f1
+    )
+    val after  = withEvents(ScorpioFiles.Empty, f1, f2)
+      .withStatus(label, fileName(ScorpioFilter.G, f1))
+      .withStatus(label, fileName(ScorpioFilter.Z, f2))
+    assertEquals(channelsOf(before), List((f1, ScorpioFilter.G.some, 1.some)))
+    assertEquals(
+      channelsOf(after),
+      List((f1, ScorpioFilter.G.some, 1.some), (f2, ScorpioFilter.Z.some, 1.some))
+    )
+
+  test("a file with no name has no channel, and a repeated or earlier name is not an exposure"):
+    val st = withEvents(ScorpioFiles.Empty, f1, f2)
+      .withStatus(label, fileName(ScorpioFilter.G, "S20261213S0009_004"))
+      .withStatus(label, fileName(ScorpioFilter.G, f1))
+      .withStatus(label, fileName(ScorpioFilter.G, f1))
+    assertEquals(
+      channelsOf(st),
+      List((f1, ScorpioFilter.G.some, 1.some), (f2, none, none))
+    )
+
+  test("a file shows the measured time left of its channel, and not that of the file before"):
+    val st = withEvents(ScorpioFiles.Empty, f1, f2)
+      .withStatus(label, fileName(ScorpioFilter.G, f1))
+      .withStatus(label, ChannelStatus.TimeRemaining(ScorpioFilter.G, secs(1)))
+      .withStatus(label, ChannelStatus.TimeRemaining(ScorpioFilter.G, secs(0)))
+      .withStatus(label, fileName(ScorpioFilter.G, f2))
+      .withStatus(label, ChannelStatus.TimeRemaining(ScorpioFilter.G, secs(0)))
+    val p  =
+      ScorpioInstrumentActions.progress(st,
+                                        3.seconds,
+                                        0.seconds.some,
+                                        secs(10),
+                                        2,
+                                        _ => secs(10).some
+      )
+    assertEquals(p.files.map(_.remaining), List(secs(0).some, secs(7).some))
+    val q  = ScorpioInstrumentActions.progress(
+      st.withStatus(label, ChannelStatus.TimeRemaining(ScorpioFilter.G, secs(9))),
+      3.seconds,
+      0.seconds.some,
+      secs(10),
+      2,
+      _ => secs(10).some
+    )
+    assertEquals(q.files.map(_.remaining), List(secs(0).some, secs(9).some))
+    assertEquals(q.files.map(_.exposure), List(1.some, 2.some))
+
+  test("the step is preparing, with all its time left, until the observe command is sent"):
+    val p =
+      ScorpioInstrumentActions.progress(ScorpioFiles.Empty, 5.seconds, none, secs(10), 2, _ => none)
+    assertEquals(p.remaining.value, secs(10))
+    assertEquals(p.stage, ObserveStage.Preparing)

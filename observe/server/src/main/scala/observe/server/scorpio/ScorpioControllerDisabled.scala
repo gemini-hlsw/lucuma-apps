@@ -21,6 +21,8 @@ class ScorpioControllerDisabled[F[_]: {Logger, Applicative}] extends ScorpioCont
 
   override def obsEvents: Resource[F, Stream[F, ObsEvent]] = Resource.pure(Stream.empty)
 
+  override def channelStatus: Stream[F, ChannelStatus] = Stream.empty
+
   override def applyConfig(config: ScorpioConfig): F[Unit] = overrideLogMessage(name, "applyConfig")
 
   override def observe(fileId: ImageFileId, expTime: TimeSpan): F[ImageFileId] =

@@ -3,6 +3,7 @@
 
 package observe.model.arb
 
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.model.sequence.Step
 import lucuma.core.util.TimeSpan
 import lucuma.core.util.arb.ArbEnumerated.given
@@ -10,14 +11,42 @@ import lucuma.core.util.arb.ArbTimeSpan.given
 import lucuma.core.util.arb.ArbUid.given
 import observe.model.*
 import observe.model.ObserveStage.given
+import observe.model.dhs.ImageFileId
 import org.scalacheck.Arbitrary
 import org.scalacheck.Arbitrary.*
 import org.scalacheck.Cogen
 import org.scalacheck.Gen
 
+import ArbDhsTypes.given
 import ArbNsSubexposure.given
 
 trait ArbStepProgress:
+  given Arbitrary[FileProgress] =
+    Arbitrary:
+      for
+        f <- arbitrary[ImageFileId]
+        c <- arbitrary[Option[ScorpioFilter]]
+        e <- arbitrary[Option[Int]]
+        t <- arbitrary[Option[TimeSpan]]
+        r <- arbitrary[Option[TimeSpan]]
+        s <- arbitrary[FileStage]
+        o <- arbitrary[Boolean]
+      yield FileProgress(f, c, e, t, r, s, o)
+
+  given Cogen[FileProgress] =
+    Cogen[
+      (String,
+       Option[ScorpioFilter],
+       Option[Int],
+       Option[TimeSpan],
+       Option[TimeSpan],
+       FileStage,
+       Boolean
+      )
+    ].contramap(x =>
+      (x.file.value, x.channel, x.exposure, x.total, x.remaining, x.stage, x.overdue)
+    )
+
   given Arbitrary[StepProgress.Regular] =
     Arbitrary:
       for
@@ -25,11 +54,13 @@ trait ArbStepProgress:
         t <- arbitrary[TimeSpan]
         r <- arbitrary[TimeSpan]
         v <- arbitrary[ObserveStage]
-      yield StepProgress.Regular(s, t, r, v)
+        e <- Gen.choose(0, 20)
+        f <- Gen.listOfN(3, arbitrary[FileProgress])
+      yield StepProgress.Regular(s, t, r, v, e, f)
 
   given Cogen[StepProgress.Regular] =
-    Cogen[(Step.Id, TimeSpan, TimeSpan, ObserveStage)]
-      .contramap(x => (x.stepId, x.total, x.remaining, x.stage))
+    Cogen[(Step.Id, TimeSpan, TimeSpan, ObserveStage, Int, List[FileProgress])]
+      .contramap(x => (x.stepId, x.total, x.remaining, x.stage, x.expected, x.files))
 
   given Arbitrary[StepProgress.NodAndShuffle] =
     Arbitrary:
@@ -52,7 +83,7 @@ trait ArbStepProgress:
   given Cogen[StepProgress] =
     Cogen[Either[StepProgress.Regular, StepProgress.NodAndShuffle]]
       .contramap:
-        case x @ StepProgress.Regular(_, _, _, _)          => Left(x)
+        case x @ StepProgress.Regular(_, _, _, _, _, _)    => Left(x)
         case x @ StepProgress.NodAndShuffle(_, _, _, _, _) => Right(x)
 
 object ArbStepProgress extends ArbStepProgress

@@ -4,7 +4,6 @@
 package observe.server.scorpio
 
 import cats.Monad
-import cats.effect.MonadCancelThrow
 import cats.effect.Ref
 import cats.effect.Resource
 import cats.effect.Temporal
@@ -14,10 +13,15 @@ import edu.gemini.aspen.giapi.data.ObservationEvent
 import fs2.Stream
 import fs2.concurrent.SignallingRef
 import giapi.client.ObsEvent
+import lucuma.core.enums.ScorpioFilter
 import lucuma.core.model.sequence.Dataset.Filename
 import lucuma.core.model.sequence.Step
+import lucuma.core.util.TimeSpan
 import observe.common.EventsGQL.RecordDatasetMutation.Data.RecordDataset.Dataset
+import observe.model.FileProgress
+import observe.model.FileStage
 import observe.model.Observation
+import observe.model.ObserveStage
 import observe.model.dhs.ImageFileId
 import observe.model.enums.KeywordName
 import observe.model.enums.ObserveCommandResult
@@ -37,19 +41,52 @@ import org.typelevel.log4cats.syntax.*
 
 import scala.concurrent.duration.*
 
+/** A file that reported an event. */
+final case class ScorpioFile(started: FiniteDuration, stage: FileStage)
+
 /**
  * The files of one dataset label: those that reported an event, those closed in GDS and those the
  * instrument finished writing.
+ *
+ * The status items of the channels give the channel of a file and its exposure number within the
+ * channel, and the measured time left in the exposure. The name of a file and its events may arrive
+ * in any order: both are kept by file name.
  */
 final case class ScorpioFiles(
-  seen:    Set[Filename],
-  ended:   Set[Filename],
-  written: Set[Filename]
+  files:    Map[Filename, ScorpioFile],
+  ended:    Set[Filename],
+  written:  Set[Filename],
+  channels: Map[Filename, (ScorpioFilter, Int)] = Map.empty,
+  current:  Map[ScorpioFilter, Filename] = Map.empty,
+  measured: Map[Filename, TimeSpan] = Map.empty
 ):
+  def seen: Set[Filename] = files.keySet
+
   def pending: Set[Filename] = seen -- written
 
+  def withStage(file: Filename, stage: FileStage): ScorpioFiles =
+    copy(files = files.updatedWith(file)(_.map(_.copy(stage = stage))))
+
+  // The file name item keeps the last file, which may belong to an earlier label
+  def withStatus(label: ImageFileId, s: ChannelStatus): ScorpioFiles =
+    s match
+      case ChannelStatus.FileName(c, name)      =>
+        ScorpioInstrumentActions
+          .parseFile(name)
+          .filter(_ => name.startsWith(s"${label.value}_"))
+          .filterNot(channels.contains)
+          .fold(this): f =>
+            val n = channels.values.count(_._1 === c) + 1
+            copy(channels = channels + (f -> (c, n)), current = current + (c -> f))
+      // A 0 before any other value is the end of the file before, arriving after the new name
+      case ChannelStatus.TimeRemaining(c, left) =>
+        current
+          .get(c)
+          .filterNot(f => left === TimeSpan.Zero && !measured.contains(f))
+          .fold(this)(f => copy(measured = measured + (f -> left)))
+
 object ScorpioFiles:
-  val Empty: ScorpioFiles = ScorpioFiles(Set.empty, Set.empty, Set.empty)
+  val Empty: ScorpioFiles = ScorpioFiles(Map.empty, Set.empty, Set.empty)
 
 /**
  * Scorpio writes several files for one observe command and reports each one with observation
@@ -87,8 +124,10 @@ object ScorpioInstrumentActions:
    * The file an event names. The name must be a dataset file name written exactly as the ODB
    * formats it, because GDS knows the file by the text of the event.
    */
-  def fileOf(e: ObsEvent): Option[Filename] =
-    Filename.parse(s"${e.fileName}.fits").filter(GdsClient.json.gdsFileName(_) === e.fileName)
+  def fileOf(e: ObsEvent): Option[Filename] = parseFile(e.fileName)
+
+  def parseFile(name: String): Option[Filename] =
+    Filename.parse(s"$name.fits").filter(GdsClient.json.gdsFileName(_) === name)
 
   private val closes: Set[ObservationEvent] =
     Set(ObservationEvent.OBS_END_ACQ, ObservationEvent.OBS_END_DSET_WRITE)
@@ -105,7 +144,7 @@ object ScorpioInstrumentActions:
    * keywords of the label. An ODB failure is raised. An event with a name that is not a dataset
    * file name is logged and ignored.
    */
-  def onEvent[F[_]: {MonadCancelThrow as F, Logger as L}](
+  def onEvent[F[_]: {Temporal as F, Logger as L}](
     obsId:     Observation.Id,
     stepId:    Step.Id,
     label:     ImageFileId,
@@ -126,7 +165,10 @@ object ScorpioInstrumentActions:
 
       // shortcut: the exposure start is the first event of the file, split it if OBS_PREP comes early
       val before: F[Unit] =
-        files.update(f => f.copy(seen = f.seen + file)) *>
+        F.monotonic.flatMap: now =>
+          files.update: f =>
+            f.copy(files = f.files + (file -> ScorpioFile(now, FileStage.Exposure)))
+        *>
           odb
             .datasetStartExposure(obsId, stepId, fileId)
             .flatMap: d =>
@@ -136,16 +178,22 @@ object ScorpioInstrumentActions:
         logged(sendAfter(client) *> client.closeImage(label))
           .guarantee(files.update(f => f.copy(ended = f.ended + file)))
 
+      def show(stage: FileStage): F[Unit] = files.update(_.withStage(file, stage))
+
       val stage: F[Unit] = e.event match
-        case ObservationEvent.OBS_END_ACQ          => odb.datasetEndExposure(obsId, fileId).void
-        case ObservationEvent.OBS_START_READOUT    => odb.datasetStartReadout(obsId, fileId).void
-        case ObservationEvent.OBS_END_READOUT      => odb.datasetEndReadout(obsId, fileId).void
+        case ObservationEvent.OBS_END_ACQ          =>
+          show(FileStage.Writing) *> odb.datasetEndExposure(obsId, fileId).void
+        case ObservationEvent.OBS_START_READOUT    =>
+          show(FileStage.ReadingOut) *> odb.datasetStartReadout(obsId, fileId).void
+        case ObservationEvent.OBS_END_READOUT      =>
+          show(FileStage.Writing) *> odb.datasetEndReadout(obsId, fileId).void
         case ObservationEvent.OBS_START_DSET_WRITE => odb.datasetStartWrite(obsId, fileId).void
         case ObservationEvent.OBS_END_DSET_WRITE   =>
           odb
             .datasetEndWrite(obsId, fileId)
             .void
-            .guarantee(files.update(f => f.copy(written = f.written + file)))
+            .guarantee:
+              files.update(f => f.withStage(file, FileStage.Done).copy(written = f.written + file))
         case _                                     => F.unit
 
       files.get.flatMap: st =>
@@ -184,12 +232,13 @@ object ScorpioInstrumentActions:
     events:   Resource[F, Stream[F, ObsEvent]],
     label:    ImageFileId,
     expected: Int,
+    files:    SignallingRef[F, ScorpioFiles],
+    status:   Stream[F, ChannelStatus],
     handle:   Ref[F, ScorpioFiles] => ObsEvent => F[Unit],
     forget:   Filename => F[Unit]
   )(observe: F[ObserveCommandResult]): Stream[F, ObserveCommandResult] =
     for
       es     <- Stream.resource(events)
-      files  <- Stream.eval(SignallingRef[F].of(ScorpioFiles.Empty))
       result <- Stream
                   .eval:
                     observe
@@ -199,14 +248,77 @@ object ScorpioInstrumentActions:
                       .guarantee:
                         // Marked as written so that the handler skips their late events
                         files
-                          .modify(f => (f.copy(written = f.seen), f.pending.toList))
+                          .modify: f =>
+                            val failed = f.pending.foldLeft(f)(_.withStage(_, FileStage.Failed))
+                            (failed.copy(written = f.seen), f.pending.toList)
                           .flatMap(_.traverse_(forget))
-                  .concurrently(es.filter(_.dataLabel === label.value).evalMap(handle(files)))
+                  .concurrently:
+                    es.filter(_.dataLabel === label.value)
+                      .evalMap(handle(files))
+                      // shortcut: the status items bind as the command starts, a name missed leaves its file with no channel; make channelStatus a Resource if that happens
+                      .merge(
+                        status
+                          .evalMap(s => files.update(_.withStatus(label, s)))
+                          .handleErrorWith(t =>
+                            Stream.exec(Logger[F].warn(t)("Scorpio channel status stopped"))
+                          )
+                      )
     yield result
 
-  def apply[F[_]: {Temporal, Logger}](
+  private val OverdueMargin: TimeSpan = TimeSpan.unsafeFromMicroseconds(10_000_000L)
+
+  // A file is late past its planned time by the larger of 10 seconds and 20 percent
+  def isOverdue(planned: TimeSpan, elapsed: TimeSpan): Boolean =
+    val margin = TimeSpan.unsafeFromMicroseconds(planned.toMicroseconds / 5)
+    elapsed > planned +| (if margin > OverdueMargin then margin else OverdueMargin)
+
+  private def span(d: FiniteDuration): TimeSpan =
+    TimeSpan.unsafeFromMicroseconds(d.toMicros.max(0L))
+
+  /**
+   * The progress of a step at the monotonic time now. The step counts down the longest channel from
+   * start. A file with a known channel shows the time left the instrument measured, or else counts
+   * down the planned time of its channel.
+   */
+  def progress(
+    st:       ScorpioFiles,
+    now:      FiniteDuration,
+    start:    Option[FiniteDuration],
+    total:    TimeSpan,
+    expected: Int,
+    planned:  ScorpioFilter => Option[TimeSpan]
+  ): FilesProgress =
+    val remaining = start.fold(total)(s => total -| span(now - s))
+    val files     = st.files.toList
+      .sortBy(_._1.format)
+      .map: (name, f) =>
+        val channel  = st.channels.get(name)
+        val plan     = channel.flatMap((c, _) => planned(c))
+        val elapsed  = span(now - f.started)
+        val exposing = f.stage === FileStage.Exposure
+        FileProgress(
+          ImageFileId(GdsClient.json.gdsFileName(name)),
+          channel.map(_._1),
+          channel.map(_._2),
+          plan,
+          plan.map: p =>
+            if exposing then st.measured.get(name).getOrElse(p -| elapsed) else TimeSpan.Zero,
+          f.stage,
+          exposing && plan.exists(isOverdue(_, elapsed))
+        )
+    FilesProgress(
+      total,
+      RemainingTime(remaining),
+      if start.isEmpty then ObserveStage.Preparing
+      else if remaining > TimeSpan.Zero then ObserveStage.Exposure
+      else ObserveStage.ReadingOut,
+      expected,
+      files
+    )
+
+  def apply[F[_]: {Temporal as F, Logger}](
     controller: ScorpioController[F],
-    fileCount:  Int
+    config:     ScorpioConfig
   ): InstrumentActions[F] =
     new InstrumentActions[F]:
       override def observationProgressStream(env: ObserveEnvironment[F]): Stream[F, Result] =
@@ -219,6 +331,7 @@ object ScorpioInstrumentActions:
           .handleErrorWith(t => Logger[F].error(t)(s"Could not abort label $fileId in GDS"))
 
       private def preamble(
+        start:  Ref[F, Option[FiniteDuration]],
         fileId: ImageFileId,
         env:    ObserveEnvironment[F]
       ): F[ObserveCommandResult] =
@@ -226,6 +339,7 @@ object ScorpioInstrumentActions:
           env.inst.keywordsClient.openImage(env.obsId, fileId) *>
           env.headers(env.ctx).traverse_(_.sendBefore(env.obsId, fileId, none, env.environment)) *>
           info"Start Scorpio observation ${env.obsId} with label $fileId" *>
+          F.monotonic.flatMap(t => start.set(t.some)) *>
           env.inst.observe(fileId) <*
           info"Completed Scorpio observation ${env.obsId} with label $fileId")
           .onError { case _ => abortLabel(fileId) }
@@ -250,8 +364,27 @@ object ScorpioInstrumentActions:
                   Result.OKStopped(Response.Observed(fileId))
                 else Result.OK(Response.Observed(fileId))
 
-      // Datasets of files that were not written are forgotten, as for an aborted exposure
+      private def snapshot(
+        files: Ref[F, ScorpioFiles],
+        start: Ref[F, Option[FiniteDuration]]
+      ): F[Result] =
+        (files.get, start.get, F.monotonic).mapN: (st, start, now) =>
+          Result.Partial(
+            progress(st, now, start, config.exposureTime, config.fileCount, config.channelTime)
+          )
+
+      private def ticks(
+        files: Ref[F, ScorpioFiles],
+        start: Ref[F, Option[FiniteDuration]]
+      ): Stream[F, Result] =
+        Stream.fixedRateStartImmediately[F](1.second).evalMap(_ => snapshot(files, start))
+
+      // The last progress, sent after the files not written are marked failed, stays on the step.
+      // Datasets of files that were not written are forgotten, as for an aborted exposure.
       private def observe(
+        files:  SignallingRef[F, ScorpioFiles],
+        start:  Ref[F, Option[FiniteDuration]]
+      )(
         fileId: ImageFileId,
         stepId: Step.Id,
         env:    ObserveEnvironment[F]
@@ -259,7 +392,9 @@ object ScorpioInstrumentActions:
         collect(
           controller.obsEvents,
           fileId,
-          fileCount,
+          config.fileCount,
+          files,
+          controller.channelStatus,
           files =>
             onEvent(
               env.obsId,
@@ -276,15 +411,20 @@ object ScorpioInstrumentActions:
                   .traverse_(_.sendAfter(fileId))
             ),
           f => env.odb.datasetAbort(env.obsId, datasetKey(f))
-        )(preamble(fileId, env)).evalMap(tail(fileId, stepId, env))
+        )(preamble(start, fileId, env))
+          .flatMap: r =>
+            Stream.eval(snapshot(files, start)) ++ Stream.eval(tail(fileId, stepId, env)(r))
 
       override def observeActions(
         stepId: Step.Id,
         env:    ObserveEnvironment[F]
       ): List[ParallelActions[F]] =
         InstrumentActions.defaultObserveActions(
-          observationProgressStream(env)
-            .mergeHaltR(InstrumentActions.launchObserve(stepId, env, observe))
+          Stream
+            .eval((SignallingRef[F].of(ScorpioFiles.Empty), F.ref(none[FiniteDuration])).tupled)
+            .flatMap: (files, start) =>
+              ticks(files, start)
+                .mergeHaltR(InstrumentActions.launchObserve(stepId, env, observe(files, start)))
             .handleErrorWith(catchObsErrors[F])
         )
 

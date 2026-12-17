@@ -844,6 +844,65 @@ body {
   width: auto;
 }
 
+// The bar of the step, with the bars of its channels below it.
+.observe-step-progress-column {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 2;
+  gap: 0.2em;
+  min-width: 0;
+}
+
+.observe-scorpio-channels {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: smaller;
+}
+
+// With the channel bars the row is taller, and the subsystem buttons keep their height.
+.observe-configuring-row:has(.observe-scorpio-channels) {
+  align-items: flex-start;
+}
+
+.observe-scorpio-channel {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+
+  // One line of the row height, with the gap, see ScorpioChannelBars.rowHeight
+  .lucuma-segmented-progress-bar {
+    flex-grow: 1;
+    height: 1.1rem;
+  }
+
+  // The colours of the channels in Explore and in the sequence table
+  @each $channel, $color in lucumaUICommon.$scorpio-channels {
+    &.observe-scorpio-channel-#{$channel} {
+      .observe-scorpio-channel-name {
+        color: $color;
+      }
+
+      .p-progressbar-value {
+        background: $color;
+      }
+    }
+  }
+
+  &.observe-scorpio-channel-overdue .p-progressbar-value {
+    background: var(--orange-500);
+  }
+
+  &.observe-scorpio-channel-failed .p-progressbar-value {
+    background: var(--red-500);
+  }
+}
+
+.observe-scorpio-channel-name {
+  width: 1em;
+  font-weight: bold;
+}
+
 // The controls of a nod and shuffle step that act at the end of the cycle, after what they are for.
 .observe-end-of-cycle-controls {
   display: flex;
