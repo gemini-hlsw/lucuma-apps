@@ -17,7 +17,7 @@ import lucuma.core.model.group.GroupProgress
 import lucuma.core.model.group.GroupStanding
 import lucuma.core.optics.syntax.lens.*
 import lucuma.core.util.CalculatedValue
-import lucuma.odb.json.groupconstraints.given
+import lucuma.odb.json.groupconstraints.decoder.given
 import lucuma.odb.json.groupprogress.given
 import lucuma.schemas.decoders.given
 import monocle.Focus

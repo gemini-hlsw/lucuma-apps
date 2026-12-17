@@ -13589,7 +13589,7 @@ type OrGroupConstraints implements GroupConstraints {
   """
   How many of the group's elements must be completed.  It never exceeds the
   number of elements, unless the group is empty: it is lowered automatically
-  when elements leave a group that still has some.
+  whenever elements join or leave a group that then has fewer.
   """
   minimumRequired: PosShort!
 }
@@ -13639,7 +13639,7 @@ type Group {
   timeEstimateRange: CalculatedCategorizedTimeRange
 
   """
-  Prepared time by band ignoring `minimumRequired`, for observations that can be
+  Prepared time by band ignoring OR groups' `minimumRequired`, for observations that can be
   calculated.  In order for an observation to have an estimate, it must be
   fully defined such that a sequence can be generated for it.  All defined
   observations in every band present in the group are included.
@@ -13768,10 +13768,10 @@ enum GroupConstraintViolationCode {
   OBSERVATIONS_PER_NIGHT_MULTIPLE_SITES
 
   """
-  Too few elements remain to complete the group: fewer than its minimum are
-  viable (not inactive, nor rejected for their QA state), or, in a group with no
-  minimum, which requires all of its elements, one has been rejected.  Setting a
-  minimum lets a replacement observation take a rejected one's place.
+  Too few elements remain to complete the group: in an OR group, fewer than its
+  `minimumRequired` are viable (not inactive, nor rejected for their QA state);
+  in an AND group, which requires all of its elements, one has been rejected.
+  In an OR group a replacement observation may take a rejected one's place.
   """
   INSUFFICIENT_ELEMENTS
 
@@ -13799,8 +13799,8 @@ When the next element of a group may be observed, given the completions so far.
 The window distinguishes a preferred interval from an allowed one.  `allowed`
 is when the element may be observed without making the group unschedulable.
 `preferred` is `allowed` trimmed to fit the group's `minimumInterval` and
-`maximumInterval`, and so always lies within it.  When `strictIntervals` is
-true, the intervals limit `allowed` too, and the two are the same.  Otherwise
+`maximumInterval` (see `AndGroupConstraints`), and so always lies within it.
+When `strictIntervals` is true, the intervals limit `allowed` too, and the two are the same.  Otherwise
 `allowed` ignores them.  A waiver that accepts an interval's violation lifts
 that interval from `allowed` alone, as if it weren't strict.
 
@@ -13850,32 +13850,29 @@ observation is assumed to be good, so that group progress never sends the
 scheduler back into a group without a QA decision.  The calibrations in a
 per-observation calibration group go with their science observation: they are
 left out when it is, and rejected when it is.  A subgroup with only rejected
-elements is itself rejected.  A group with no `minimumRequired` requires all of
-its elements, rejected ones included, so it is `UNSCHEDULABLE` until a minimum
-is set.  With a minimum, rejected elements are left out, and a replacement (a
-new observation) may take a rejected one's place.  A rejection can still break
-the group's time constraints (its intervals, same night, or observations per
-night), or the order of an ordered group whose later elements are already
-complete, since the completions left are checked without it, and a replacement
-observed later can't undo that.
+elements is itself rejected.  An AND group requires all of its elements,
+rejected ones included, so a rejection makes it `UNSCHEDULABLE`.  It can also
+break the group's time constraints (its intervals, same night, or observations
+per night), or the order of an ordered group whose later elements are already
+complete, since the completions left are checked without it.  An OR group
+leaves rejected elements out, and a replacement (a new observation) may take a
+rejected one's place.
 """
 type GroupProgress {
   status: GroupStatus!
 
   """
   The number of the group's complete elements that count toward it, a subgroup
-  counting as one element.  An ordered group's elements after the first
-  `required` don't count, nor do an unordered group's completions after it is
-  complete.  Always zero while empty or pending, and fewer than `required` while
-  ongoing, except in a group with a minimum observations per night whose night
-  in progress is short of it and may still take an extra observation.
+  counting as one element.  An OR group's completions after it is complete
+  don't count.  Always zero while empty or pending, and fewer than `required`
+  while ongoing.
   """
   completed: NonNegInt!
 
   """
-  The number of elements the group requires: its `minimumRequired`, or, when
-  that is unset, every element that isn't left out (see `GroupStatus.EMPTY`),
-  rejected ones included.  Zero only when empty.
+  The number of elements the group requires: an OR group's `minimumRequired`,
+  or, for an AND group, every element that isn't left out (see
+  `GroupStatus.EMPTY`), rejected ones included.  Zero only when empty.
   """
   required: NonNegInt!
 
@@ -13903,7 +13900,7 @@ type GroupProgress {
   The violations of the group's constraints that its own settings permit, so
   that they don't make it unschedulable and need no waiver: for now, the
   `MINIMUM_INTERVAL` and `MAXIMUM_INTERVAL` violations of a group whose
-  intervals aren't strict (see `Group.strictIntervals`).  A violation that a
+  intervals aren't strict (see `AndGroupConstraints.strictIntervals`).  A violation that a
   waiver accepts is listed by its waiver in `waived` instead.  An ongoing,
   complete or unschedulable group may have them.
   """
@@ -13962,6 +13959,10 @@ judged data taken at the wrong time usable.  A waived violation no longer
 counts against the group, while the constraint itself stays as written, so
 that any other violation is still caught.  A waiver is granted only for a
 violation that has happened.  A revoked waiver is kept, but no longer applies.
+
+A waiver outlives edits of the group's constraints, a change to an OR group
+included: it stays active, applying whenever its violation is found again,
+until it is revoked.
 """
 type GroupConstraintWaiver {
   id: GroupConstraintWaiverId!
@@ -14255,8 +14256,9 @@ input OrGroupConstraintsInput {
   """
   How many of the group's elements must be observed.  For a non-empty group it
   may not exceed the number of elements the group already has; an empty group
-  accepts any value.  It is lowered automatically if elements are later
-  removed, but is left alone once the group is empty.
+  accepts any value, which is lowered to the number of its first elements when
+  they are added.  It is lowered automatically if elements are later removed,
+  but is left alone once the group is empty.
   """
   minimumRequired: PosShort!
 }
@@ -17107,7 +17109,7 @@ type Program {
   timeEstimateRange: CalculatedCategorizedTimeRange
 
   """
-  Prepared time by band ignoring `minimumRequired` in groups, for observations
+  Prepared time by band ignoring OR groups' `minimumRequired`, for observations
   that can be calculated.  In order for an observation to have an estimate, it
   must be fully defined such that a sequence can be generated for it.  All
   defined observations in every band present in the program are included.
@@ -21479,6 +21481,63 @@ input WhereObservationReference {
   index: WhereOrderPosInt
 }
 
+input WhereGroup {
+  """
+  A list of nested group filters that all must match in order for the AND group as a whole to match.
+  """
+  AND: [WhereGroup!]
+
+  """
+  A list of nested group filters where any one match causes the entire OR group as a whole to match.
+  """
+  OR: [WhereGroup!]
+
+  """
+  A nested group filter that must not match in order for the NOT itself to match.
+  """
+  NOT: WhereGroup
+  id: WhereOrderGroupId
+  name: WhereOptionString
+  description: WhereOptionString
+
+  """Matches the program containing the group."""
+  program: WhereProgram
+
+  """
+  Matches the group's standing (`Group.standing`).  A deleted group has no
+  standing, so it matches no standing filter.
+  """
+  standing: WhereCalculatedGroupStanding
+
+  """
+  Matches if some waiver of the group, revoked ones included, matches.  Every
+  condition in the filter, `NOT` included, applies to that one waiver: so
+  `{ violation: { code: { EQ: ORDER } }, revoked: { IS_NULL: true } }` matches
+  an active ORDER waiver, and `{ NOT: { revoked: { IS_NULL: true } } }` a
+  revoked one.
+  The filter can't express that no waiver matches, and negating it from
+  outside (`NOT: { waivers: ... }`) has the same meaning as negating it inside.
+  Use `hasWaiver` and `hasActiveWaiver` to match groups without waivers.
+  """
+  waivers: WhereGroupConstraintWaiver
+
+  """Matches whether the group has any waiver, revoked ones included."""
+  hasWaiver: WhereBoolean
+
+  """
+  Matches whether the group has an active (unrevoked) waiver, whether or not
+  its violation is found now: an OR group keeps the waivers it had as an AND
+  group.
+  """
+  hasActiveWaiver: WhereBoolean
+
+  """Matches whether the group is managed by the system."""
+  system: WhereBoolean
+
+  """Matches the group's constraints (`Group.constraints`)."""
+  constraints: WhereGroupConstraints
+}
+
 """
 Matches a group's constraints (`GroupConstraints`).  `and` matches only AND
 groups and `or` only OR groups, so giving both matches nothing.
@@ -21544,59 +21603,6 @@ input WhereAndGroupConstraints {
 input WhereOrGroupConstraints {
   """Matches how many of the group's elements must be observed."""
   minimumRequired: WhereOrderPosShort
-}
-
-input WhereGroup {
-  """
-  A list of nested group filters that all must match in order for the AND group as a whole to match.
-  """
-  AND: [WhereGroup!]
-
-  """
-  A list of nested group filters where any one match causes the entire OR group as a whole to match.
-  """
-  OR: [WhereGroup!]
-
-  """
-  A nested group filter that must not match in order for the NOT itself to match.
-  """
-  NOT: WhereGroup
-  id: WhereOrderGroupId
-  name: WhereOptionString
-  description: WhereOptionString
-
-  """Matches the program containing the group."""
-  program: WhereProgram
-
-  """
-  Matches the group's standing (`Group.standing`).  A deleted group has no
-  standing, so it matches no standing filter.
-  """
-  standing: WhereCalculatedGroupStanding
-
-  """
-  Matches if some waiver of the group, revoked ones included, matches.  Every
-  condition in the filter, `NOT` included, applies to that one waiver: so
-  `{ violation: { code: { EQ: ORDER } }, revoked: { IS_NULL: true } }` matches
-  an active ORDER waiver, and `{ NOT: { revoked: { IS_NULL: true } } }` a
-  revoked one.
-  The filter can't express that no waiver matches, and negating it from
-  outside (`NOT: { waivers: ... }`) has the same meaning as negating it inside.
-  Use `hasWaiver` and `hasActiveWaiver` to match groups without waivers.
-  """
-  waivers: WhereGroupConstraintWaiver
-
-  """Matches whether the group has any waiver, revoked ones included."""
-  hasWaiver: WhereBoolean
-
-  """Matches whether the group has an active (unrevoked) waiver."""
-  hasActiveWaiver: WhereBoolean
-
-  """Matches whether the group is managed by the system."""
-  system: WhereBoolean
-
-  """Matches the group's constraints (`Group.constraints`)."""
-  constraints: WhereGroupConstraints
 }
 
 """
@@ -22442,10 +22448,14 @@ input WhereOrderPosShort {
   """Matches if the count is ordered before (<) the supplied value."""
   LT: PosShort
 
-  """Matches if the count is ordered after or equal (>=) the supplied value."""
+  """
+  Matches if the count is ordered after or equal (>=) the supplied value.
+  """
   GTE: PosShort
 
-  """Matches if the count is ordered before or equal (<=) the supplied value."""
+  """
+  Matches if the count is ordered before or equal (<=) the supplied value.
+  """
   LTE: PosShort
 }
 

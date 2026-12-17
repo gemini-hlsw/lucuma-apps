@@ -16,9 +16,8 @@ import lucuma.core.model.group.arb.ArbGroupStanding.given
 import lucuma.core.util.CalculatedValue
 import lucuma.core.util.CalculationState
 import lucuma.core.util.arb.ArbEnumerated.given
-import lucuma.odb.json.groupconstraints.given
+import lucuma.odb.json.groupconstraints.query.given
 import lucuma.odb.json.groupprogress.given
-import lucuma.odb.json.time.query.given
 import munit.ScalaCheckSuite
 import org.scalacheck.Prop.forAll
 
