@@ -64,15 +64,16 @@ import spire.std.any.*
 import scalajs.js.JSConverters.*
 
 case class ProposalDetailsBody(
-  detailsAligner:   Aligner[ProgramDetails, ProgramPropertiesInput],
-  proposalAligner:  Aligner[Proposal, ProposalPropertiesInput],
-  cfps:             List[CallForProposal],
-  users:            List[ProgramUser],
-  setReviewer:      Option[ProgramUser] => Callback,
-  setMentor:        Option[ProgramUser] => Callback,
-  readonly:         Boolean,
-  aeonInstruments:  Map[Instrument, Site],
-  maxTooActivation: TooActivation
+  detailsAligner:    Aligner[ProgramDetails, ProgramPropertiesInput],
+  proposalAligner:   Aligner[Proposal, ProposalPropertiesInput],
+  cfps:              List[CallForProposal],
+  users:             List[ProgramUser],
+  setReviewer:       Option[ProgramUser] => Callback,
+  setMentor:         Option[ProgramUser] => Callback,
+  readonly:          Boolean,
+  aeonInstruments:   Map[Instrument, Site],
+  maxTooActivation:  TooActivation,
+  maxSchedulingMode: SchedulingMode
 ) extends ReactFnProps(ProposalDetailsBody.component):
   val proposal: Proposal                                           = proposalAligner.get
   val timeEstimateRange: CalculatedValue[Option[ProgramTimeRange]] =
@@ -343,7 +344,8 @@ object ProposalDetailsBody:
     showDialog:        View[Visible],
     openSplitsEditor:  Callback,
     aeonInstruments:   Map[Instrument, Site],
-    maxTooActivation:  TooActivation
+    maxTooActivation:  TooActivation,
+    maxSchedulingMode: SchedulingMode
   ): VdomNode =
     val aeonMultiFacilityView: Option[View[Option[AeonMultiFacility]]] =
       gemini.zoom(GeminiProposalType.aeonMultiFacility).toOptionView
@@ -392,10 +394,15 @@ object ProposalDetailsBody:
       }
 
     React.Fragment(
-      FormInfo(
-        maxTooActivation.label,
-        "ToO Activation",
-        tooltip = "The most disruptive ToO activation among the program's observations"
+      <.div(LucumaPrimeStyles.FormColumnVeryCompact, ExploreStyles.ProposalObservationSummary)(
+        FormInfo(
+          maxTooActivation.label,
+          React.Fragment("ToO Activation", HelpIcon("proposal/main/too-activation.md".refined))
+        ),
+        FormInfo(
+          maxSchedulingMode.shortName,
+          React.Fragment("Scheduling Mode", HelpIcon("proposal/main/scheduling-mode.md".refined))
+        )
       ),
       considerForBand3View.map: v =>
         FormEnumDropdownView(
@@ -715,7 +722,8 @@ object ProposalDetailsBody:
               showDialog,
               openSplitsEditor,
               props.aeonInstruments,
-              props.maxTooActivation
+              props.maxTooActivation,
+              props.maxSchedulingMode
             )
           ),
           optKeckView.map(keck =>

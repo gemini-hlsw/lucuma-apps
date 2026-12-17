@@ -11,6 +11,7 @@ import explore.model.arb.ArbObservation.given
 import explore.model.syntax.all.*
 import lucuma.core.enums.CalibrationRole
 import lucuma.core.enums.ObservationWorkflowState
+import lucuma.core.enums.SchedulingMode
 import lucuma.core.enums.TargetDisposition
 import lucuma.core.enums.TooActivation
 import lucuma.core.model.ObservationWorkflow
@@ -183,6 +184,42 @@ class ProgramSummariesSuite extends ScalaCheckSuite:
   test("maxTooActivation: Interrupting is above Rapid, which is above None"):
     assert(TooActivation.None < TooActivation.Rapid)
     assert(TooActivation.Rapid < TooActivation.Interrupting)
+
+  def obsWithMode(obs: Observation, mode: SchedulingMode, isCalibration: Boolean): Observation =
+    Observation.schedulingConstraints
+      .andThen(SchedulingConstraints.schedulingMode)
+      .replace(mode)
+      .andThen(
+        Observation.calibrationRole.replace(Option.when(isCalibration)(CalibrationRole.Twilight))
+      )(obs)
+
+  test("maxSchedulingMode: an empty program is Unconstrained"):
+    assertEquals(emptyPS.maxSchedulingMode, SchedulingMode.Unconstrained)
+
+  test("maxSchedulingMode: every non-calibration observation counts, whatever its state"):
+    forAll: (obs: Observation, mode: SchedulingMode, state: ObservationWorkflowState) =>
+      val ps = emptyPS.upsertObs(
+        Observation.workflowState.replace(state)(obsWithMode(obs, mode, isCalibration = false))
+      )
+      assertEquals(ps.maxSchedulingMode, mode)
+
+  test("maxSchedulingMode: calibrations never contribute"):
+    forAll: (obs: Observation, mode: SchedulingMode) =>
+      val ps = emptyPS.upsertObs(obsWithMode(obs, mode, isCalibration = true))
+      assertEquals(ps.maxSchedulingMode, SchedulingMode.Unconstrained)
+
+  test("maxSchedulingMode: the most restrictive mode wins"):
+    forAll: (obs1: Observation, obs2: Observation, m1: SchedulingMode, m2: SchedulingMode) =>
+      (obs1.id =!= obs2.id) ==> {
+        val ps = emptyPS
+          .upsertObs(obsWithMode(obs1, m1, isCalibration = false))
+          .upsertObs(obsWithMode(obs2, m2, isCalibration = false))
+        assertEquals(ps.maxSchedulingMode, m1.max(m2))
+      }
+
+  test("maxSchedulingMode: Uninterruptible is above NoSplitting, which is above Unconstrained"):
+    assert(SchedulingMode.Unconstrained < SchedulingMode.NoSplitting)
+    assert(SchedulingMode.NoSplitting < SchedulingMode.Uninterruptible)
 
   def obsUsing(obs: Observation, targetId: Target.Id, isCalibration: Boolean): Observation =
     Observation.scienceTargetIds

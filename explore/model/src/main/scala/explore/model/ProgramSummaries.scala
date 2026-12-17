@@ -16,6 +16,7 @@ import lucuma.core.enums.ObservationValidationCode
 import lucuma.core.enums.ObservationWorkflowState
 import lucuma.core.enums.ProgramType
 import lucuma.core.enums.ProposalStatus
+import lucuma.core.enums.SchedulingMode
 import lucuma.core.enums.ScienceBand
 import lucuma.core.enums.Site
 import lucuma.core.enums.TooActivation
@@ -119,6 +120,14 @@ case class ProgramSummaries(
       .map(_.tooActivation)
       .maxOption
       .getOrElse(TooActivation.None)
+
+  // Mirrors the ODB's Program.maxSchedulingMode.
+  lazy val maxSchedulingMode: SchedulingMode =
+    observations.values
+      .filterNot(_.isCalibration)
+      .map(_.schedulingConstraints.schedulingMode)
+      .maxOption
+      .getOrElse(SchedulingMode.Unconstrained)
 
   lazy val obsAttachmentAssignments: ObsAttachmentAssignmentMap =
     observations.toList

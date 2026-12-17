@@ -48,6 +48,7 @@ import lucuma.core.enums.GeminiCallForProposalsType
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.ProgramUserRole
 import lucuma.core.enums.ProposalStatus
+import lucuma.core.enums.SchedulingMode
 import lucuma.core.enums.ScienceSubtype
 import lucuma.core.enums.Site
 import lucuma.core.enums.TooActivation
@@ -86,7 +87,8 @@ case class ProposalEditor(
   proposalIsReadonly: Boolean,
   userIsReadonlyCoi:  Boolean,
   aeonInstruments:    Map[Instrument, Site],
-  maxTooActivation:   TooActivation
+  maxTooActivation:   TooActivation,
+  maxSchedulingMode:  SchedulingMode
 ) extends ReactFnProps(ProposalEditor):
   val optUserId: Option[User.Id]        = userVault.map(_.user.id)
   val proposalOrUserIsReadonly: Boolean = proposalIsReadonly || userIsReadonlyCoi
@@ -352,7 +354,8 @@ object ProposalEditor
                 setFastTurnaroundMentorOnly,
                 props.proposalOrUserIsReadonly,
                 props.aeonInstruments,
-                props.maxTooActivation
+                props.maxTooActivation,
+                props.maxSchedulingMode
               )
             )
           )

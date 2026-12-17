@@ -24,6 +24,7 @@ import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.ProposalStatus
+import lucuma.core.enums.SchedulingMode
 import lucuma.core.enums.Site
 import lucuma.core.enums.TooActivation
 import lucuma.core.model.Program
@@ -57,7 +58,8 @@ case class ProposalTabContents(
   hasDefinedObservations:   Boolean,
   hasUndefinedObservations: Boolean,
   aeonInstruments:          Map[Instrument, Site],
-  maxTooActivation:         TooActivation
+  maxTooActivation:         TooActivation,
+  maxSchedulingMode:        SchedulingMode
 ) extends ReactFnProps(ProposalTabContents.component):
   val proposalStatus: ProposalStatus = programDetails.get.proposalStatus
   val proposalIsReadonly: Boolean    = proposalStatus =!= ProposalStatus.NotSubmitted
@@ -153,7 +155,8 @@ object ProposalTabContents:
                 props.proposalIsReadonly,
                 props.userIsReadonlyCoi,
                 props.aeonInstruments,
-                props.maxTooActivation
+                props.maxTooActivation,
+                props.maxSchedulingMode
               ),
               ProposalSubmissionBar(
                 props.programId,
