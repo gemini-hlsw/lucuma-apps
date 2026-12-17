@@ -52,7 +52,8 @@ object ImagingVariantEditor
             ImagingOffsetsEditor
               .skyOffsetModifier(SkyBracket.skyCount, SkyBracket.skyOffsets)(oldBracket, newBracket)
           // Both sky copies of the pattern take this seed, so the sky positions repeat.
-          SkyBracket.skyOffsets.modify(_.map(_.seeded(Random.nextLong())))(updated)
+          // 53 bits, the most a JSON number keeps in the browser.
+          SkyBracket.skyOffsets.modify(_.map(_.seeded(Random.nextLong(1L << 53))))(updated)
 
       def segmentSummary(pattern: ImagingPattern, segment: ImagingSegment): String =
         val purpose: String   = segment.purpose match
