@@ -7,7 +7,6 @@ import cats.Eq
 import cats.MonadError
 import cats.MonadThrow
 import cats.effect.IO
-import cats.effect.std.Queue
 import cats.syntax.all.*
 import coulomb.*
 import coulomb.Quantity
@@ -24,7 +23,6 @@ import observe.model.Observer
 import observe.model.Operator
 import observe.model.SubsystemOverrides
 import observe.server.InstrumentHandler.ElapsedTime
-import observe.server.engine.Event
 import observe.server.engine.Result
 import observe.server.engine.Result.PauseContext
 import org.typelevel.log4cats.Logger
@@ -62,8 +60,6 @@ case class ObserveContext[F[_]](
 
 // This is far from ideal but we'll address this in another refactoring
 private given Logger[IO] = Slf4jLogger.getLoggerFromName[IO]("observe-engine")
-
-type EventQueue[F[_]] = Queue[F, Event[F]]
 
 def generateStep[F[_]](
   step:        StepGen[F],

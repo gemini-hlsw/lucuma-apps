@@ -39,9 +39,6 @@ extension [F[_]](v: List[Action[F]]) {
     NonEmptyList.fromList(v).foldRight(ac)(_ :: _)
 }
 
-enum ReloadReason:
-  case SequenceFlow, EditEvent
-
 // Type defined to avoid repeating long type definitions everywhere
 type EngineHandle[F[_], A] = Handle[F, EngineState[F], Event[F], A]
 

@@ -26,9 +26,7 @@ private def durationFormatter(separator: String, padded: Boolean = false): Durat
       if padded && minutes.isDefined then f"$seconds%02ds" else s"${seconds}s"
     (hours.map(h => s"${h}h").toList ++ minutesStr.toList :+ secondsStr).mkString(separator)
 
-val DurationFormatter: Duration => String = durationFormatter("")
-
-/** Like `DurationFormatter`, zero-padding the non-leading units, for right-aligned columns. */
+/** Compact duration format, zero-padding the non-leading units, for right-aligned columns. */
 val DurationPaddedFormatter: Duration => String = durationFormatter("", padded = true)
 
 val DurationSpacedFormatter: Duration => String = durationFormatter(" ")
@@ -92,6 +90,3 @@ def formatTC(time: TimeSpan, count: PosInt, coadds: Option[PosInt]): String =
 def formatSN(sn: SignalToNoise): String = f"${sn.toBigDecimal.toDouble}%.1f"
 
 extension (sn: SignalToNoise) def format: String = formatSN(sn)
-
-def abbreviate(s: String, maxLength: Int): String =
-  if (s.length > maxLength) s"${s.substring(0, maxLength)}\u2026" else s

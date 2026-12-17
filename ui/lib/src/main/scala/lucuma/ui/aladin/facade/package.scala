@@ -39,9 +39,6 @@ trait JsClick extends js.Object:
   val isDragging: Boolean
 
 @js.native
-trait AladinColor extends js.Object
-
-@js.native
 trait ColorMap extends js.Object:
   def update(a: String): Unit = js.native
 

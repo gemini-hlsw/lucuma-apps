@@ -27,12 +27,6 @@ import java.time.temporal.ChronoUnit
 final case class GuideCameraTimes(gMag: Double, poorWeather: TimeSpan, goodWeather: TimeSpan)
 // times in seconds
 final case class SVCameraTimes(gMag: Double, poorWeather: TimeSpan, goodWeather: TimeSpan)
-final case class ReadoutTimes(
-  mode:     GhostReadMode,
-  binning:  GhostBinning,
-  readRed:  TimeSpan,
-  readBlue: TimeSpan
-)
 // times in seconds
 final case class CalibrationWheelPosition(pos: String, blue: TimeSpan, red: TimeSpan)
 

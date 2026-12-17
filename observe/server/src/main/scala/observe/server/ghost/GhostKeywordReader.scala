@@ -3,7 +3,6 @@
 
 package observe.server.ghost
 
-import cats.Applicative
 import cats.effect.Ref
 import cats.effect.Sync
 import cats.syntax.all.*
@@ -14,7 +13,6 @@ import lucuma.core.enums.GhostResolutionMode
 import lucuma.core.model.sequence.ghost.GhostDetector
 import lucuma.core.util.TimeSpan
 import observe.model.CurrentConditions
-import observe.server.keywords.*
 
 sealed trait GhostKeywordsReader[F[_]] {
   def basePos: F[Boolean]
@@ -38,33 +36,6 @@ sealed trait GhostKeywordsReader[F[_]] {
   val targetName: F[Option[String]]
   def slitCount: F[Option[Int]]
   def slitDuration: F[Option[Double]]
-}
-
-final class DefaultGhostKeywordsReader[F[_]: Applicative]
-    extends GhostKeywordsReader[F]
-    with GhostTargetName {
-
-  val basePos: F[Boolean]                 = true.pure[F]
-  val srifu1: F[String]                   = "".pure[F]
-  val srifu2: F[String]                   = "".pure[F]
-  val hrifu1: F[String]                   = "".pure[F]
-  val hrifu2: F[String]                   = "".pure[F]
-  val fiberAgitator1Enabled: F[Boolean]   = false.pure[F]
-  val fiberAgitator2Enabled: F[Boolean]   = false.pure[F]
-  val redCount: F[Option[Int]]            = intDefault[F].map(_.some)
-  val redDuration: F[Option[Double]]      = doubleDefault[F].map(_.some)
-  val redCcds: F[Option[String]]          = strDefault[F].map(_.some)
-  val redReadMode: F[Option[String]]      = strDefault[F].map(_.some)
-  val blueCount: F[Option[Int]]           = intDefault[F].map(_.some)
-  val blueDuration: F[Option[Double]]     = doubleDefault[F].map(_.some)
-  val blueCcds: F[Option[String]]         = strDefault[F].map(_.some)
-  val blueReadMode: F[Option[String]]     = strDefault[F].map(_.some)
-  val resolutionMode: F[String]           = strDefault[F]
-  val targetMode: F[Option[String]]       = strDefault[F].map(_.some)
-  val targetName: F[Option[String]]       = strDefault[F].map(_.some)
-  val slitCount: F[Option[Int]]           = intDefault[F].map(_.some)
-  val slitDuration: F[Option[Double]]     = doubleDefault[F].map(_.some)
-  val exposureDuration: F[Option[Double]] = doubleDefault[F].map(_.some)
 }
 
 object GhostKeywordsReader extends GhostLUT with GhostTargetName {

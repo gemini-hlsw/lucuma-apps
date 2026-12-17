@@ -17,13 +17,7 @@ object GmosNorthDynamicConfigSubquery
   override val subquery = gql"""
     {
       exposure $TimeSpanSubquery
-      readout {
-        xBin
-        yBin
-        ampCount
-        ampGain
-        ampReadMode
-      }
+      readout $GmosCcdModeSubquery
       dtax
       roi
       gratingConfig {
