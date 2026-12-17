@@ -106,14 +106,16 @@ trait ImagingVariantDecoders:
           for
             order              <- grouped.downField("order").as[WavelengthOrder]
             pattern            <- grouped.downField("pattern").as[ImagingPattern]
+            roundUp            <- grouped.downField("roundUp").as[Boolean]
             exposuresPerOffset <- grouped.downField("exposuresPerOffset").as[PosInt]
-          yield ImagingVariant.Grouped(order, pattern, exposuresPerOffset)
+          yield ImagingVariant.Grouped(order, pattern, roundUp, exposuresPerOffset)
         case ImagingVariantType.Interleaved =>
           val interleaved = c.downField("interleaved")
           for
             pattern            <- interleaved.downField("pattern").as[ImagingPattern]
+            roundUp            <- interleaved.downField("roundUp").as[Boolean]
             exposuresPerOffset <- interleaved.downField("exposuresPerOffset").as[PosInt]
-          yield ImagingVariant.Interleaved(pattern, exposuresPerOffset)
+          yield ImagingVariant.Interleaved(pattern, roundUp, exposuresPerOffset)
         case ImagingVariantType.PreImaging  =>
           val preimaging = c.downField("preImaging")
           for

@@ -779,6 +779,7 @@ extension (iv: ImagingVariant.Grouped)
     GroupedImagingVariantInput(
       order = iv.order.assign,
       pattern = iv.pattern.toInput.assign,
+      roundUp = iv.roundUp.assign,
       exposuresPerOffset = iv.exposuresPerOffset.assign
     )
 
@@ -786,6 +787,7 @@ extension (iv: ImagingVariant.Interleaved)
   def toInput: InterleavedImagingVariantInput =
     InterleavedImagingVariantInput(
       pattern = iv.pattern.toInput.assign,
+      roundUp = iv.roundUp.assign,
       exposuresPerOffset = iv.exposuresPerOffset.assign
     )
 

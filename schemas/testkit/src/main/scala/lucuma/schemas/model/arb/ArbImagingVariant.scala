@@ -61,14 +61,16 @@ trait ArbImagingVariant:
     for
       order              <- arbitrary[WavelengthOrder]
       pattern            <- arbitrary[ImagingPattern]
+      roundUp            <- arbitrary[Boolean]
       exposuresPerOffset <- arbitrary[PosInt]
-    yield ImagingVariant.Grouped(order, pattern, exposuresPerOffset)
+    yield ImagingVariant.Grouped(order, pattern, roundUp, exposuresPerOffset)
 
   val genInterleaved: Gen[ImagingVariant.Interleaved] =
     for
       pattern            <- arbitrary[ImagingPattern]
+      roundUp            <- arbitrary[Boolean]
       exposuresPerOffset <- arbitrary[PosInt]
-    yield ImagingVariant.Interleaved(pattern, exposuresPerOffset)
+    yield ImagingVariant.Interleaved(pattern, roundUp, exposuresPerOffset)
 
   val genPreImaging: Gen[ImagingVariant.PreImaging] =
     for
@@ -92,11 +94,12 @@ trait ArbImagingVariant:
       .contramap(p => (p.generators, p.segments))
 
   given Cogen[ImagingVariant.Grouped] =
-    Cogen[(WavelengthOrder, ImagingPattern, PosInt)]
-      .contramap(o => (o.order, o.pattern, o.exposuresPerOffset))
+    Cogen[(WavelengthOrder, ImagingPattern, Boolean, PosInt)]
+      .contramap(o => (o.order, o.pattern, o.roundUp, o.exposuresPerOffset))
 
   given Cogen[ImagingVariant.Interleaved] =
-    Cogen[(ImagingPattern, PosInt)].contramap(o => (o.pattern, o.exposuresPerOffset))
+    Cogen[(ImagingPattern, Boolean, PosInt)]
+      .contramap(o => (o.pattern, o.roundUp, o.exposuresPerOffset))
 
   given Cogen[ImagingVariant.PreImaging] =
     Cogen[(Offset, Offset, Offset, Offset, PosInt)].contramap(o =>

@@ -26,6 +26,7 @@ object ImagingVariantSubquery extends GraphQLSubquery.Typed[ObservationDB, Imagi
             guiding
           }
         }
+        roundUp
         exposuresPerOffset
       }
       interleaved {
@@ -38,6 +39,7 @@ object ImagingVariantSubquery extends GraphQLSubquery.Typed[ObservationDB, Imagi
             guiding
           }
         }
+        roundUp
         exposuresPerOffset
       }
       preImaging {

@@ -20,6 +20,7 @@
             { "generator": 0, "purpose": "OBJECT", "count": null, "guiding": "ENABLED" }
           ]
         },
+        "roundUp": true,
         "exposuresPerOffset": 1
       },
       "interleaved": null,

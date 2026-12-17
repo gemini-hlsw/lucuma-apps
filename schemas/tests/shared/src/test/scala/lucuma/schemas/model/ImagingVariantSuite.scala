@@ -29,6 +29,7 @@ class ImagingVariantSuite extends ScalaCheckSuite:
         ImagingVariant.Grouped(
           WavelengthOrder.Increasing,
           ImagingPattern.Default,
+          false,
           v.exposuresPerOffset
         )
       )

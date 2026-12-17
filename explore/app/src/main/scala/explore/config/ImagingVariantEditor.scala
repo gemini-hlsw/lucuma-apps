@@ -70,6 +70,23 @@ object ImagingVariantEditor
 
       def offsetsEditor(
         pattern:            View[ImagingPattern],
+        roundUp:            View[Boolean],
+        exposuresPerOffset: View[PosInt]
+      ): VdomNode =
+        React.Fragment(offsetsInputs(pattern, exposuresPerOffset), roundUpCheckbox(roundUp))
+
+      def roundUpCheckbox(roundUp: View[Boolean]): VdomNode =
+        <.div(ExploreStyles.ImagingPreImagingOffsetsLabel)(
+          CheckboxView(
+            id = "round-up".refined,
+            value = roundUp,
+            label = "Complete every repetition of the offset pattern",
+            disabled = props.readonly
+          )
+        )
+
+      def offsetsInputs(
+        pattern:            View[ImagingPattern],
         exposuresPerOffset: View[PosInt]
       ): VdomNode =
         pattern
@@ -139,12 +156,14 @@ object ImagingVariantEditor
             ),
             offsetsEditor(
               grouped.zoom(ImagingVariant.Grouped.pattern),
+              grouped.zoom(ImagingVariant.Grouped.roundUp),
               grouped.zoom(ImagingVariant.Grouped.exposuresPerOffset)
             )
           ),
         interleavedView.map[VdomNode]: interleaved =>
           offsetsEditor(
             interleaved.zoom(ImagingVariant.Interleaved.pattern),
+            interleaved.zoom(ImagingVariant.Interleaved.roundUp),
             interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset)
           ),
         preImagingView.map[VdomNode]: preImaging =>

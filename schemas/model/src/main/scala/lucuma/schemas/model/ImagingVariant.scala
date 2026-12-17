@@ -21,10 +21,12 @@ enum ImagingVariant(val variantType: ImagingVariantType) derives Eq:
   case Grouped(
     order:              WavelengthOrder,
     pattern:            ImagingPattern,
+    roundUp:            Boolean,
     exposuresPerOffset: PosInt
   ) extends ImagingVariant(ImagingVariantType.Grouped)
   case Interleaved(
     pattern:            ImagingPattern,
+    roundUp:            Boolean,
     exposuresPerOffset: PosInt
   ) extends ImagingVariant(ImagingVariantType.Interleaved)
   case PreImaging(
@@ -50,25 +52,25 @@ enum ImagingVariant(val variantType: ImagingVariantType) derives Eq:
 
   def toVariantType(newVariantType: ImagingVariantType): ImagingVariant =
     this match
-      case Grouped(_, pattern, exposuresPerOffset)    =>
+      case Grouped(_, pattern, roundUp, exposuresPerOffset)  =>
         newVariantType match
           case ImagingVariantType.Grouped     => this
-          case ImagingVariantType.Interleaved => Interleaved(pattern, exposuresPerOffset)
+          case ImagingVariantType.Interleaved => Interleaved(pattern, roundUp, exposuresPerOffset)
           case ImagingVariantType.PreImaging  =>
             PreImaging.Default.copy(exposuresPerOffset = exposuresPerOffset)
-      case Interleaved(pattern, exposuresPerOffset)   =>
+      case Interleaved(pattern, roundUp, exposuresPerOffset) =>
         newVariantType match
           case ImagingVariantType.Grouped     =>
-            Grouped(WavelengthOrder.Increasing, pattern, exposuresPerOffset)
+            Grouped(WavelengthOrder.Increasing, pattern, roundUp, exposuresPerOffset)
           case ImagingVariantType.Interleaved => this
           case ImagingVariantType.PreImaging  =>
             PreImaging.Default.copy(exposuresPerOffset = exposuresPerOffset)
-      case PreImaging(_, _, _, _, exposuresPerOffset) =>
+      case PreImaging(_, _, _, _, exposuresPerOffset)        =>
         newVariantType match
           case ImagingVariantType.Grouped     =>
-            Grouped(WavelengthOrder.Increasing, ImagingPattern.Default, exposuresPerOffset)
+            Grouped(WavelengthOrder.Increasing, ImagingPattern.Default, false, exposuresPerOffset)
           case ImagingVariantType.Interleaved =>
-            Interleaved(ImagingPattern.Default, exposuresPerOffset)
+            Interleaved(ImagingPattern.Default, false, exposuresPerOffset)
           case ImagingVariantType.PreImaging  => this
 
 object ImagingVariant:
@@ -82,10 +84,12 @@ object ImagingVariant:
   object Grouped:
     val order: Lens[Grouped, WavelengthOrder]     = Focus[Grouped](_.order)
     val pattern: Lens[Grouped, ImagingPattern]    = Focus[Grouped](_.pattern)
+    val roundUp: Lens[Grouped, Boolean]           = Focus[Grouped](_.roundUp)
     val exposuresPerOffset: Lens[Grouped, PosInt] = Focus[Grouped](_.exposuresPerOffset)
 
   object Interleaved:
     val pattern: Lens[Interleaved, ImagingPattern]    = Focus[Interleaved](_.pattern)
+    val roundUp: Lens[Interleaved, Boolean]           = Focus[Interleaved](_.roundUp)
     val exposuresPerOffset: Lens[Interleaved, PosInt] = Focus[Interleaved](_.exposuresPerOffset)
 
   object PreImaging:
