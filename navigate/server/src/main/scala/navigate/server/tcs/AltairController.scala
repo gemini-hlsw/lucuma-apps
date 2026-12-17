@@ -109,9 +109,13 @@ trait AltairController[F[_]] {
    * The Altair part of disabling the guide, which has to be done after the M1 and M2 guide (the
    * outer loop) was turned off, as `disable` does in TCC: open the AO loop (the inner one, between
    * the Altair wavefront sensor and its deformable mirror), if it is closed, and flatten the
-   * mirror. Only the natural guide star mode is supported, in the others it is logged that the AO
-   * loop is left as it is. If the observation does not use Altair, nothing is done, and Altair is
-   * not even read, so its absence does not get in the way.
+   * mirror. It does not depend on what Navigate remembers about the last configuration, because
+   * Altair may have been left closed by a Navigate that was restarted, or by TCC. If the mode is
+   * not known, Altair is read anyway, and if it cannot be read that is logged and ignored, so an
+   * Altair that is not there (or not used) does not get in the way of a slew. If the mode is known
+   * to use Altair, a failure to read it fails the call. Only the natural guide star mode is
+   * supported when the mode is known to be a laser one, in which case it is logged that the AO loop
+   * is left as it is.
    */
   def disableGuide: F[Unit]
 
@@ -526,20 +530,16 @@ object AltairController {
                 )
             else false.pure[F]
 
-          override def disableGuide: F[Unit] =
+          override def disableGuide: F[Unit] = {
+            val open = aoLoopClosed.flatMap(openAoLoop.whenA)
             modeRef.get.flatMap {
-              case None                 => ().pure[F]
-              case Some(AltairMode.Ngs) => aoLoopClosed.flatMap(openAoLoop.whenA)
-              case Some(_)              =>
-                aoLoopClosed.flatMap { closed =>
-                  Logger[F]
-                    .warn(
-                      "Altair guide: the AO loop is closed and its mode is not natural guide star, " +
-                        "so it is left closed"
-                    )
-                    .whenA(closed)
-                }
+              case None => // Altair may have been left closed by a previous Navigate or by TCC, or may not be there at all
+                open.handleErrorWith(e =>
+                  Logger[F].warn(e)("Altair guide: cannot check or open the AO loop, ignored")
+                )
+              case _    => open
             }
+          }
 
           override def startLgsCorrections(config: AltairGuideConfig): F[Unit] =
             checkMode(config) *> {

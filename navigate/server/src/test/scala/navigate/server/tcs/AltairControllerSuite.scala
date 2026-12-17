@@ -427,34 +427,40 @@ class AltairControllerSuite extends CatsEffectSuite {
     }
   }
 
-  altairTest("Disabling the guide leaves Altair alone if the observation does not use it") {
+  altairTest("Disabling the guide opens a loop that was closed before Navigate knew the mode") {
     (ctrl, tcs, ao) =>
       for {
-        _  <- ctrl.configure(config(AltairMode.Ngs).some)
-        _  <- ctrl.configure(none)
-        _  <- ao.update(_.copy(aoLoopRunning = true))
-        _  <- ctrl.disableGuide
-        s  <- tcs.get
-        as <- ao.get
+        _ <- ao.update(_.copy(aoLoopRunning = true))
+        _ <- tcs.update(_.copy(aoFlatten = TestChannel.State.default))
+        _ <- ctrl.disableGuide
+        s <- tcs.get
       } yield {
-        assertEquals(s.aoCorrect.value, none)
-        assert(as.aoLoopRunning)
+        assertEquals(s.aoCorrect.value, "OFF".some)
+        assertEquals(s.aoFlatten.value, "1".some)
       }
   }
 
-  altairTest("Disabling the guide leaves the loop closed if the mode is not NGS or not known") {
+  altairTest("Disabling the guide opens the loop also if the observation does not use Altair") {
     (ctrl, tcs, ao) =>
       for {
-        _  <- ao.update(_.copy(aoLoopRunning = true))
-        _  <- ctrl.disableGuide
-        s1 <- tcs.get
-        _  <- ctrl.configure(config(AltairMode.Lgs).some)
-        _  <- ctrl.disableGuide
-        s2 <- tcs.get
-      } yield {
-        assertEquals(s1.aoCorrect.value, none)
-        assertEquals(s2.aoCorrect.value, none)
-      }
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        _ <- ctrl.configure(none)
+        _ <- ao.update(_.copy(aoLoopRunning = true))
+        _ <- ctrl.disableGuide
+        s <- tcs.get
+      } yield assertEquals(s.aoCorrect.value, "OFF".some)
+  }
+
+  altairTest("Disabling the guide opens the loop also in the laser modes") { (ctrl, tcs, ao) =>
+    List(AltairMode.Lgs, AltairMode.LgsP1).traverse_ { m =>
+      for {
+        _ <- ao.update(_.copy(aoLoopRunning = true))
+        _ <- tcs.update(_.copy(aoCorrect = TestChannel.State.default))
+        _ <- ctrl.configure(config(m).some)
+        _ <- ctrl.disableGuide
+        s <- tcs.get
+      } yield assertEquals(s.aoCorrect.value, "OFF".some)
+    }
   }
 
   altairScsTest("The M2 deadband is set, also when Altair is not used") { (ctrl, _, ao, scs) =>
