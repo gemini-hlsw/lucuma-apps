@@ -192,7 +192,8 @@ object Routing:
                 programSummaries.get.hasDefinedObservations,
                 programSummaries.get.hasUndefinedObservations,
                 programSummaries.get.aeonEligibleInstruments,
-                programSummaries.get.maxTooActivation
+                programSummaries.get.maxTooActivation,
+                programSummaries.get.maxSchedulingMode
               )
       .orEmpty
 
