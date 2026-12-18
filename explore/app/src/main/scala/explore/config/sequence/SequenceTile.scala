@@ -12,6 +12,7 @@ import explore.*
 import explore.components.*
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
+import explore.config.offsets.OffsetGridDisplay
 import explore.config.sequence.byInstrument.*
 import explore.model.AppContext
 import explore.model.AttachmentList
@@ -31,6 +32,7 @@ import japgolly.scalajs.react.vdom.TagOf
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.CalibrationRole
 import lucuma.core.enums.SequenceType
+import lucuma.core.math.Offset
 import lucuma.core.model.Target
 import lucuma.core.model.sequence.InstrumentExecutionConfig
 import lucuma.core.util.TimeSpan
@@ -39,6 +41,7 @@ import lucuma.react.primereact.Button
 import lucuma.react.primereact.Dialog
 import lucuma.react.primereact.DialogPosition
 import lucuma.react.primereact.Message
+import lucuma.react.primereact.Tooltip
 import lucuma.react.primereact.TooltipOptions
 import lucuma.react.primereact.tooltip.*
 import lucuma.refined.*
@@ -110,6 +113,7 @@ object SequenceTile
         confirmRegenerate <- useStateView(false)
         isReverting       <- useStateView(IsActive(false))
         confirmRevert     <- useStateView(false)
+        showOffsets       <- useStateView(false)
       yield
         given Logger[IO] = ctx.logger
 
@@ -279,14 +283,65 @@ object SequenceTile
               )
             .getOrElse(executed)
 
+        val isImaging: Boolean =
+          props.basicConfiguration.exists:
+            case _: BasicConfiguration.GmosNorthImaging | _: BasicConfiguration.GmosSouthImaging |
+                _: BasicConfiguration.Flamingos2Imaging | _: BasicConfiguration.GnirsImaging =>
+              true
+            case _ => false
+
+        val offsets: SequenceOffsets =
+          liveSequence.sequence.toOption
+            .flatMap(_.get)
+            .fold(SequenceOffsets.Empty)(d => SequenceOffsets.fromConfig(d.config))
+
+        def offsetsPanel(name: String, id: String, positions: List[Offset]): Option[VdomNode] =
+          Option.when(positions.nonEmpty):
+            <.div(
+              <.h4(s"$name (${positions.length})"),
+              OffsetGridDisplay(positions, id = id)
+            )
+
+        val offsetsButton: Option[VdomNode] =
+          Option.when(isImaging):
+            React.Fragment(
+              Button(
+                onClick = showOffsets.set(true),
+                label = "Offsets",
+                icon = Icons.LocationDot,
+                disabled = !offsets.hasOffsets,
+                tooltip =
+                  if offsets.hasOffsets then "Show the positions of the science sequence"
+                  else "The science sequence has no offsets",
+                tooltipOptions =
+                  TooltipOptions(position = Tooltip.Position.Top, showOnDisabled = true)
+              ).mini.compact.withMods(testId := "explore-sequence-offsets"),
+              Dialog(
+                visible = showOffsets.get,
+                onHide = showOffsets.set(false),
+                header = "Science sequence offsets",
+                position = DialogPosition.Top,
+                modal = true,
+                resizable = false
+              )(
+                <.div(ExploreStyles.SequenceOffsets)(
+                  offsetsPanel("Science", "sequence-offsets-science", offsets.science),
+                  offsetsPanel("Sky", "sequence-offsets-sky", offsets.sky)
+                ),
+                Option.when[VdomNode](offsets.hasMore):
+                  <.div("The sequence is longer than what is loaded, so positions may be missing.")
+              )
+            )
+
         val title =
           <.span(ExploreStyles.SequenceTileTitle)(
             summary,
             <.span(ExploreStyles.SequenceTileCustomization)(
               customizedBadge,
+              offsetsButton,
               regenerateAcquisitionButton,
               revertSequenceButton
-            ).when(customizedSequences.nonEmpty || canRevertSequence)
+            ).when(customizedSequences.nonEmpty || canRevertSequence || isImaging)
           )
 
         val mismatchError = Message(

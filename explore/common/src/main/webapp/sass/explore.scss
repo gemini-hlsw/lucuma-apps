@@ -6091,6 +6091,23 @@ span.explore-offsets-count {
   }
 }
 
+.explore-sequence-offsets {
+  display: flex;
+  gap: 1em;
+
+  > div {
+    width: 400px;
+    height: 430px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  h4 {
+    margin: 0;
+    text-align: center;
+  }
+}
+
 .offset-grid-display {
   display: flex;
   justify-content: center;
