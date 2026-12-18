@@ -56,6 +56,16 @@ object GroupQueriesGQL:
     """
 
   @GraphQL
+  trait WaiveGroupConstraintMutation extends GraphQLOperation[ObservationDB]:
+    override val document = gql"""
+      mutation($$input: WaiveGroupConstraintInput!) {
+        waiveGroupConstraint(input: $$input) {
+          waiver { id }
+        }
+      }
+    """
+
+  @GraphQL
   trait CreateGroupMutation extends GraphQLOperation[ObservationDB]:
     override val document = gql"""
       mutation($$input: CreateGroupInput!) {

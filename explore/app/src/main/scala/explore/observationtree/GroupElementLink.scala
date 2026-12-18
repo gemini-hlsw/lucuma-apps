@@ -37,6 +37,17 @@ object GroupElementLink:
   private def observationLabel(obs: Observation): String =
     s"${obs.reference.fold(obs.id.show)(_.label)} ${obs.title}"
 
+  /** The element's name, as the link shows it. */
+  def label(
+    element:      Either[Group.Id, Observation.Id],
+    observations: ObservationList,
+    groups:       GroupList
+  ): String =
+    element.fold(
+      gid => groups.get(gid).fold(gid.show)(groupLabel),
+      oid => observations.get(oid).fold(oid.show)(observationLabel)
+    )
+
   private val component = ScalaFnComponent[Props]: props =>
     for ctx <- useGivenContext(AppContext)
     yield

@@ -3592,6 +3592,55 @@ img.partner-split-flag {
       font-size: smaller;
     }
   }
+
+  .explore-group-violations {
+    h4 {
+      margin: 0 0 0.25em;
+    }
+
+    ul {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5em;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+}
+
+// One violation that blocks a group: its message and action, then any note.
+.explore-group-violation {
+  padding: 0.5em 0.75em;
+  border: 1px solid var(--red-500);
+  border-radius: 4px;
+
+  .explore-group-violation-message {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5em;
+
+    > .p-button {
+      flex-shrink: 0;
+    }
+  }
+}
+
+.explore-group-violation-note {
+  margin-top: 0.25em;
+  color: var(--text-color-secondary);
+  font-size: smaller;
+}
+
+.explore-group-waive-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+
+  textarea {
+    width: 100%;
+  }
 }
 
 // Severity on the left, the staff-only dismiss checkbox on the right.

@@ -21,6 +21,7 @@ import lucuma.core.math.BrightnessUnits.*
 import lucuma.core.math.dimensional.*
 import lucuma.core.model.*
 import lucuma.core.model.ExposureTimeMode.*
+import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupConstraints
 import lucuma.core.model.sequence.Atom
 import lucuma.core.model.sequence.Step
@@ -46,6 +47,7 @@ import lucuma.core.model.sequence.igrins2.Igrins2DynamicConfig
 import lucuma.core.util.*
 import lucuma.itc.ItcGhostDetector
 import lucuma.odb.data.AltairConfiguration
+import lucuma.schemas.ObservationDB.Enums.GroupConstraintViolationCode
 import lucuma.schemas.ObservationDB.Enums.PartnerLinkType
 import lucuma.schemas.ObservationDB.Enums.PosAngleConstraintMode
 import lucuma.schemas.ObservationDB.Enums.TelluricTag
@@ -364,6 +366,32 @@ extension (c: GroupConstraints)
       a => GroupConstraintsInput.And(a.toInput),
       o => GroupConstraintsInput.Or(OrGroupConstraintsInput(o.minimumRequired))
     )
+
+extension (e: Either[Group.Id, Observation.Id])
+  def toInput: GroupElementInput =
+    e.fold(GroupElementInput.GroupId(_), GroupElementInput.ObservationId(_))
+
+extension (n: ObservingNight)
+  def toInput: ObservingNightInput = ObservingNightInput(n.site, n.toLocalDate)
+
+extension (w: GroupConstraintViolation.Waivable)
+  /** The violation's kind, and the element or night where it happened. */
+  def toInput: GroupConstraintViolationInput =
+    import GroupConstraintViolation.Waivable.*
+    def atElement(code: GroupConstraintViolationCode, e: Either[Group.Id, Observation.Id]) =
+      GroupConstraintViolationInput(code, element = e.toInput.assign)
+    def onNight(code: GroupConstraintViolationCode, n: ObservingNight)                     =
+      GroupConstraintViolationInput(code, night = n.toInput.assign)
+    w match
+      case Order(e)                       => atElement(GroupConstraintViolationCode.Order, e)
+      case MinimumInterval(e)             => atElement(GroupConstraintViolationCode.MinimumInterval, e)
+      case MaximumInterval(e)             => atElement(GroupConstraintViolationCode.MaximumInterval, e)
+      case RejectedElement(e)             => atElement(GroupConstraintViolationCode.RejectedElement, e)
+      case SameNight(n)                   => onNight(GroupConstraintViolationCode.SameNight, n)
+      case ObservationsPerNightMinimum(n) =>
+        onNight(GroupConstraintViolationCode.ObservationsPerNightMinimum, n)
+      case ObservationsPerNightMaximum(n) =>
+        onNight(GroupConstraintViolationCode.ObservationsPerNightMaximum, n)
 
 extension (etm: ExposureTimeMode)
   def toInput: ExposureTimeModeInput = etm match

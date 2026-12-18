@@ -9,8 +9,10 @@ import crystal.react.hooks.*
 import explore.Icons
 import explore.components.ui.ExploreStyles
 import explore.model.Group
+import explore.model.GroupList
 import explore.model.GroupProgressDisplay.*
 import explore.model.Observation
+import explore.model.ObservationList
 import explore.observationtree.GroupStatusBadge
 import explore.observationtree.WaiverMarker
 import explore.syntax.ui.*
@@ -18,6 +20,7 @@ import fs2.Stream
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.Site
+import lucuma.core.model.Program
 import lucuma.core.model.group.GroupProgress
 import lucuma.core.util.CalculatedValue
 import lucuma.core.util.Timestamp
@@ -44,13 +47,18 @@ object GroupProgressTitle
     )
 
 /**
- * A group's progress: what its status means, how many of its elements are complete, and when the
- * next one may be observed.
+ * A group's progress: what its status means, how many of its elements are complete, when the next
+ * one may be observed, and the violations that block it.
  */
 case class GroupProgressBody(
-  progress: CalculatedValue[Option[GroupProgress]],
-  children: List[Either[Observation, Group]],
-  site:     Option[Site]
+  group:        Group,
+  progress:     CalculatedValue[Option[GroupProgress]],
+  children:     List[Either[Observation, Group]],
+  site:         Option[Site],
+  programId:    Program.Id,
+  observations: ObservationList,
+  groups:       GroupList,
+  canEdit:      Boolean
 ) extends ReactFnProps(GroupProgressBody.component)
 
 object GroupProgressBody:
@@ -132,6 +140,17 @@ object GroupProgressBody:
           <.div(ExploreStyles.GroupProgressTile, props.progress.staleClass)(
             <.div(progress.explanation),
             countRow(progress, props.children),
-            now.toOption.flatMap(nextWindow(progress, props.site, _))
+            now.toOption.flatMap(nextWindow(progress, props.site, _)),
+            progress match
+              case p: GroupProgress.Unschedulable =>
+                GroupViolations(
+                  props.group,
+                  p.violations.toList,
+                  props.programId,
+                  props.observations,
+                  props.groups,
+                  props.canEdit
+                ): VdomNode
+              case _                              => EmptyVdom
           ): VdomNode
         .getOrElse(EmptyVdom)

@@ -12,7 +12,9 @@ import explore.components.TileController
 import explore.components.ui.ExploreStyles
 import explore.model.Group
 import explore.model.GroupEditTileIds
+import explore.model.GroupList
 import explore.model.Observation
+import explore.model.ObservationList
 import explore.model.enums.GridLayoutSection
 import explore.model.enums.GroupWarning
 import explore.model.layout.LayoutsMap
@@ -26,9 +28,12 @@ import lucuma.ui.undo.UndoSetter
 
 case class ObsGroupTiles(
   userId:         Option[User.Id],
+  programId:      Program.Id,
   group:          UndoSetter[Group],
   groupWarnings:  Option[NonEmptySet[GroupWarning]],
   children:       List[Either[Observation, Group]],
+  observations:   ObservationList,
+  groups:         GroupList,
   site:           Option[Site],
   childCount:     Int,
   hasSubgroups:   Boolean,
@@ -72,7 +77,16 @@ object ObsGroupTiles
           SimpleTile(GroupEditTileIds.GroupProgressId.id, "Progress")(_ =>
             TileContents(
               title = GroupProgressTitle(props.group.get),
-              body = GroupProgressBody(progress, props.children, props.site)
+              body = GroupProgressBody(
+                props.group.get,
+                progress,
+                props.children,
+                props.site,
+                props.programId,
+                props.observations,
+                props.groups,
+                !(props.readonly || props.group.get.system)
+              )
                 .withKey(props.group.get.id.toString)
                 .toUnmounted
             )
