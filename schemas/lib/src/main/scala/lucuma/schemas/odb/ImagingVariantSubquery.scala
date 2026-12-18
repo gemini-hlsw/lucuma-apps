@@ -17,15 +17,29 @@ object ImagingVariantSubquery extends GraphQLSubquery.Typed[ObservationDB, Imagi
       variantType
       grouped {
         order
-        offsets $TelescopeConfigGeneratorSubquery
-        skyCount
-        skyOffsets $TelescopeConfigGeneratorSubquery
+        pattern {
+          generators $TelescopeConfigGeneratorSubquery
+          segments {
+            generator
+            purpose
+            count
+            guiding
+          }
+        }
+        roundUp
         exposuresPerOffset
       }
       interleaved {
-        offsets $TelescopeConfigGeneratorSubquery
-        skyCount
-        skyOffsets $TelescopeConfigGeneratorSubquery
+        pattern {
+          generators $TelescopeConfigGeneratorSubquery
+          segments {
+            generator
+            purpose
+            count
+            guiding
+          }
+        }
+        roundUp
         exposuresPerOffset
       }
       preImaging {

@@ -6,7 +6,6 @@ package lucuma.schemas.model
 import cats.Eq
 import cats.derived.*
 import eu.timepit.refined.cats.given
-import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.ImagingVariantType
 import lucuma.core.enums.WavelengthOrder
@@ -21,15 +20,13 @@ import monocle.macros.GenPrism
 enum ImagingVariant(val variantType: ImagingVariantType) derives Eq:
   case Grouped(
     order:              WavelengthOrder,
-    offsets:            Option[TelescopeConfigGenerator],
-    skyCount:           NonNegInt,
-    skyOffsets:         Option[TelescopeConfigGenerator],
+    pattern:            ImagingPattern,
+    roundUp:            Boolean,
     exposuresPerOffset: PosInt
   ) extends ImagingVariant(ImagingVariantType.Grouped)
   case Interleaved(
-    offsets:            Option[TelescopeConfigGenerator],
-    skyCount:           NonNegInt,
-    skyOffsets:         Option[TelescopeConfigGenerator],
+    pattern:            ImagingPattern,
+    roundUp:            Boolean,
     exposuresPerOffset: PosInt
   ) extends ImagingVariant(ImagingVariantType.Interleaved)
   case PreImaging(
@@ -55,26 +52,25 @@ enum ImagingVariant(val variantType: ImagingVariantType) derives Eq:
 
   def toVariantType(newVariantType: ImagingVariantType): ImagingVariant =
     this match
-      case Grouped(order, offsets, skyCount, skyOffsets, exposuresPerOffset) =>
+      case Grouped(_, pattern, roundUp, exposuresPerOffset)  =>
         newVariantType match
           case ImagingVariantType.Grouped     => this
-          case ImagingVariantType.Interleaved =>
-            Interleaved(offsets, skyCount, skyOffsets, exposuresPerOffset)
+          case ImagingVariantType.Interleaved => Interleaved(pattern, roundUp, exposuresPerOffset)
           case ImagingVariantType.PreImaging  =>
             PreImaging.Default.copy(exposuresPerOffset = exposuresPerOffset)
-      case Interleaved(offsets, skyCount, skyOffsets, exposuresPerOffset)    =>
+      case Interleaved(pattern, roundUp, exposuresPerOffset) =>
         newVariantType match
           case ImagingVariantType.Grouped     =>
-            Grouped(WavelengthOrder.Increasing, offsets, skyCount, skyOffsets, exposuresPerOffset)
+            Grouped(WavelengthOrder.Increasing, pattern, roundUp, exposuresPerOffset)
           case ImagingVariantType.Interleaved => this
           case ImagingVariantType.PreImaging  =>
             PreImaging.Default.copy(exposuresPerOffset = exposuresPerOffset)
-      case PreImaging(_, _, _, _, exposuresPerOffset)                        =>
+      case PreImaging(_, _, _, _, exposuresPerOffset)        =>
         newVariantType match
           case ImagingVariantType.Grouped     =>
-            Grouped(WavelengthOrder.Increasing, None, 0.refined, None, exposuresPerOffset)
+            Grouped(WavelengthOrder.Increasing, ImagingPattern.Default, false, exposuresPerOffset)
           case ImagingVariantType.Interleaved =>
-            Interleaved(None, 0.refined, None, exposuresPerOffset)
+            Interleaved(ImagingPattern.Default, false, exposuresPerOffset)
           case ImagingVariantType.PreImaging  => this
 
 object ImagingVariant:
@@ -86,23 +82,15 @@ object ImagingVariant:
     GenPrism[ImagingVariant, ImagingVariant.PreImaging]
 
   object Grouped:
-    val order: Lens[Grouped, WavelengthOrder]                       = Focus[Grouped](_.order)
-    val offsets: Lens[Grouped, Option[TelescopeConfigGenerator]]    =
-      Focus[Grouped](_.offsets)
-    val skyCount: Lens[Grouped, NonNegInt]                          = Focus[Grouped](_.skyCount)
-    val skyOffsets: Lens[Grouped, Option[TelescopeConfigGenerator]] =
-      Focus[Grouped](_.skyOffsets)
-    val exposuresPerOffset: Lens[Grouped, PosInt]                   =
-      Focus[Grouped](_.exposuresPerOffset)
+    val order: Lens[Grouped, WavelengthOrder]     = Focus[Grouped](_.order)
+    val pattern: Lens[Grouped, ImagingPattern]    = Focus[Grouped](_.pattern)
+    val roundUp: Lens[Grouped, Boolean]           = Focus[Grouped](_.roundUp)
+    val exposuresPerOffset: Lens[Grouped, PosInt] = Focus[Grouped](_.exposuresPerOffset)
 
   object Interleaved:
-    val offsets: Lens[Interleaved, Option[TelescopeConfigGenerator]]    =
-      Focus[Interleaved](_.offsets)
-    val skyCount: Lens[Interleaved, NonNegInt]                          = Focus[Interleaved](_.skyCount)
-    val skyOffsets: Lens[Interleaved, Option[TelescopeConfigGenerator]] =
-      Focus[Interleaved](_.skyOffsets)
-    val exposuresPerOffset: Lens[Interleaved, PosInt]                   =
-      Focus[Interleaved](_.exposuresPerOffset)
+    val pattern: Lens[Interleaved, ImagingPattern]    = Focus[Interleaved](_.pattern)
+    val roundUp: Lens[Interleaved, Boolean]           = Focus[Interleaved](_.roundUp)
+    val exposuresPerOffset: Lens[Interleaved, PosInt] = Focus[Interleaved](_.exposuresPerOffset)
 
   object PreImaging:
     val Default: PreImaging =

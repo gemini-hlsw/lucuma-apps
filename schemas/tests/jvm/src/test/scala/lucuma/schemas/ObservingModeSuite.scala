@@ -46,9 +46,8 @@ class ObservingModeSuite extends FunSuite:
           variant,
           ImagingVariant.Grouped(
             order = WavelengthOrder.Increasing,
-            offsets = none,
-            skyCount = 0.refined,
-            skyOffsets = none,
+            pattern = ImagingPattern.Default,
+            roundUp = true,
             exposuresPerOffset = 1.refined
           )
         )

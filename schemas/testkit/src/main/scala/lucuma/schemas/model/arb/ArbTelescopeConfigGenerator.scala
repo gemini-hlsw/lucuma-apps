@@ -5,6 +5,8 @@ package lucuma.schemas.model.arb
 
 import cats.data.NonEmptyList
 import cats.laws.discipline.arbitrary.*
+import eu.timepit.refined.scalacheck.all.given
+import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.geom.arb.ArbOffsetGenerator.given
 import lucuma.core.model.sequence.arb.ArbTelescopeConfig.given
 import lucuma.schemas.model.TelescopeConfigGenerator
@@ -23,7 +25,9 @@ trait ArbTelescopeConfigGenerator:
   val genFromOffsetGenerator: Gen[TelescopeConfigGenerator.FromOffsetGenerator] =
     for {
       offsetGenerator <- arbitrary[lucuma.core.geom.OffsetGenerator]
-    } yield TelescopeConfigGenerator.FromOffsetGenerator(offsetGenerator)
+      seed            <- arbitrary[Option[Long]]
+      count           <- arbitrary[Option[PosInt]]
+    } yield TelescopeConfigGenerator.FromOffsetGenerator(offsetGenerator, seed, count)
 
   given Arbitrary[TelescopeConfigGenerator] =
     Arbitrary[TelescopeConfigGenerator]:
@@ -33,10 +37,10 @@ trait ArbTelescopeConfigGenerator:
     Cogen[
       Either[
         NonEmptyList[lucuma.core.model.sequence.TelescopeConfig],
-        lucuma.core.geom.OffsetGenerator
+        (lucuma.core.geom.OffsetGenerator, Option[Long], Option[PosInt])
       ]
     ].contramap:
-      case TelescopeConfigGenerator.Enumerated(values)             => Left(values)
-      case TelescopeConfigGenerator.FromOffsetGenerator(offsetGen) => Right(offsetGen)
+      case TelescopeConfigGenerator.Enumerated(values)                 => Left(values)
+      case TelescopeConfigGenerator.FromOffsetGenerator(og, seed, cnt) => Right((og, seed, cnt))
 
 object ArbTelescopeConfigGenerator extends ArbTelescopeConfigGenerator

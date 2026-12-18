@@ -26,10 +26,13 @@ object TelescopeConfigGeneratorSubquery
       random {
         size $AngleSubquery
         center $OffsetSubquery
+        seed
+        count
       }
       spiral {
         size $AngleSubquery
         center $OffsetSubquery
+        seed
       }
       uniform {
         cornerA $OffsetSubquery
