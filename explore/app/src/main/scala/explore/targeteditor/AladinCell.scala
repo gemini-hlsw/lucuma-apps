@@ -39,6 +39,7 @@ import lucuma.schemas.model.SlotId
 import lucuma.ui.aladin.AladinFullScreen as UIFullScreen
 import lucuma.ui.aladin.AladinFullScreenControl
 import lucuma.ui.aladin.Fov
+import lucuma.ui.aladin.ImageSurvey
 import lucuma.ui.reusability.given
 import lucuma.ui.syntax.all.*
 import lucuma.ui.syntax.all.given
@@ -173,7 +174,8 @@ object AladinCell extends ModelOptics with AladinCommon:
           o.fovDec.some,
           o.saturation.value.some,
           o.brightness.value.some,
-          o.viewOffset.some
+          o.viewOffset.some,
+          (o.imageSurvey, o.imageSurveyDefault).some
         )
         .flatMap(_.traverse_(id => storeId(id).to[IO]))
         .runAsync
@@ -287,6 +289,10 @@ object AladinCell extends ModelOptics with AladinCommon:
 
       val offsetOnCenter = saver(props.obsTargets.ids).offsetOnCenter
 
+      val surveySetter = (chosen: ImageSurvey, default: ImageSurvey) =>
+        targetIds.get.flatMap:
+          saver(_).mod(_.withSurvey(chosen, default), AsterismVisualOptions.surveyChanged)
+
       val guideStar = props.guideStarSelection.get.analysis
 
       val agsResults     = props.ags.results
@@ -352,6 +358,7 @@ object AladinCell extends ModelOptics with AladinCommon:
           pendingSlots,
           fovSetter,
           offsetChangeInAladin.reuseAlways,
+          surveySetter,
           guideStar,
           agsResults,
           props.anglesToTest,

@@ -151,6 +151,8 @@ object UserPreferencesQueriesGQL {
         fovDec
         viewOffsetP
         viewOffsetQ
+        imageSurvey
+        imageSurveyDefault
         lucumaAsterisms {
           targetId
         }
@@ -171,6 +173,8 @@ object UserPreferencesQueriesGQL {
         fovDec
         viewOffsetP
         viewOffsetQ
+        imageSurvey
+        imageSurveyDefault
         lucumaAsterisms {
           targetId
         }

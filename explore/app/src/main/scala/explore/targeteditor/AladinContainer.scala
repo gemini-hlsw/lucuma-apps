@@ -58,6 +58,8 @@ import lucuma.core.model.Tracking
 import lucuma.core.util.Timestamp
 import lucuma.react.common.Css
 import lucuma.react.common.ReactFnProps
+import lucuma.react.primereact.Dropdown
+import lucuma.react.primereact.SelectItem
 import lucuma.react.primereact.Tooltip
 import lucuma.react.resizeDetector.hooks.*
 import lucuma.refined.*
@@ -92,6 +94,7 @@ case class AladinContainer(
   pendingSlots:           Set[SlotId],
   updateFov:              Fov => Callback,
   updateViewOffset:       Offset => Callback,
+  updateSurvey:           (ImageSurvey, ImageSurvey) => Callback,
   selectedGuideStar:      Option[AgsAnalysis.Usable],
   agsResults:             AgsCalculationResults,
   anglesToTest:           Option[NonEmptyList[Angle]],
@@ -365,18 +368,21 @@ object AladinContainer extends AladinCommon {
                                       props.options.viewOffset
             )
           )
-        survey                  <- useMemo(props.vizConf.map(_.conditionsWavelength)):
+        defaultSurvey           <- useMemo(props.vizConf.map(_.conditionsWavelength)):
                                      _.map(surveyForWavelength).getOrElse(ImageSurvey.DSS)
+        survey                  <-
+          useMemo((defaultSurvey, props.options.imageSurvey, props.options.imageSurveyDefault)):
+            (d, _, _) => props.options.surveyFor(d.value)
         mirror                  <- useState(none[(ImageSurvey, Option[HipsMirror])])
         targetCoords            <-
           useMemo(
             (props.obsTargets, survey, props.obsTimeTracking, props.obsTimeCoords)
           ): (obsTargets, s, trackingMap, coords) =>
             targetCoordinates(obsTargets, trackingMap, coords, s.value.epoch)
-        // Update coordinates if obsTargets or obsTime or survey changes
+        // Update coordinates if obsTargets or obsTime or the default survey changes
         // NOTE: Do not update the dependencies, or you might break sh@t. If this updates
-        // too often, `Center on Target` will not work.
-        _                       <- useEffectWithDeps((props.obsTargets, props.obsTime, survey)): (_, _, _) =>
+        // too often, `Center on Target` will not work. A survey picked by hand keeps the view.
+        _                       <- useEffectWithDeps((props.obsTargets, props.obsTime, defaultSurvey)): (_, _, _) =>
                                      currentPos.setState(
                                        positionFromBaseAndOffset(props.obsTimeCoords.baseOrBlindCoords,
                                                                  props.options.viewOffset
@@ -775,7 +781,21 @@ object AladinContainer extends AladinCommon {
             ReactFragment(
               aladinRef.value.map(AladinZoomControl(_)),
               HelpIcon("aladin-cell.md".refined, ExploreStyles.AladinHelpIcon),
-              <.div(ExploreStyles.AladinSurvey, s"Survey: ${survey.value.name}$serverSuffix"),
+              <.div(ExploreStyles.AladinSurvey)(
+                "Survey: ",
+                Dropdown(
+                  value = survey.value,
+                  panelClass = ExploreStyles.AladinSurveyPanel,
+                  valueTemplate = _.value.name,
+                  onChange = (s: ImageSurvey) => props.updateSurvey(s, defaultSurvey.value),
+                  options = ImageSurvey.values.toList.map: s =>
+                    SelectItem(
+                      value = s,
+                      label = if s === defaultSurvey.value then s"${s.name} (default)" else s.name
+                    )
+                ),
+                serverSuffix
+              ),
               (resize.width, resize.height, aladinRef.value)
                 .mapN(
                   TargetsOverlay(

@@ -1,0 +1,4 @@
+table:
+  name: exploreImageSurvey
+  schema: public
+is_enum: true

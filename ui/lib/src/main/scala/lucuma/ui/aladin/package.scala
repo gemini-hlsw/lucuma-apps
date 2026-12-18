@@ -106,7 +106,7 @@ enum ImageSurvey(
 ) derives Enumerated:
   case DSS
       extends ImageSurvey(
-        "dss_color",
+        "dss",
         "DSS",
         NonEmptyList
           .of(
@@ -118,7 +118,7 @@ enum ImageSurvey(
       )
   case TWOMASS
       extends ImageSurvey(
-        "twomass_color",
+        "twomass",
         "2MASS",
         NonEmptyList
           .of(

@@ -2104,6 +2104,12 @@ svg.fa-check.explore-success-icon {
   }
 }
 
+// The panel is not nested in the aladin cell
+.aladin-survey-panel.p-dropdown-panel .p-dropdown-item {
+  font-size: var(--pl-mini-font-size);
+  padding: 0.25em 0.5em;
+}
+
 // The panel is not nested in the obs badge
 .obs-state-select-panel.p-dropdown-panel {
   background-color: var(--obs-badge-input-background);

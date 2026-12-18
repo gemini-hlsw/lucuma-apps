@@ -54,6 +54,8 @@ type ExploreAsterismPreferences {
   fovDec: bigint
   fovRA: bigint
   id: Int!
+  imageSurvey: ExploreImageSurveyEnum
+  imageSurveyDefault: ExploreImageSurveyEnum
 
   """An array relationship"""
   lucumaAsterisms(
@@ -173,6 +175,8 @@ input ExploreAsterismPreferencesBoolExp {
   fovDec: BigintComparisonExp
   fovRA: BigintComparisonExp
   id: IntComparisonExp
+  imageSurvey: ExploreImageSurveyEnumComparisonExp
+  imageSurveyDefault: ExploreImageSurveyEnumComparisonExp
   lucumaAsterisms: LucumaAsterismBoolExp
   lucumaUser: LucumaUserBoolExp
   saturation: IntComparisonExp
@@ -212,6 +216,8 @@ input ExploreAsterismPreferencesInsertInput {
   fovDec: bigint
   fovRA: bigint
   id: Int
+  imageSurvey: ExploreImageSurveyEnum
+  imageSurveyDefault: ExploreImageSurveyEnum
   lucumaAsterisms: LucumaAsterismArrRelInsertInput
   lucumaUser: LucumaUserObjRelInsertInput
   saturation: Int
@@ -282,6 +288,8 @@ input ExploreAsterismPreferencesOrderBy {
   fovDec: OrderBy
   fovRA: OrderBy
   id: OrderBy
+  imageSurvey: OrderBy
+  imageSurveyDefault: OrderBy
   lucumaAsterismsAggregate: LucumaAsterismAggregateOrderBy
   lucumaUser: LucumaUserOrderBy
   saturation: OrderBy
@@ -312,6 +320,12 @@ enum ExploreAsterismPreferencesSelectColumn {
   id
 
   """column name"""
+  imageSurvey
+
+  """column name"""
+  imageSurveyDefault
+
+  """column name"""
   saturation
 
   """column name"""
@@ -332,6 +346,8 @@ input ExploreAsterismPreferencesSetInput {
   fovDec: bigint
   fovRA: bigint
   id: Int
+  imageSurvey: ExploreImageSurveyEnum
+  imageSurveyDefault: ExploreImageSurveyEnum
   saturation: Int
   userId: String
   viewOffsetP: bigint
@@ -397,6 +413,12 @@ enum ExploreAsterismPreferencesUpdateColumn {
 
   """column name"""
   id
+
+  """column name"""
+  imageSurvey
+
+  """column name"""
+  imageSurveyDefault
 
   """column name"""
   saturation
@@ -766,6 +788,142 @@ type ExploreFinderChartVarianceFields {
   rotate: Float
   scaleX: Float
   scaleY: Float
+}
+
+"""
+columns and relationships of "exploreImageSurvey"
+"""
+type ExploreImageSurvey {
+  id: String!
+}
+
+"""
+aggregated selection of "exploreImageSurvey"
+"""
+type ExploreImageSurveyAggregate {
+  aggregate: ExploreImageSurveyAggregateFields
+  nodes: [ExploreImageSurvey!]!
+}
+
+"""
+aggregate fields of "exploreImageSurvey"
+"""
+type ExploreImageSurveyAggregateFields {
+  count(columns: [ExploreImageSurveySelectColumn!], distinct: Boolean): Int!
+  max: ExploreImageSurveyMaxFields
+  min: ExploreImageSurveyMinFields
+}
+
+"""
+Boolean expression to filter rows from the table "exploreImageSurvey". All fields are combined with a logical 'AND'.
+"""
+input ExploreImageSurveyBoolExp {
+  _and: [ExploreImageSurveyBoolExp!]
+  _not: ExploreImageSurveyBoolExp
+  _or: [ExploreImageSurveyBoolExp!]
+  id: StringComparisonExp
+}
+
+"""
+unique or primary key constraints on table "exploreImageSurvey"
+"""
+enum ExploreImageSurveyConstraint {
+  """
+  unique or primary key constraint on columns "id"
+  """
+  exploreImageSurvey_pkey
+}
+
+enum ExploreImageSurveyEnum {
+  DSS
+  TWOMASS
+}
+
+"""
+Boolean expression to compare columns of type "ExploreImageSurveyEnum". All fields are combined with logical 'AND'.
+"""
+input ExploreImageSurveyEnumComparisonExp {
+  _eq: ExploreImageSurveyEnum
+  _in: [ExploreImageSurveyEnum!]
+  _isNull: Boolean
+  _neq: ExploreImageSurveyEnum
+  _nin: [ExploreImageSurveyEnum!]
+}
+
+"""
+input type for inserting data into table "exploreImageSurvey"
+"""
+input ExploreImageSurveyInsertInput {
+  id: String
+}
+
+"""aggregate max on columns"""
+type ExploreImageSurveyMaxFields {
+  id: String
+}
+
+"""aggregate min on columns"""
+type ExploreImageSurveyMinFields {
+  id: String
+}
+
+"""
+response of any mutation on the table "exploreImageSurvey"
+"""
+type ExploreImageSurveyMutationResponse {
+  """number of rows affected by the mutation"""
+  affected_rows: Int!
+
+  """data from the rows affected by the mutation"""
+  returning: [ExploreImageSurvey!]!
+}
+
+"""
+on_conflict condition type for table "exploreImageSurvey"
+"""
+input ExploreImageSurveyOnConflict {
+  constraint: ExploreImageSurveyConstraint!
+  update_columns: [ExploreImageSurveyUpdateColumn!]! = []
+  where: ExploreImageSurveyBoolExp
+}
+
+"""Ordering options when selecting data from "exploreImageSurvey"."""
+input ExploreImageSurveyOrderBy {
+  id: OrderBy
+}
+
+"""primary key columns input for table: exploreImageSurvey"""
+input ExploreImageSurveyPkColumnsInput {
+  id: String!
+}
+
+"""
+select columns of table "exploreImageSurvey"
+"""
+enum ExploreImageSurveySelectColumn {
+  """column name"""
+  id
+}
+
+"""
+input type for updating data in table "exploreImageSurvey"
+"""
+input ExploreImageSurveySetInput {
+  id: String
+}
+
+"""
+update columns of table "exploreImageSurvey"
+"""
+enum ExploreImageSurveyUpdateColumn {
+  """column name"""
+  id
+}
+
+input ExploreImageSurveyUpdates {
+  """sets the columns of the filtered rows to the given values"""
+  _set: ExploreImageSurveySetInput
+  where: ExploreImageSurveyBoolExp!
 }
 
 """
@@ -4851,6 +5009,8 @@ input exploreAsterismPreferences_streamCursorValueInput {
   fovDec: bigint
   fovRA: bigint
   id: Int
+  imageSurvey: ExploreImageSurveyEnum
+  imageSurveyDefault: ExploreImageSurveyEnum
   saturation: Int
   userId: String
   viewOffsetP: bigint
@@ -5024,6 +5184,22 @@ input exploreFinderChart_variance_order_by {
   rotate: OrderBy
   scaleX: OrderBy
   scaleY: OrderBy
+}
+
+"""
+Streaming cursor of the table "exploreImageSurvey"
+"""
+input exploreImageSurvey_streamCursorInput {
+  """Stream column input with initial value"""
+  initialValue: exploreImageSurvey_streamCursorValueInput!
+
+  """cursor ordering"""
+  ordering: CursorOrdering
+}
+
+"""Initial value of the column from where the streaming should start"""
+input exploreImageSurvey_streamCursorValueInput {
+  id: String
 }
 
 """
@@ -5645,6 +5821,19 @@ type Mutation {
   deleteExploreFinderChartByPk(attachmentId: String!, observationId: String!): ExploreFinderChart
 
   """
+  delete data from the table: "exploreImageSurvey"
+  """
+  deleteExploreImageSurvey(
+    """filter the rows which have to be deleted"""
+    where: ExploreImageSurveyBoolExp!
+  ): ExploreImageSurveyMutationResponse
+
+  """
+  delete single row from the table: "exploreImageSurvey"
+  """
+  deleteExploreImageSurveyByPk(id: String!): ExploreImageSurvey
+
+  """
   delete data from the table: "exploreLogLevel"
   """
   deleteExploreLogLevel(
@@ -5908,6 +6097,28 @@ type Mutation {
     """upsert condition"""
     onConflict: ExploreFinderChartOnConflict
   ): ExploreFinderChart
+
+  """
+  insert data into the table: "exploreImageSurvey"
+  """
+  insertExploreImageSurvey(
+    """the rows to be inserted"""
+    objects: [ExploreImageSurveyInsertInput!]!
+
+    """upsert condition"""
+    onConflict: ExploreImageSurveyOnConflict
+  ): ExploreImageSurveyMutationResponse
+
+  """
+  insert a single row into the table: "exploreImageSurvey"
+  """
+  insertExploreImageSurveyOne(
+    """the row to be inserted"""
+    object: ExploreImageSurveyInsertInput!
+
+    """upsert condition"""
+    onConflict: ExploreImageSurveyOnConflict
+  ): ExploreImageSurvey
 
   """
   insert data into the table: "exploreLogLevel"
@@ -6350,6 +6561,34 @@ type Mutation {
     """updates to execute, in order"""
     updates: [ExploreFinderChartUpdates!]!
   ): [ExploreFinderChartMutationResponse]
+
+  """
+  update data of the table: "exploreImageSurvey"
+  """
+  updateExploreImageSurvey(
+    """sets the columns of the filtered rows to the given values"""
+    _set: ExploreImageSurveySetInput
+
+    """filter the rows which have to be updated"""
+    where: ExploreImageSurveyBoolExp!
+  ): ExploreImageSurveyMutationResponse
+
+  """
+  update single row of the table: "exploreImageSurvey"
+  """
+  updateExploreImageSurveyByPk(
+    """sets the columns of the filtered rows to the given values"""
+    _set: ExploreImageSurveySetInput
+    pk_columns: ExploreImageSurveyPkColumnsInput!
+  ): ExploreImageSurvey
+
+  """
+  update multiples rows of table: "exploreImageSurvey"
+  """
+  updateExploreImageSurveyMany(
+    """updates to execute, in order"""
+    updates: [ExploreImageSurveyUpdates!]!
+  ): [ExploreImageSurveyMutationResponse]
 
   """
   update data of the table: "exploreLogLevel"
@@ -7016,6 +7255,51 @@ type Query {
   fetch data from the table: "exploreFinderChart" using primary key columns
   """
   exploreFinderChartByPk(attachmentId: String!, observationId: String!): ExploreFinderChart
+
+  """
+  fetch data from the table: "exploreImageSurvey"
+  """
+  exploreImageSurvey(
+    """distinct select on columns"""
+    distinctOn: [ExploreImageSurveySelectColumn!]
+
+    """limit the number of rows returned"""
+    limit: Int
+
+    """skip the first n rows. Use only with order_by"""
+    offset: Int
+
+    """sort the rows by one or more columns"""
+    orderBy: [ExploreImageSurveyOrderBy!]
+
+    """filter the rows returned"""
+    where: ExploreImageSurveyBoolExp
+  ): [ExploreImageSurvey!]!
+
+  """
+  fetch aggregated fields from the table: "exploreImageSurvey"
+  """
+  exploreImageSurveyAggregate(
+    """distinct select on columns"""
+    distinctOn: [ExploreImageSurveySelectColumn!]
+
+    """limit the number of rows returned"""
+    limit: Int
+
+    """skip the first n rows. Use only with order_by"""
+    offset: Int
+
+    """sort the rows by one or more columns"""
+    orderBy: [ExploreImageSurveyOrderBy!]
+
+    """filter the rows returned"""
+    where: ExploreImageSurveyBoolExp
+  ): ExploreImageSurveyAggregate!
+
+  """
+  fetch data from the table: "exploreImageSurvey" using primary key columns
+  """
+  exploreImageSurveyByPk(id: String!): ExploreImageSurvey
 
   """
   fetch data from the table: "exploreLogLevel"
@@ -7869,6 +8153,65 @@ type Subscription {
     """filter the rows returned"""
     where: ExploreFinderChartBoolExp
   ): [ExploreFinderChart!]!
+
+  """
+  fetch data from the table: "exploreImageSurvey"
+  """
+  exploreImageSurvey(
+    """distinct select on columns"""
+    distinctOn: [ExploreImageSurveySelectColumn!]
+
+    """limit the number of rows returned"""
+    limit: Int
+
+    """skip the first n rows. Use only with order_by"""
+    offset: Int
+
+    """sort the rows by one or more columns"""
+    orderBy: [ExploreImageSurveyOrderBy!]
+
+    """filter the rows returned"""
+    where: ExploreImageSurveyBoolExp
+  ): [ExploreImageSurvey!]!
+
+  """
+  fetch aggregated fields from the table: "exploreImageSurvey"
+  """
+  exploreImageSurveyAggregate(
+    """distinct select on columns"""
+    distinctOn: [ExploreImageSurveySelectColumn!]
+
+    """limit the number of rows returned"""
+    limit: Int
+
+    """skip the first n rows. Use only with order_by"""
+    offset: Int
+
+    """sort the rows by one or more columns"""
+    orderBy: [ExploreImageSurveyOrderBy!]
+
+    """filter the rows returned"""
+    where: ExploreImageSurveyBoolExp
+  ): ExploreImageSurveyAggregate!
+
+  """
+  fetch data from the table: "exploreImageSurvey" using primary key columns
+  """
+  exploreImageSurveyByPk(id: String!): ExploreImageSurvey
+
+  """
+  fetch data from the table in a streaming manner : "exploreImageSurvey"
+  """
+  exploreImageSurveyStream(
+    """maximum number of rows returned in a single batch"""
+    batchSize: Int!
+
+    """cursor to stream the results returned by the query"""
+    cursor: [exploreImageSurvey_streamCursorInput]!
+
+    """filter the rows returned"""
+    where: ExploreImageSurveyBoolExp
+  ): [ExploreImageSurvey!]!
 
   """
   fetch data from the table: "exploreLogLevel"

@@ -50,3 +50,4 @@ trait UserPreferencesDB:
     type LucumaWavelengthUnitsEnum    = explore.model.enums.WavelengthUnits
     type LucumaThemeEnum              = lucuma.ui.enums.Theme
     type LucumaLineOfSightMotionEnum  = explore.model.enums.LineOfSightMotion
+    type ExploreImageSurveyEnum       = lucuma.ui.aladin.ImageSurvey
