@@ -119,6 +119,31 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
       Some("0 / 3")
     )
 
+  test("the status in words gives the count, except for an empty group"):
+    assertEquals(GroupProgress.Empty().statusInWords, "Empty")
+    assertEquals(GroupProgress.Pending(Three).statusInWords, "Not started · 0 of 3 complete")
+    assertEquals(GroupProgress.Ongoing(Two, Three, None).statusInWords,
+                 "In progress · 2 of 3 complete"
+    )
+    assertEquals(GroupProgress.Complete(ThreeDone, Three).statusInWords,
+                 "Complete · 3 of 3 complete"
+    )
+    assertEquals(
+      GroupProgress
+        .Unschedulable(Two,
+                       Three,
+                       NonEmptyList.one(GroupConstraintViolation.Unwaivable.InsufficientElements)
+        )
+        .statusInWords,
+      "Can't complete · 2 of 3 complete"
+    )
+
+  test("violation and waiver counts in words"):
+    assertEquals(violationsText(1), "1 violation")
+    assertEquals(violationsText(2), "2 violations")
+    assertEquals(waiversInEffectText(1), "1 waiver in effect")
+    assertEquals(waiversInEffectText(3), "3 waivers in effect")
+
   test("an ongoing group's explanation gives its count"):
     assertEquals(GroupProgress.Ongoing(Two, Three, None).explanation, "2 of 3 complete.")
 

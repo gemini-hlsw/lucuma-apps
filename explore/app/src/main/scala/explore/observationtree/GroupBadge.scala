@@ -10,31 +10,68 @@ import explore.Icons
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
 import explore.model.Group
+import explore.model.GroupProgressDisplay.*
 import explore.model.enums.GroupWarning
+import explore.syntax.ui.*
 import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.core.model.group.GroupProgress
+import lucuma.core.util.CalculatedValue
 import lucuma.react.common.*
-import lucuma.react.floatingui.Placement
-import lucuma.react.floatingui.syntax.*
 import lucuma.react.primereact.Button
+import lucuma.react.primereact.Tooltip
+import lucuma.react.primereact.tooltip.*
 import lucuma.ui.primereact.*
 
+/**
+ * A group's node in the observation tree: its kind and name, then its progress status and waivers
+ * in effect, with its warnings and actions on the right.
+ *
+ * @param progress
+ *   the group's calculated progress, or None for a system group or one not calculated yet
+ * @param firstViolation
+ *   the message of the first violation, for an unschedulable group
+ */
 case class GroupBadge(
-  group:     Group,
-  warnings:  Option[NonEmptySet[GroupWarning]],
-  selected:  Boolean,
-  onClickCB: ReactMouseEvent => Callback,
-  href:      String,
-  deleteCB:  Callback,
-  cloneCB:   Option[Callback] = none,
-  isEmpty:   Boolean,
-  readonly:  Boolean
+  group:          Group,
+  warnings:       Option[NonEmptySet[GroupWarning]],
+  selected:       Boolean,
+  onClickCB:      ReactMouseEvent => Callback,
+  href:           String,
+  deleteCB:       Callback,
+  cloneCB:        Option[Callback] = none,
+  isEmpty:        Boolean,
+  readonly:       Boolean,
+  progress:       Option[CalculatedValue[GroupProgress]] = none,
+  firstViolation: Option[String] = none
 ) extends ReactFnProps(GroupBadge.component):
   val isDisabled: Boolean = readonly || group.system
 
 object GroupBadge:
   private type Props = GroupBadge
+
+  private def progressTooltip(
+    calculated:      CalculatedValue[GroupProgress],
+    waiversInEffect: Int,
+    firstViolation:  Option[String]
+  ): VdomNode =
+    val progress                     = calculated.value
+    val violations: Option[VdomNode] =
+      progress match
+        case p: GroupProgress.Unschedulable =>
+          <.div(
+            <.strong(violationsText(p.violations.length)),
+            firstViolation.map(m => <.div(ExploreStyles.GroupBadgeTooltipDetail, m))
+          ).some
+        case _                              => none
+    <.div(ExploreStyles.GroupBadgeTooltip)(
+      <.strong(progress.statusInWords),
+      violations.whenDefined,
+      <.div(ExploreStyles.GroupBadgeTooltipDetail, waiversInEffectText(waiversInEffect))
+        .when(waiversInEffect > 0),
+      calculated.staleTooltip.map(<.div(ExploreStyles.GroupBadgeTooltipDetail, _)).whenDefined
+    )
 
   private val component = ScalaFnComponent[Props]: props =>
     val group = props.group
@@ -43,9 +80,11 @@ object GroupBadge:
     val warningIcon = props.warnings.map(nes =>
       <.span(Icons.MissingInfoIcon)
         .withTooltip(
-          if (nes.length === 1) nes.head.shortMsg
-          else
-            <.ul(nes.toList.toTagMod(using w => <.li(w.shortMsg)))
+          content =
+            if (nes.length === 1) nes.head.shortMsg
+            else
+              <.ul(nes.toList.toTagMod(using w => <.li(w.shortMsg))),
+          position = Tooltip.Position.Top
         )
     )
 
@@ -60,7 +99,7 @@ object GroupBadge:
           disabled = !props.isEmpty
         ).small
           // Tooltip is shown only if the group is not empty
-      ).withTooltipUnless(props.isEmpty, "Empty group before deleting", Placement.Right)
+      ).withTooltipUnless(props.isEmpty, "Empty group before deleting", Tooltip.Position.Right.some)
         // Completely hidden when disabled
         .unless(props.isDisabled)
 
@@ -73,18 +112,31 @@ object GroupBadge:
         onClickE = e => e.preventDefaultCB *> e.stopPropagationCB *> props.cloneCB.getOrEmpty
       ).withMods(testId := "explore-group-badge-duplicate").small.unless(props.isDisabled)
 
+    val status: Option[VdomNode] =
+      props.progress.map: calculated =>
+        val waiversInEffect = group.waiversInEffect.size
+        <.span(ExploreStyles.GroupBadgeStatus, calculated.staleClass)(
+          GroupStatusBadge(calculated.value),
+          WaiverMarker(waiversInEffect)
+        ).withTooltip(
+          content = progressTooltip(calculated, waiversInEffect, props.firstViolation),
+          position = Tooltip.Position.Right,
+          clazz = ExploreStyles.GroupBadgeTooltipPanel
+        )
+
     <.a(
       ExploreStyles.ObsTreeGroupLeaf |+| ExploreStyles.SelectedGroupItem.when_(props.selected),
-      ^.title     := group.id.show,
       ^.id        := show"obs-group-${group.id}",
       ^.draggable := false,
       ^.onClick ==> props.onClickCB,
       ^.href      := props.href
     )(
-      <.div(
-        ExploreStyles.GroupBadgeLeft,
-        if group.system then "" else if group.isAnd then "AND" else "OR",
-        group.name.map(n => <.em(n.value))
+      <.div(ExploreStyles.GroupBadgeLeft)(
+        <.div(ExploreStyles.GroupBadgeTitle)(
+          if group.system then "" else if group.isAnd then "AND" else "OR",
+          group.name.map(n => <.em(n.value))
+        ).withTooltip(content = group.id.show, position = Tooltip.Position.Right),
+        status
       ),
       <.div(
         ExploreStyles.GroupBadgeRight,

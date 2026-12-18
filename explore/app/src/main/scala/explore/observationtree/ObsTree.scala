@@ -21,6 +21,7 @@ import explore.model.DismissedWarnings
 import explore.model.Focused
 import explore.model.Group
 import explore.model.GroupList
+import explore.model.GroupViolationDisplay
 import explore.model.ObsIdSet
 import explore.model.Observation
 import explore.model.ObservationList
@@ -39,7 +40,9 @@ import lucuma.core.enums.ScienceBand
 import lucuma.core.enums.TooActivation
 import lucuma.core.model.Program
 import lucuma.core.model.Target
+import lucuma.core.model.group.GroupProgress
 import lucuma.core.syntax.display.*
+import lucuma.core.util.CalculatedValue
 import lucuma.react.common.Css
 import lucuma.react.common.ReactFnProps
 import lucuma.react.pragmaticdnd.*
@@ -581,6 +584,20 @@ object ObsTree:
         end renderObsCard
 
         def renderGroup(group: Group, inSystemTree: Boolean): VdomNode =
+          val progress: Option[CalculatedValue[GroupProgress]] =
+            if group.system then none else group.progress.flatMap(_.sequence)
+
+          val firstViolation: Option[String] =
+            progress
+              .map(_.value)
+              .collect { case p: GroupProgress.Unschedulable => p.violations.head }
+              .map: v =>
+                val observations = props.observations.get
+                val groups       = props.groups.get
+                GroupViolationDisplay
+                  .view(v, group.constraints, observations.get(_).flatMap(_.qa.state))
+                  .message(GroupElementLink.label(_, observations, groups))
+
           val badge =
             <.span(^.width := "100%")(
               GroupBadge(
@@ -596,7 +613,9 @@ object ObsTree:
                 deleteCB = deleteGroup(group.id),
                 cloneCB = requestGroupDuplicate(group).some,
                 isEmpty = props.groupIsEmpty(group.id),
-                readonly = props.readonly || group.system
+                readonly = props.readonly || group.system,
+                progress = progress,
+                firstViolation = firstViolation
               )
             )
 

@@ -3550,6 +3550,27 @@ img.partner-split-flag {
   font-weight: bold;
 }
 
+.explore-group-badge-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-bottom: 0.4rem;
+}
+
+.explore-group-badge-tooltip-panel.p-tooltip {
+  max-width: 25rem;
+}
+
+.explore-group-badge-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+
+  .explore-group-badge-tooltip-detail {
+    opacity: 0.85;
+  }
+}
+
 .explore-group-progress-title {
   display: inline-flex;
   align-items: center;
@@ -4210,6 +4231,13 @@ input[type='file'].explore-fileupload {
     color: var(--site-text-color);
 
     .group-badge-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.25rem;
+    }
+
+    .group-badge-title {
       display: flex;
       gap: 1rem;
     }

@@ -5,6 +5,7 @@ package explore.model
 
 import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
+import explore.model.display.given
 import lucuma.core.enums.GroupStatus
 import lucuma.core.enums.ObservationQaState
 import lucuma.core.enums.ObserveClass
@@ -14,6 +15,7 @@ import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupConstraintWaiver
 import lucuma.core.model.group.GroupProgress
 import lucuma.core.model.group.GroupWindow
+import lucuma.core.syntax.display.*
 import lucuma.core.util.Timestamp
 
 import java.time.Duration
@@ -46,6 +48,11 @@ object GroupProgressDisplay:
     def count: Option[String] =
       required.map(r => s"${progress.completed.value} / ${r.value}")
 
+    /** The status and its count in words, as "Can't complete · 2 of 3 complete". */
+    def statusInWords: String =
+      progress.status.shortName +
+        required.foldMap(r => s" · ${progress.completed.value} of ${r.value} complete")
+
     /** What the status means for this group. */
     def explanation: String =
       progress match
@@ -62,6 +69,14 @@ object GroupProgressDisplay:
           "Enough elements are complete and every constraint is met. Remaining observations are no longer needed."
         case _: GroupProgress.Unschedulable =>
           "This group can't be completed without action."
+
+  /** A number of violations, as "1 violation" or "2 violations". */
+  def violationsText(n: Int): String =
+    if n === 1 then "1 violation" else s"$n violations"
+
+  /** A number of waivers in effect, as "1 waiver in effect" or "2 waivers in effect". */
+  def waiversInEffectText(n: Int): String =
+    if n === 1 then "1 waiver in effect" else s"$n waivers in effect"
 
   /**
    * Whether a waiver only acknowledges a miss that the group's own settings already let pass: an
