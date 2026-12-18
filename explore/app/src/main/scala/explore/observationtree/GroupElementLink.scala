@@ -37,23 +37,31 @@ object GroupElementLink:
   private def observationLabel(obs: Observation): String =
     s"${obs.reference.fold(obs.id.show)(_.label)} ${obs.title}"
 
+  /** The element's name, as the link shows it. */
+  def label(
+    element:      Either[Group.Id, Observation.Id],
+    observations: ObservationList,
+    groups:       GroupList
+  ): String =
+    element.fold(
+      gid => groups.get(gid).fold(gid.show)(groupLabel),
+      oid => observations.get(oid).fold(oid.show)(observationLabel)
+    )
+
   private val component = ScalaFnComponent[Props]: props =>
     for ctx <- useGivenContext(AppContext)
     yield
-      def link(label: String, focused: Focused): VdomNode =
-        val location = (AppTab.Observations, props.programId, focused).some
+      val text: String = label(props.element, props.observations, props.groups)
+
+      val focused: Option[Focused] =
+        props.element match
+          case Left(groupId) => props.groups.get(groupId).as(Focused.group(groupId))
+          case Right(obsId)  => props.observations.get(obsId).as(Focused.singleObs(obsId))
+
+      focused.fold[VdomNode](text): f =>
+        val location = (AppTab.Observations, props.programId, f).some
         <.a(
           ExploreStyles.GroupElementLink,
           ^.href := ctx.router.pageUrl(location),
           ^.onClick ==> linkOverride(ctx.router.pushPage(location))
-        )(label)
-
-      props.element match
-        case Left(groupId) =>
-          props.groups
-            .get(groupId)
-            .fold[VdomNode](groupId.show)(g => link(groupLabel(g), Focused.group(groupId)))
-        case Right(obsId)  =>
-          props.observations
-            .get(obsId)
-            .fold[VdomNode](obsId.show)(o => link(observationLabel(o), Focused.singleObs(obsId)))
+        )(text)

@@ -26,6 +26,15 @@ object OdbAdaptedError:
     case OdbAdaptedError(_, _)   => true
     case _                       => false
 
+  /**
+   * The messages of the errors the ODB answered with, one per line, or None if `t` isn't an ODB
+   * response.
+   */
+  def message(t: Throwable): Option[String] = t match
+    case OdbAdaptedError(message, _)  => message.some
+    case ResponseException(errors, _) => errors.map(_.message).toList.mkString("\n").some
+    case _                            => none
+
   /** True when the ODB answered with errors and no data, so the operation was not applied. */
   def isServerRejection(t: Throwable): Boolean = t match
     case ResponseException(_, None)                     => true

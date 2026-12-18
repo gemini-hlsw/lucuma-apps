@@ -8,6 +8,7 @@ import cats.data.NonEmptyList
 import cats.effect.IO
 import cats.effect.Ref
 import cats.syntax.all.*
+import clue.ResponseException
 import clue.model.GraphQLError
 import clue.model.GraphQLResponse
 import io.circe.JsonObject
@@ -33,6 +34,13 @@ class OdbApiHelperSuite extends CatsEffectSuite:
 
   private val EmailWarning =
     "The PI was changed, but no notification email was sent because the new PI has no email address."
+
+  test("an ODB error's message is its message, or its errors' messages one per line"):
+    val response =
+      ResponseException[Int](NonEmptyList.of(GraphQLError("a"), GraphQLError("b")), none)
+    assertEquals(OdbAdaptedError.message(OdbAdaptedError("adapted", response)), "adapted".some)
+    assertEquals(OdbAdaptedError.message(response), "a\nb".some)
+    assertEquals(OdbAdaptedError.message(new RuntimeException("boom")), none)
 
   test("data without errors is returned without warnings"):
     withHelper: (helper, resets) =>

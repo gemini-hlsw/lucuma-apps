@@ -418,9 +418,12 @@ object ObsTabContents extends TwoPanels:
             .map: group =>
               ObsGroupTiles(
                 props.vault.userId,
+                props.programId,
                 group,
                 props.programSummaries.get.groupWarnings.get(group.get.id),
                 props.programSummaries.get.groupsChildren.get(groupId.some).orEmpty,
+                props.programSummaries.get.observations,
+                props.programSummaries.get.groups,
                 props.programSummaries.get.groupSite(groupId),
                 props.programSummaries.get.schedulableChildrenCount(groupId.some),
                 props.programSummaries.get.hasSubgroups(groupId),

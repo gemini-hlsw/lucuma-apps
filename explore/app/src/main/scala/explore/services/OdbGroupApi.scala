@@ -5,10 +5,12 @@ package explore.services
 
 import cats.effect.Resource
 import eu.timepit.refined.types.numeric.NonNegShort
+import eu.timepit.refined.types.string.NonEmptyString
 import explore.model.Group
 import explore.model.GroupClone
 import lucuma.core.enums.CloneSequenceMode
 import lucuma.core.model.Program
+import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.schemas.ObservationDB.Types.*
 import queries.common.ProgramQueriesGQL.GroupCalculationUpdateSubscription
 import queries.common.ProgramQueriesGQL.GroupEditSubscription
@@ -30,6 +32,11 @@ trait OdbGroupApi[F[_]]:
     parentGroupIndex: NonNegShort
   ): F[Unit]
   def updateGroup(groupId:               Group.Id, set:        GroupPropertiesInput): F[Unit]
+  def waiveGroupConstraint(
+    groupId:   Group.Id,
+    violation: GroupConstraintViolation.Waivable,
+    reason:    Option[NonEmptyString]
+  ): F[Unit]
   def createGroup(programId:             Program.Id, parentId: Option[Group.Id]): F[Group]
   def deleteGroup(groupId:               Group.Id): F[Unit]
   def undeleteGroup(groupId:             Group.Id): F[Unit]

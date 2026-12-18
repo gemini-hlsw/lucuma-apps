@@ -10,11 +10,14 @@ import cats.syntax.all.*
 import clue.StreamingClient
 import clue.data.syntax.*
 import eu.timepit.refined.types.numeric.NonNegShort
+import eu.timepit.refined.types.string.NonEmptyString
 import explore.model.Group
 import explore.model.GroupClone
 import lucuma.core.enums.CloneSequenceMode
 import lucuma.core.model.Program
+import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.util.TimeSpan
+import lucuma.odb.data.OdbError
 import lucuma.schemas.ObservationDB
 import lucuma.schemas.ObservationDB.Enums.Existence
 import lucuma.schemas.ObservationDB.Types.*
@@ -61,6 +64,23 @@ trait OdbGroupApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]):
           cascade = false
         )
       .processErrors
+      .void
+
+  // A violation that's gone, or a group the user may not edit, is reported to the user without
+  // resetting the cache.
+  def waiveGroupConstraint(
+    groupId:   Group.Id,
+    violation: GroupConstraintViolation.Waivable,
+    reason:    Option[NonEmptyString]
+  ): F[Unit] =
+    WaiveGroupConstraintMutation[F]
+      .execute:
+        WaiveGroupConstraintInput(
+          groupId = groupId,
+          violation = violation.toInput,
+          reason = reason.orIgnore
+        )
+      .processErrorsKeepingCache { case _: OdbError.InvalidArgument => }
       .void
 
   def createGroup(programId: Program.Id, parentId: Option[Group.Id]): F[Group] =
