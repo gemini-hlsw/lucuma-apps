@@ -6090,3 +6090,61 @@ span.explore-offsets-count {
     background-color: var(--surface-50);
   }
 }
+
+.offset-grid-display {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+  min-height: 300px;
+
+  .offset-grid-svg {
+    display: block;
+  }
+
+  .offset-grid-background {
+    fill: var(--tile-background);
+  }
+
+  .offset-grid-lines {
+    line {
+      stroke: var(--gray-200);
+      stroke-width: 1;
+    }
+  }
+
+  .offset-grid-axes {
+    line {
+      stroke: var(--gray-100);
+      stroke-width: 2;
+    }
+  }
+
+  .offset-grid-labels {
+    text {
+      fill: var(--muted-color);
+      font-size: 12px;
+    }
+  }
+
+  .offset-grid-points {
+    circle {
+      fill: var(--explore-accent-color);
+      stroke: var(--explore-accent-color);
+      stroke-width: 1;
+    }
+  }
+
+  .offset-grid-arrows {
+    --arrow-color: rgb(255 165 0 / 90%);
+
+    line {
+      stroke: var(--arrow-color);
+      stroke-width: 0.6;
+    }
+
+    polygon {
+      fill: var(--arrow-color);
+    }
+  }
+}
