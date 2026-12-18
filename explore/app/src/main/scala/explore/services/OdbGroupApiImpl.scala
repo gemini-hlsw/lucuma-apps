@@ -16,6 +16,7 @@ import explore.model.GroupClone
 import lucuma.core.enums.CloneSequenceMode
 import lucuma.core.model.Program
 import lucuma.core.model.group.GroupConstraintViolation
+import lucuma.core.model.group.GroupConstraintWaiver
 import lucuma.core.util.TimeSpan
 import lucuma.odb.data.OdbError
 import lucuma.schemas.ObservationDB
@@ -80,6 +81,16 @@ trait OdbGroupApiImpl[F[_]: Async](using StreamingClient[F, ObservationDB]):
           violation = violation.toInput,
           reason = reason.orIgnore
         )
+      .processErrorsKeepingCache { case _: OdbError.InvalidArgument => }
+      .void
+
+  def revokeGroupConstraintWaiver(
+    waiverId: GroupConstraintWaiver.Id,
+    reason:   Option[NonEmptyString]
+  ): F[Unit] =
+    RevokeGroupConstraintWaiverMutation[F]
+      .execute:
+        RevokeGroupConstraintWaiverInput(waiverId = waiverId, reason = reason.orIgnore)
       .processErrorsKeepingCache { case _: OdbError.InvalidArgument => }
       .void
 

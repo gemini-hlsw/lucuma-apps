@@ -244,7 +244,8 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
       NonNegShort.unsafeFrom(0),
       none,
       CalculatedValue(CalculationState.Ready, progress.some).some,
-      none
+      none,
+      Nil
     )
 
   private def ongoing(completed: Int): GroupProgress =

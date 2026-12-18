@@ -12,15 +12,10 @@ import explore.Icons
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
 import explore.model.Group
-import explore.model.GroupList
 import explore.model.GroupViolationDisplay.*
-import explore.model.Observation
-import explore.model.ObservationList
-import explore.observationtree.GroupElementLink
 import explore.services.OdbAdaptedError
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
-import lucuma.core.model.Program
 import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupConstraintViolation.Waivable
 import lucuma.react.common.*
@@ -39,26 +34,12 @@ import lucuma.ui.primereact.given
  * violation they show may already be gone.
  */
 case class GroupViolations(
-  group:        Group,
-  violations:   List[GroupConstraintViolation],
-  programId:    Program.Id,
-  observations: ObservationList,
-  groups:       GroupList,
-  canEdit:      Boolean,
-  stale:        Boolean
-) extends ReactFnProps(GroupViolations.component):
-  def viewOf(violation: GroupConstraintViolation): ViolationView =
-    view(violation, group.constraints, oid => observations.get(oid).flatMap(_.qa.state))
-
-  def message(v: ViolationView): VdomNode =
-    <.span(
-      v.before,
-      v.element.map(e => GroupElementLink(programId, e, observations, groups)),
-      v.after
-    )
-
-  def label(e: Either[Group.Id, Observation.Id]): String =
-    GroupElementLink.label(e, observations, groups)
+  group:      Group,
+  violations: List[GroupConstraintViolation],
+  elements:   GroupPanel.Elements,
+  canEdit:    Boolean,
+  stale:      Boolean
+) extends ReactFnProps(GroupViolations.component)
 
 object GroupViolations:
   private type Props = GroupViolations
@@ -94,7 +75,7 @@ object GroupViolations:
                 .whenDefined
 
         <.li(ExploreStyles.GroupViolation)(
-          <.div(ExploreStyles.GroupViolationMessage)(p.list.message(p.view), action),
+          <.div(ExploreStyles.GroupViolationMessage)(p.list.elements.message(p.view), action),
           p.view.hint
             .filter(_ => p.list.canEdit)
             .map(h => <.div(ExploreStyles.GroupViolationNote, h)),
@@ -137,7 +118,7 @@ object GroupViolations:
               .guarantee(busy.async.set(false))).runAsync
 
         val element: String =
-          p.view.element.foldMap(p.list.label)
+          p.view.element.foldMap(p.list.elements.label)
 
         val footer = React.Fragment(
           Button(
@@ -167,7 +148,7 @@ object GroupViolations:
           footer = footer
         )(
           <.div(ExploreStyles.GroupWaiveDialogBody)(
-            <.div(p.view.message(p.list.label)),
+            <.div(p.view.message(p.list.elements.label)),
             <.label(^.htmlFor := "waive-reason", "Reason (optional)"),
             FormInputTextAreaView(
               id = "waive-reason".refined,
@@ -187,7 +168,7 @@ object GroupViolations:
         <.ul(
           props.violations.toTagMod(using
             violation =>
-              val v = props.viewOf(violation)
+              val v = props.elements.viewOf(props.group, violation)
               Row(props, v, w => waiving.set((v, w).some)).withKey(violation.toString).toUnmounted
           )
         )

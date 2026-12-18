@@ -30,21 +30,7 @@ object GroupProgressSubquery extends GraphQLSubquery.Typed[ObservationDB, GroupP
         }
       }
       violations $GroupConstraintViolationSubquery
-      waived {
-        id
-        groupId
-        violation $GroupConstraintViolationSubquery
-        granted {
-          by
-          at
-          reason
-        }
-        revoked {
-          by
-          at
-          reason
-        }
-      }
+      waived $GroupConstraintWaiverSubquery
       permitted $GroupConstraintViolationSubquery
     }
   """

@@ -3607,6 +3607,33 @@ img.partner-split-flag {
       list-style: none;
     }
   }
+
+  .explore-group-waivers {
+    h4 {
+      display: flex;
+      align-items: center;
+      gap: 0.25em;
+      margin: 0 0 0.25em;
+    }
+
+    .explore-group-waivers-counts {
+      margin-left: 0.5em;
+      color: var(--text-color-secondary);
+      font-weight: normal;
+    }
+
+    ul {
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--surface-border);
+      border-radius: 4px;
+      list-style: none;
+
+      > li + li {
+        border-top: 1px solid var(--surface-border);
+      }
+    }
+  }
 }
 
 // One violation that blocks a group: its message and action, then any note.
@@ -3640,6 +3667,60 @@ img.partner-split-flag {
 
   textarea {
     width: 100%;
+  }
+}
+
+// One waiver: its state, then its message and history, then its action.
+.explore-group-waiver {
+  display: grid;
+  grid-template-columns: 7.5em 1fr auto;
+  align-items: baseline;
+  gap: 0.75em;
+  padding: 0.5em 0.75em;
+
+  .explore-group-waiver-state {
+    padding: 0 0.4em;
+    border: 1px solid currentcolor;
+    border-radius: 3px;
+    font-size: var(--pl-mini-font-size);
+    text-align: center;
+    white-space: nowrap;
+
+    &.explore-group-waiver-in-effect {
+      color: var(--green-500);
+    }
+
+    &.explore-group-waiver-acknowledged {
+      color: var(--blue-500);
+    }
+
+    &.explore-group-waiver-not-applying {
+      border-style: dashed;
+      color: var(--text-color-secondary);
+    }
+
+    &.explore-group-waiver-revoked {
+      color: var(--gray-500);
+    }
+  }
+}
+
+.explore-group-waivers-show-revoked {
+  padding: 0.25em 0.5em;
+}
+
+// What the Revoke dialog says about the waiver, above its consequence.
+.explore-group-revoke-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  padding: 0.5em 0.75em;
+  border-radius: 4px;
+  background: var(--surface-ground);
+
+  .explore-group-revoke-detail-label {
+    color: var(--text-color-secondary);
+    font-size: smaller;
   }
 }
 

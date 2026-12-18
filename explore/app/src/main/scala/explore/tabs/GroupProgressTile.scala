@@ -49,7 +49,7 @@ object GroupProgressTitle
 
 /**
  * A group's progress: what its status means, how many of its elements are complete, when the next
- * one may be observed, and the violations that block it.
+ * one may be observed, the violations that block it, and its waivers.
  */
 case class GroupProgressBody(
   group:        Group,
@@ -138,6 +138,17 @@ object GroupProgressBody:
       for now <- useStreamOnMount(clock)
       yield props.progress.value
         .map: progress =>
+          val elements             = GroupPanel.Elements(props.programId, props.observations, props.groups)
+          val violations: VdomNode = progress match
+            case p: GroupProgress.Unschedulable =>
+              GroupViolations(
+                props.group,
+                p.violations.toList,
+                elements,
+                props.canEdit,
+                props.progress.isStale
+              )
+            case _                              => EmptyVdom
           <.div(ExploreStyles.GroupProgressTile, props.progress.staleClass)(
             <.div(
               progress.explanation,
@@ -147,17 +158,16 @@ object GroupProgressBody:
             ),
             countRow(progress, props.children),
             now.toOption.flatMap(nextWindow(progress, props.site, _)),
-            progress match
-              case p: GroupProgress.Unschedulable =>
-                GroupViolations(
+            violations,
+            Option
+              .when(props.group.waivers.nonEmpty):
+                GroupWaivers(
                   props.group,
-                  p.violations.toList,
-                  props.programId,
-                  props.observations,
-                  props.groups,
+                  progress,
+                  elements,
                   props.canEdit,
                   props.progress.isStale
-                ): VdomNode
-              case _                              => EmptyVdom
+                ).withKey(props.group.id.toString).toUnmounted
+              .whenDefined
           ): VdomNode
         .getOrElse(EmptyVdom)
