@@ -15,9 +15,9 @@ import lucuma.core.enums.WavelengthOrder
 import lucuma.core.math.Offset
 import lucuma.core.math.arb.ArbOffset
 import lucuma.core.math.arb.ArbOffset.given
+import lucuma.core.model.sequence.imaging.Segment
 import lucuma.core.util.arb.ArbEnumerated.given
 import lucuma.schemas.model.ImagingPattern
-import lucuma.schemas.model.ImagingSegment
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.TelescopeConfigGenerator
 import org.scalacheck.Arbitrary
@@ -28,13 +28,13 @@ import org.scalacheck.Gen
 import ArbTelescopeConfigGenerator.given
 
 trait ArbImagingVariant:
-  given Arbitrary[ImagingSegment] = Arbitrary:
+  given Arbitrary[Segment] = Arbitrary:
     for
       generator <- arbitrary[NonNegInt]
       purpose   <- arbitrary[OffsetPurpose]
       count     <- arbitrary[Option[PosInt]]
       guiding   <- arbitrary[Option[StepGuideState]]
-    yield ImagingSegment(generator, purpose, count, guiding)
+    yield Segment(generator.value, purpose, guiding, count)
 
   /** A sky generator only when there are sky positions, as the editor keeps it. */
   given Arbitrary[ImagingPattern.SkyBracket] = Arbitrary:
@@ -53,7 +53,7 @@ trait ArbImagingVariant:
       arbitrary[ImagingPattern.SkyBracket].map(_.toPattern),
       for
         generators <- arbitrary[List[Option[TelescopeConfigGenerator]]]
-        segments   <- arbitrary[NonEmptyList[ImagingSegment]]
+        segments   <- arbitrary[NonEmptyList[Segment]]
       yield ImagingPattern(generators, segments)
     )
 
@@ -85,12 +85,12 @@ trait ArbImagingVariant:
     Arbitrary[ImagingVariant]:
       Gen.oneOf(genGrouped, genInterleaved, genPreImaging)
 
-  given Cogen[ImagingSegment] =
-    Cogen[(NonNegInt, OffsetPurpose, Option[PosInt], Option[StepGuideState])]
-      .contramap(s => (s.generator, s.purpose, s.count, s.guiding))
+  given Cogen[Segment] =
+    Cogen[(Int, OffsetPurpose, Option[PosInt], Option[StepGuideState])]
+      .contramap(s => (s.generatorIdx, s.purpose, s.count, s.guiding))
 
   given Cogen[ImagingPattern] =
-    Cogen[(List[Option[TelescopeConfigGenerator]], NonEmptyList[ImagingSegment])]
+    Cogen[(List[Option[TelescopeConfigGenerator]], NonEmptyList[Segment])]
       .contramap(p => (p.generators, p.segments))
 
   given Cogen[ImagingVariant.Grouped] =

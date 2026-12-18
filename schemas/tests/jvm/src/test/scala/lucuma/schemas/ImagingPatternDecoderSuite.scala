@@ -12,11 +12,11 @@ import lucuma.core.enums.StepGuideState
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.Angle
 import lucuma.core.math.Offset
+import lucuma.core.model.sequence.imaging.Segment
 import lucuma.refined.*
 import lucuma.schemas.decoders.given
 import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ImagingPattern.SkyBracket
-import lucuma.schemas.model.ImagingSegment
 import lucuma.schemas.model.TelescopeConfigGenerator
 import munit.FunSuite
 
@@ -71,11 +71,11 @@ class ImagingPatternDecoderSuite extends FunSuite:
     val expected = ImagingPattern(
       List(randomGen(1, 3.some)),
       NonEmptyList.one(
-        ImagingSegment(
-          0.refined,
+        Segment(
+          0,
           OffsetPurpose.Object,
-          PosInt.unsafeFrom(5).some,
-          StepGuideState.Enabled.some
+          StepGuideState.Enabled.some,
+          PosInt.unsafeFrom(5).some
         )
       )
     )

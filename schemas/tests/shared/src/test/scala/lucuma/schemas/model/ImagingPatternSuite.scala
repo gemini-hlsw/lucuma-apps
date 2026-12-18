@@ -11,6 +11,7 @@ import lucuma.core.enums.StepGuideState
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.Angle
 import lucuma.core.math.Offset
+import lucuma.core.model.sequence.imaging.Segment
 import lucuma.refined.*
 import lucuma.schemas.model.ImagingPattern.SkyBracket
 import lucuma.schemas.model.arb.ArbImagingVariant.given
@@ -70,7 +71,7 @@ class ImagingPatternSuite extends ScalaCheckSuite:
     val p = ImagingPattern(
       List(none),
       NonEmptyList.one(
-        ImagingSegment(0.refined, OffsetPurpose.Object, PosInt.unsafeFrom(5).some, none)
+        Segment(0, OffsetPurpose.Object, none, PosInt.unsafeFrom(5).some)
       )
     )
     assertEquals(ImagingPattern.skyBracket.getOption(p), none)
