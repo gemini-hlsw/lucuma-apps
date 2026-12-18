@@ -12,11 +12,11 @@ import lucuma.core.enums.StepGuideState
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.Angle
 import lucuma.core.math.Offset
+import lucuma.core.model.sequence.imaging.Segment
 import lucuma.refined.*
 import lucuma.schemas.decoders.given
 import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ImagingPattern.SkyBracket
-import lucuma.core.model.sequence.imaging.Segment
 import lucuma.schemas.model.TelescopeConfigGenerator
 import munit.FunSuite
 

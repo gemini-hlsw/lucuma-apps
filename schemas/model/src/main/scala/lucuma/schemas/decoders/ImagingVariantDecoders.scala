@@ -18,8 +18,8 @@ import lucuma.core.enums.TelescopeConfigGeneratorType
 import lucuma.core.enums.WavelengthOrder
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.Angle
-import lucuma.core.model.sequence.imaging.Segment
 import lucuma.core.math.Offset
+import lucuma.core.model.sequence.imaging.Segment
 import lucuma.odb.json.angle.decoder.given
 import lucuma.odb.json.offset.decoder.given
 import lucuma.odb.json.stepconfig.given
