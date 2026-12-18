@@ -5,7 +5,6 @@ package explore.tabs
 
 import cats.effect.IO
 import cats.syntax.all.*
-import clue.ResponseException
 import crystal.react.*
 import crystal.react.hooks.*
 import eu.timepit.refined.types.string.NonEmptyString
@@ -34,8 +33,10 @@ import lucuma.ui.primereact.given
 
 /**
  * The violations that block a group, in the order the ODB gives them. Each offers Waive… when it
- * can be waived and the user may edit the group, or How to fix when it can't be waived. Waive… is
- * disabled while the list is stale, since the violation it shows may already be gone.
+ * can be waived and the user may edit the group, or How to fix when it can't be waived. A waivable
+ * violation's hint, which is advice on waiving, is shown only to users who may edit the group.
+ * Waive…, and the Waive dialog's confirm button, are disabled while the list is stale, since the
+ * violation they show may already be gone.
  */
 case class GroupViolations(
   group:        Group,
@@ -94,7 +95,9 @@ object GroupViolations:
 
         <.li(ExploreStyles.GroupViolation)(
           <.div(ExploreStyles.GroupViolationMessage)(p.list.message(p.view), action),
-          p.view.hint.map(h => <.div(ExploreStyles.GroupViolationNote, h)),
+          p.view.hint
+            .filter(_ => p.list.canEdit)
+            .map(h => <.div(ExploreStyles.GroupViolationNote, h)),
           p.view.howToFix
             .filter(_ => showFix.get)
             .map(f => <.div(ExploreStyles.GroupViolationNote, f))
@@ -108,12 +111,6 @@ object GroupViolations:
   ) extends ReactFnProps(WaiveDialog.component)
 
   private object WaiveDialog:
-    private def errorMessage(t: Throwable): String =
-      t match
-        case OdbAdaptedError(message, _)  => message
-        case ResponseException(errors, _) => errors.map(_.message).toList.mkString("\n")
-        case _                            => "The violation couldn't be waived."
-
     val component = ScalaFnComponent[WaiveDialog]: p =>
       for
         ctx    <- useGivenContext(AppContext)
@@ -132,7 +129,11 @@ object GroupViolations:
                 NonEmptyString.from(reason.get.trim).toOption
               )
               .flatMap(_ => p.onClose.to[IO])
-              .handleErrorWith(t => error.async.set(errorMessage(t).some))
+              .handleErrorWith(t =>
+                error.async.set(
+                  OdbAdaptedError.message(t).getOrElse("The violation couldn't be waived.").some
+                )
+              )
               .guarantee(busy.async.set(false))).runAsync
 
         val element: String =
@@ -150,7 +151,7 @@ object GroupViolations:
             label = "Waive violation",
             icon = Icons.Shield,
             loading = busy.get,
-            disabled = busy.get,
+            disabled = busy.get || p.list.stale,
             onClick = waive
           ).small
         )

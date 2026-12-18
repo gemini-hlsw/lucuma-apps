@@ -6,7 +6,6 @@ package explore.users
 import cats.data.NonEmptyList
 import cats.effect.IO
 import cats.syntax.all.*
-import clue.ResponseException
 import crystal.react.*
 import crystal.react.hooks.*
 import explore.Icons
@@ -79,10 +78,8 @@ object RedeemInvitationsPopup:
               .to[IO]
           )
           .handleErrorWith { e =>
-            val msg = e match
-              case OdbAdaptedError(message, _)  => message
-              case ResponseException(errors, _) => errors.map(_.message).toList.mkString("\n")
-              case _                            => s"Error redeeming invitation with key $key"
+            val msg =
+              OdbAdaptedError.message(e).getOrElse(s"Error redeeming invitation with key $key")
             (process.set(RedeemInviteProcess.Error) *> errorMsg.set(ErrorMsg(msg.some))).to[IO]
           }
           .void
