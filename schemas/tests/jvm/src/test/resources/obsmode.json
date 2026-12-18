@@ -16,9 +16,7 @@
               "uniform": null
             }
           ],
-          "segments": [
-            { "generator": 0, "purpose": "OBJECT", "count": null, "guiding": "ENABLED" }
-          ]
+          "segments": [{ "generator": 0, "purpose": "OBJECT", "count": null, "guiding": "ENABLED" }]
         },
         "roundUp": true,
         "exposuresPerOffset": 1
