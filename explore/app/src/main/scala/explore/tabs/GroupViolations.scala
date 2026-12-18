@@ -34,7 +34,8 @@ import lucuma.ui.primereact.given
 
 /**
  * The violations that block a group, in the order the ODB gives them. Each offers Waive… when it
- * can be waived and the user may edit the group, or How to fix when it can't be waived.
+ * can be waived and the user may edit the group, or How to fix when it can't be waived. Waive… is
+ * disabled while the list is stale, since the violation it shows may already be gone.
  */
 case class GroupViolations(
   group:        Group,
@@ -42,7 +43,8 @@ case class GroupViolations(
   programId:    Program.Id,
   observations: ObservationList,
   groups:       GroupList,
-  canEdit:      Boolean
+  canEdit:      Boolean,
+  stale:        Boolean
 ) extends ReactFnProps(GroupViolations.component):
   def viewOf(violation: GroupConstraintViolation): ViolationView =
     view(violation, group.constraints, oid => observations.get(oid).flatMap(_.qa.state))
@@ -76,6 +78,7 @@ object GroupViolations:
               Button(
                 label = "Waive…",
                 icon = Icons.Shield,
+                disabled = p.list.stale,
                 onClick = p.onWaive(w)
               ).small.compact.when(p.list.canEdit)
             case None    =>
@@ -177,16 +180,16 @@ object GroupViolations:
 
   private val component = ScalaFnComponent[Props]: props =>
     for waiving <- useStateView(none[(ViolationView, Waivable)])
-    yield
-      val views = props.violations.map(props.viewOf)
-      React.Fragment(
-        <.div(ExploreStyles.GroupViolations)(
-          <.h4(s"Violations (${props.violations.size})"),
-          <.ul(
-            views.zipWithIndex.toTagMod(using
-              (v, i) => Row(props, v, w => waiving.set((v, w).some)).withKey(i.toString).toUnmounted
-            )
+    yield React.Fragment(
+      <.div(ExploreStyles.GroupViolations)(
+        <.h4(s"Violations (${props.violations.size})"),
+        <.ul(
+          props.violations.toTagMod(using
+            violation =>
+              val v = props.viewOf(violation)
+              Row(props, v, w => waiving.set((v, w).some)).withKey(violation.toString).toUnmounted
           )
-        ),
-        waiving.get.map((v, w) => WaiveDialog(props, v, w, waiving.set(none)))
-      )
+        )
+      ),
+      waiving.get.map((v, w) => WaiveDialog(props, v, w, waiving.set(none)))
+    )

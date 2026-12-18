@@ -13,6 +13,7 @@ import explore.model.GroupList
 import explore.model.GroupProgressDisplay.*
 import explore.model.Observation
 import explore.model.ObservationList
+import explore.model.syntax.all.*
 import explore.observationtree.GroupStatusBadge
 import explore.observationtree.WaiverMarker
 import explore.syntax.ui.*
@@ -138,7 +139,12 @@ object GroupProgressBody:
       yield props.progress.value
         .map: progress =>
           <.div(ExploreStyles.GroupProgressTile, props.progress.staleClass)(
-            <.div(progress.explanation),
+            <.div(
+              progress.explanation,
+              progress match
+                case _: GroupProgress.Unschedulable => " See the violations below."
+                case _                              => ""
+            ),
             countRow(progress, props.children),
             now.toOption.flatMap(nextWindow(progress, props.site, _)),
             progress match
@@ -149,7 +155,8 @@ object GroupProgressBody:
                   props.programId,
                   props.observations,
                   props.groups,
-                  props.canEdit
+                  props.canEdit,
+                  props.progress.isStale
                 ): VdomNode
               case _                              => EmptyVdom
           ): VdomNode
