@@ -30,8 +30,8 @@ import lucuma.ui.primereact.given
 /**
  * A group's waivers, with the state of each: In effect, Acknowledged, Not applying or Revoked.
  * Revoked waivers are listed only on request. The section starts collapsed when no waiver is in
- * effect. Revoke… is offered to users who may edit the group, and disabled while the progress is
- * stale.
+ * effect. Revoke… is offered to users who may edit the group. It, and the Revoke dialog's confirm
+ * button, are disabled while the progress is stale.
  */
 case class GroupWaivers(
   group:    Group,
@@ -122,7 +122,7 @@ object GroupWaivers:
             label = "Revoke waiver",
             icon = Icons.ArrowRotateLeft,
             loading = busy.get,
-            disabled = busy.get,
+            disabled = busy.get || p.list.stale,
             onClick = revoke
           ).small
         )
