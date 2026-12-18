@@ -68,11 +68,8 @@ object GroupBadge:
     <.div(ExploreStyles.GroupBadgeTooltip)(
       <.strong(progress.statusInWords),
       violations.whenDefined,
-      Option
-        .when(waiversInEffect > 0)(
-          <.div(ExploreStyles.GroupBadgeTooltipDetail, waiversInEffectText(waiversInEffect))
-        )
-        .whenDefined,
+      <.div(ExploreStyles.GroupBadgeTooltipDetail, waiversInEffectText(waiversInEffect))
+        .when(waiversInEffect > 0),
       calculated.staleTooltip.map(<.div(ExploreStyles.GroupBadgeTooltipDetail, _)).whenDefined
     )
 
