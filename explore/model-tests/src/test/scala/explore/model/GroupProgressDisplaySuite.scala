@@ -159,8 +159,8 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
 
   test("a time shows in UTC and in the site's time"):
     val t = at("2026-11-22T06:30:00Z")
-    assertEquals(formatTimestamp(t, Site.GN.some), "22 Nov 2026 06:30 UTC (21 Nov 20:30 HST)")
-    assertEquals(formatTimestamp(t, none), "22 Nov 2026 06:30 UTC")
+    assertEquals(formatTimestamp(t, Site.GN.some), "2026 Nov 22 06:30 UTC (Nov 21 20:30 HST)")
+    assertEquals(formatTimestamp(t, none), "2026 Nov 22 06:30 UTC")
 
   test("a target window that hasn't ended"):
     val window = interval(hours(2), hours(5))

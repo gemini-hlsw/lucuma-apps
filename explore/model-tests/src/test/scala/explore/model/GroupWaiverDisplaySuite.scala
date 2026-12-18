@@ -91,11 +91,11 @@ class GroupWaiverDisplaySuite extends munit.FunSuite:
   test("an attribution gives the user, the time in UTC and the reason"):
     assertEquals(
       attributionText(attribution("2026-11-18T04:12:00Z", "Weather forced the reorder.".some)),
-      "u-1a2b · 18 Nov 2026 04:12 UTC · “Weather forced the reorder.”"
+      "u-1a2b · 2026 Nov 18 04:12 UTC · “Weather forced the reorder.”"
     )
     assertEquals(
       attributionText(attribution("2026-11-12T22:40:00Z")),
-      "u-1a2b · 12 Nov 2026 22:40 UTC · No reason given"
+      "u-1a2b · 2026 Nov 12 22:40 UTC · No reason given"
     )
 
   test("revoking an acknowledgement leaves the miss recorded"):

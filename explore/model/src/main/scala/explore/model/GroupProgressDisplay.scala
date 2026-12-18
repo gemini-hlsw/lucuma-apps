@@ -107,8 +107,8 @@ object GroupProgressDisplay:
       else end.getDayOfMonth.toString
     s"${night.site.longName}, night of ${start.format(YearMonthDay)}–$endText"
 
-  private val UtcDateTime: DateTimeFormatter   = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm")
-  private val LocalDateTime: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm")
+  private val UtcDateTime: DateTimeFormatter   = DateTimeFormatter.ofPattern("yyyy MMM d HH:mm")
+  private val LocalDateTime: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d HH:mm")
 
   /**
    * A duration by its two largest units, for example "8 d 3 h", "3 h 20 min" or "45 min", leaving
@@ -137,8 +137,8 @@ object GroupProgressDisplay:
         if site.timezone.getRules.isDaylightSavings(instant) then "CLST" else "CLT"
 
   /**
-   * A time in UTC, followed by the site's local time when there is a site, for example "22 Nov 2026
-   * 06:30 UTC (21 Nov 20:30 HST)".
+   * A time in UTC, followed by the site's local time when there is a site, for example "2026 Nov 22
+   * 06:30 UTC (Nov 21 20:30 HST)".
    */
   def formatTimestamp(timestamp: Timestamp, site: Option[Site]): String =
     val instant = timestamp.toInstant

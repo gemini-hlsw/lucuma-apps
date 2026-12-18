@@ -92,7 +92,7 @@ object GroupWaiverDisplay:
     )
 
   /**
-   * Who took an action and when, in UTC, then why, for example "u-1a2b · 18 Nov 2026 04:12 UTC · No
+   * Who took an action and when, in UTC, then why, for example "u-1a2b · 2026 Nov 18 04:12 UTC · No
    * reason given".
    */
   def attributionText(a: Attribution): String =
