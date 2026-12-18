@@ -14,6 +14,7 @@ import io.circe.generic.semiauto.*
 import io.circe.refined.given
 import lucuma.core.enums.GmosNodAndShufflePreset
 import lucuma.core.enums.OffsetPurpose
+import lucuma.core.model.ExposureTimeMode
 import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.core.model.sequence.gmos.GmosNodAndShuffleConfig
@@ -22,6 +23,7 @@ import lucuma.odb.json.telescopeConfigSpec.decoder.given
 import lucuma.odb.json.time.decoder.given
 import monocle.Focus
 import monocle.Lens
+import monocle.Optional
 
 /**
  * The nod & shuffle option of a GMOS observing mode: each setting as set explicitly, if it is, and
@@ -58,7 +60,66 @@ case class GmosNodAndShuffleOption(
 
   /** Open shutter time of a step. */
   val stepTime: TimeSpan =
-    TimeSpan.unsafeFromMicroseconds(timePerPosition.toMicroseconds * 2L * shuffleCycles.value)
+    stepTimeOf(timePerPosition, shuffleCycles)
+
+  /**
+   * The option as the ODB resolves it for a time and count step of `time`: the cycles that bring
+   * the time per position closest to the one set, and the even time per position they leave. Its
+   * `stepTime` is the step that then runs, the closest to `time` that the rounding allows.
+   */
+  def atStepTime(time: TimeSpan): GmosNodAndShuffleOption =
+    val defaultCycles: PosInt =
+      GmosNodAndShuffleConfig.cyclesFor(
+        time,
+        explicitTimePerPosition.getOrElse(defaultTimePerPosition)
+      )
+    copy(
+      defaultShuffleCycles = defaultCycles,
+      timePerPosition = GmosNodAndShuffleConfig.timePerPositionFor(
+        time,
+        explicitShuffleCycles.getOrElse(defaultCycles)
+      )
+    )
+
+  /** A step of a new time: the cycles and the time per position go back to their defaults. */
+  def forStepTime(time: TimeSpan): GmosNodAndShuffleOption =
+    copy(explicitTimePerPosition = none, explicitShuffleCycles = none).atStepTime(time)
+
+  /**
+   * The option after an edit of the exposure time mode. A time and count mode sets the time of a
+   * whole step: a new time sets the cycles and the time per position anew, and turning the mode on
+   * keeps what was set.
+   */
+  def withExposureTimeMode(
+    previous: ExposureTimeMode,
+    next:     ExposureTimeMode
+  ): GmosNodAndShuffleOption =
+    val previousTime: Option[TimeSpan] = StepTime.getOption(previous)
+    StepTime
+      .getOption(next)
+      .filterNot(previousTime.contains)
+      .fold(this): time =>
+        if previousTime.isDefined then forStepTime(time) else atStepTime(time)
+
+  /**
+   * A new time per position under a time and count exposure time mode, as an even number of
+   * seconds. The cycles stay and the step, which is `stepTime`, follows. Without an explicit time,
+   * the cycles stay too and the time per position is its plain default, not the one an earlier step
+   * time yielded: that step time is gone once the time per position was edited.
+   */
+  def withLinkedTimePerPosition(time: Option[TimeSpan]): GmosNodAndShuffleOption =
+    val explicit: Option[TimeSpan] = time.map(even)
+    copy(explicitTimePerPosition = explicit)
+      .atStepTime(stepTimeOf(explicit.getOrElse(defaultTimePerPosition), shuffleCycles))
+
+  /**
+   * New cycles under a time and count exposure time mode. The time per position stays and the step,
+   * which is `stepTime`, follows. Without explicit cycles, the step stays and the cycles are its
+   * default ones.
+   */
+  def withLinkedShuffleCycles(cycles: Option[PosInt]): GmosNodAndShuffleOption =
+    copy(explicitShuffleCycles = cycles)
+      .atStepTime(cycles.fold(stepTime)(stepTimeOf(timePerPosition, _)))
 
   /** The preset the nod positions come to, if any. Presets are not stored. */
   def preset(presets: NonEmptyList[GmosNodAndShufflePreset]): Option[GmosNodAndShufflePreset] =
@@ -96,6 +157,19 @@ case class GmosNodAndShuffleOption(
     )
 
 object GmosNodAndShuffleOption:
+  private def stepTimeOf(timePerPosition: TimeSpan, cycles: PosInt): TimeSpan =
+    TimeSpan.unsafeFromMicroseconds(timePerPosition.toMicroseconds * 2L * cycles.value)
+
+  // The nearest even number of seconds: what one cycle leaves of a step of both its positions.
+  private def even(timePerPosition: TimeSpan): TimeSpan =
+    GmosNodAndShuffleConfig.timePerPositionFor(stepTimeOf(timePerPosition, OneCycle), OneCycle)
+
+  private val OneCycle: PosInt = PosInt.unsafeFrom(1)
+
+  /** The time of a whole step, which a time and count exposure time mode sets. */
+  val StepTime: Optional[ExposureTimeMode, TimeSpan] =
+    ExposureTimeMode.timeAndCount.andThen(ExposureTimeMode.TimeAndCountMode.time)
+
   // GMOS has no modeled science aperture, so a position without an explicit purpose is on the
   // object, as the ODB resolves it.
   private def resolve(spec: TelescopeConfigSpec): TelescopeConfig =

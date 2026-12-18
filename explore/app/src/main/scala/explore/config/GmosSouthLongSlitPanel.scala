@@ -173,13 +173,27 @@ case class GmosSouthLongSlitPanel(
       )
       .view(_.map(_.map(_.toInput).toList).orUnassign)
 
-  def exposureTimeModeView: View[ExposureTimeMode] =
+  def exposureAndNodAndShuffle: View[(ExposureTimeMode, Option[GmosNodAndShuffleOption])] =
     observingMode
       .zoom(
-        ObservingMode.GmosSouthLongSlit.exposureTimeMode,
-        GmosSouthLongSlitInput.exposureTimeMode.modify
+        mode => (mode.exposureTimeMode, mode.nodAndShuffle),
+        edit =>
+          mode =>
+            val (exposureTimeMode: ExposureTimeMode, option: Option[GmosNodAndShuffleOption]) =
+              edit((mode.exposureTimeMode, mode.nodAndShuffle))
+            mode.copy(exposureTimeMode = exposureTimeMode, nodAndShuffle = option)
+        ,
+        (edit: GmosSouthLongSlitInput => GmosSouthLongSlitInput) => edit
       )
-      .view(_.toInput.assign)
+      .viewMod: (exposureTimeMode, option) =>
+        GmosSouthLongSlitInput.exposureTimeMode
+          .replace(exposureTimeMode.toInput.assign)
+          .andThen:
+            // Only a time and count mode changes the option, so only then is it sent.
+            option
+              .filter(_ => GmosNodAndShuffleOption.StepTime.getOption(exposureTimeMode).isDefined)
+              .fold(identity[GmosSouthLongSlitInput]): nodAndShuffle =>
+                GmosSouthLongSlitInput.nodAndShuffle.replace(nodAndShuffle.toInput.assign)
 
   def offsetsControl(disabled: Boolean): VdomNode =
     SlitTelescopeConfigsEditor[GmosSlitOffsetPreset](

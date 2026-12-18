@@ -36,9 +36,15 @@ import lucuma.ui.syntax.all.given
 /**
  * The nod & shuffle settings of a GMOS observing mode, shared by every mode with the option. The
  * modes differ in the nod `presets` they offer.
+ *
+ * `linkedTimes` is there with a time and count exposure time mode, which sets the time of a whole
+ * step: the time per position and the cycles are then edited through it, and the step follows.
+ * `adjustedFrom` is that time, where the step does not last it.
  */
 case class GmosNodAndShuffleFields(
   nodAndShuffle:            Aligner[GmosNodAndShuffleOption, GmosNodAndShuffleConfigInput],
+  linkedTimes:              Option[View[GmosNodAndShuffleOption]],
+  adjustedFrom:             Option[TimeSpan],
   presets:                  NonEmptyList[GmosNodAndShufflePreset],
   disabled:                 Boolean,
   showCustomization:        Boolean,
@@ -95,20 +101,34 @@ object GmosNodAndShuffleFields
           .view(_.orUnassign)
 
       val timePerPosition: View[Option[TimeSpan]] =
-        props.nodAndShuffle
-          .zoom(
-            GmosNodAndShuffleOption.explicitTimePerPosition,
-            GmosNodAndShuffleConfigInput.explicitTimePerPosition.modify
-          )
-          .view(_.map(_.toInput).orUnassign)
+        props.linkedTimes.fold(
+          props.nodAndShuffle
+            .zoom(
+              GmosNodAndShuffleOption.explicitTimePerPosition,
+              GmosNodAndShuffleConfigInput.explicitTimePerPosition.modify
+            )
+            .view(_.map(_.toInput).orUnassign)
+        ):
+          _.zoom(_.explicitTimePerPosition): edit =>
+            linked => linked.withLinkedTimePerPosition(edit(linked.explicitTimePerPosition))
 
       val shuffleCycles: View[Option[PosInt]] =
-        props.nodAndShuffle
-          .zoom(
-            GmosNodAndShuffleOption.explicitShuffleCycles,
-            GmosNodAndShuffleConfigInput.explicitShuffleCycles.modify
-          )
-          .view(_.orUnassign)
+        props.linkedTimes.fold(
+          props.nodAndShuffle
+            .zoom(
+              GmosNodAndShuffleOption.explicitShuffleCycles,
+              GmosNodAndShuffleConfigInput.explicitShuffleCycles.modify
+            )
+            .view(_.orUnassign)
+        ):
+          _.zoom(_.explicitShuffleCycles): edit =>
+            linked => linked.withLinkedShuffleCycles(edit(linked.explicitShuffleCycles))
+
+      // Linked to a step time, the time per position that is not set is the one the step yields.
+      val defaultTimePerPosition: TimeSpan =
+        if props.linkedTimes.isDefined && option.explicitTimePerPosition.isEmpty then
+          option.timePerPosition
+        else option.defaultTimePerPosition
 
       val activePreset: Option[GmosNodAndShufflePreset] = option.preset(props.presets)
 
@@ -185,7 +205,7 @@ object GmosNodAndShuffleFields
             value = timePerPosition,
             codec = inputCodecs.PositiveSecondsOptional,
             label = "Time per Position",
-            defaultValue = option.defaultTimePerPosition,
+            defaultValue = defaultTimePerPosition,
             units = "s".some,
             disabled = props.disabled,
             showCustomization = props.showCustomization,
@@ -208,7 +228,12 @@ object GmosNodAndShuffleFields
             ^.id := "nod-and-shuffle-step",
             ExploreStyles.FormValue,
             s"${seconds(option.stepTime)} s (2 × ${seconds(option.timePerPosition)} s × ${option.shuffleCycles})"
-          )
+          ),
+          props.adjustedFrom.map: asked =>
+            React.Fragment(
+              <.span,
+              <.label(ExploreStyles.FormValue, s"(Adjusted from ${seconds(asked)} s)")
+            )
         )
       )
     )
