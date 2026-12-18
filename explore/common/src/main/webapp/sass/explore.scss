@@ -3545,6 +3545,14 @@ img.partner-split-flag {
 }
 
 // The number of a group's waivers in effect, over a shield.
+.explore-group-miss-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  color: var(--text-color-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .explore-group-waiver-marker .fa-layers-text {
   font-size: 0.55em;
   font-weight: bold;
@@ -3617,6 +3625,11 @@ img.partner-split-flag {
   .explore-group-violations {
     h4 {
       margin: 0 0 0.25em;
+    }
+
+    // The non-blocking misses' heading, after the violations' list.
+    ul + h4 {
+      margin-top: 0.75em;
     }
 
     ul {

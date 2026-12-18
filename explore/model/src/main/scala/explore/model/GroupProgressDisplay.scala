@@ -79,6 +79,14 @@ object GroupProgressDisplay:
     if n === 1 then "1 waiver in effect" else s"$n waivers in effect"
 
   /**
+   * A number of misses the group's settings let pass, as "1 interval miss recorded, not blocking".
+   * For now only interval misses can be.
+   */
+  def missesText(n: Int): String =
+    if n === 1 then "1 interval miss recorded, not blocking"
+    else s"$n interval misses recorded, not blocking"
+
+  /**
    * Whether a waiver only acknowledges a miss that the group's own settings already let pass: an
    * interval miss in a group whose intervals aren't strict. Making the group strict turns it into a
    * real waiver.

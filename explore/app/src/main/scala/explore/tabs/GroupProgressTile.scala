@@ -15,6 +15,7 @@ import explore.model.Observation
 import explore.model.ObservationList
 import explore.model.syntax.all.*
 import explore.observationtree.GroupStatusBadge
+import explore.observationtree.MissMarker
 import explore.observationtree.WaiverMarker
 import explore.syntax.ui.*
 import fs2.Stream
@@ -22,6 +23,7 @@ import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.Site
 import lucuma.core.model.Program
+import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupProgress
 import lucuma.core.util.CalculatedValue
 import lucuma.core.util.Timestamp
@@ -31,7 +33,7 @@ import lucuma.react.primereact.ProgressBar
 
 import scala.concurrent.duration.*
 
-/** The status badge and waiver marker of a group's Progress tile. */
+/** The status badge, waiver marker and miss marker of a group's Progress tile. */
 case class GroupProgressTitle(group: Group) extends ReactFnProps(GroupProgressTitle)
 
 object GroupProgressTitle
@@ -42,14 +44,15 @@ object GroupProgressTitle
             val badge = <.span(calculated.staleClass)(GroupStatusBadge(progress, showCount = false))
             <.span(ExploreStyles.GroupProgressTitle)(
               calculated.staleTooltip.fold[VdomNode](badge)(badge.withTooltip(_)),
-              WaiverMarker(props.group.waiversInEffect.size)
+              WaiverMarker(props.group.waiversInEffect.size),
+              MissMarker(progress.permitted.size)
             ): VdomNode
         .getOrElse(EmptyVdom)
     )
 
 /**
  * A group's progress: what its status means, how many of its elements are complete, when the next
- * one may be observed, the violations that block it, and its waivers.
+ * one may be observed, the violations that block it and the misses that don't, and its waivers.
  */
 case class GroupProgressBody(
   group:        Group,
@@ -138,17 +141,21 @@ object GroupProgressBody:
       for now <- useStreamOnMount(clock)
       yield props.progress.value
         .map: progress =>
-          val elements             = GroupPanel.Elements(props.programId, props.observations, props.groups)
-          val violations: VdomNode = progress match
-            case p: GroupProgress.Unschedulable =>
+          val elements                                 = GroupPanel.Elements(props.programId, props.observations, props.groups)
+          val blocking: List[GroupConstraintViolation] = progress match
+            case p: GroupProgress.Unschedulable => p.violations.toList
+            case _                              => Nil
+          val violations: VdomNode                     =
+            if blocking.isEmpty && progress.permitted.isEmpty then EmptyVdom
+            else
               GroupViolations(
                 props.group,
-                p.violations.toList,
+                blocking,
+                progress.permitted,
                 elements,
                 props.canEdit,
                 props.progress.isStale
               )
-            case _                              => EmptyVdom
           <.div(ExploreStyles.GroupProgressTile, props.progress.staleClass)(
             <.div(
               progress.explanation,

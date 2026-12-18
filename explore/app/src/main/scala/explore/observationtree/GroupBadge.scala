@@ -25,8 +25,8 @@ import lucuma.react.primereact.tooltip.*
 import lucuma.ui.primereact.*
 
 /**
- * A group's node in the observation tree: its kind and name, then its progress status and waivers
- * in effect, with its warnings and actions on the right.
+ * A group's node in the observation tree: its kind and name, then its progress status, waivers in
+ * effect and misses that don't block it, with its warnings and actions on the right.
  *
  * @param progress
  *   the group's calculated progress, or None for a system group or one not calculated yet
@@ -70,6 +70,8 @@ object GroupBadge:
       violations.whenDefined,
       <.div(ExploreStyles.GroupBadgeTooltipDetail, waiversInEffectText(waiversInEffect))
         .when(waiversInEffect > 0),
+      <.div(ExploreStyles.GroupBadgeTooltipDetail, missesText(progress.permitted.size))
+        .when(progress.permitted.nonEmpty),
       calculated.staleTooltip.map(<.div(ExploreStyles.GroupBadgeTooltipDetail, _)).whenDefined
     )
 
@@ -117,7 +119,8 @@ object GroupBadge:
         val waiversInEffect = group.waiversInEffect.size
         <.span(ExploreStyles.GroupBadgeStatus, calculated.staleClass)(
           GroupStatusBadge(calculated.value),
-          WaiverMarker(waiversInEffect)
+          WaiverMarker(waiversInEffect),
+          MissMarker(calculated.value.permitted.size)
         ).withTooltip(
           content = progressTooltip(calculated, waiversInEffect, props.firstViolation),
           position = Tooltip.Position.Right,

@@ -27,15 +27,18 @@ import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
 
 /**
- * The violations that block a group, in the order the ODB gives them. Each offers Waive… when it
- * can be waived and the user may edit the group, or How to fix when it can't be waived. A waivable
- * violation's hint, which is advice on waiving, is shown only to users who may edit the group.
- * Waive…, and the Waive dialog's confirm button, are disabled while the list is stale, since the
- * violation they show may already be gone.
+ * The violations that block a group, then the misses its settings let pass (`permitted`), each in
+ * the order the ODB gives them. A violation offers Waive… when it can be waived and the user may
+ * edit the group, or How to fix when it can't be waived. A permitted miss offers Acknowledge…,
+ * which waives it in the dialog's acknowledge form. A waivable violation's hint, which is advice on
+ * waiving, is shown only to users who may edit the group. Waive… and Acknowledge…, and the dialog's
+ * confirm button, are disabled while the list is stale, since the violation they show may already
+ * be gone.
  */
 case class GroupViolations(
   group:      Group,
   violations: List[GroupConstraintViolation],
+  permitted:  List[Waivable],
   elements:   GroupPanel.Elements,
   canEdit:    Boolean,
   stale:      Boolean
@@ -45,9 +48,10 @@ object GroupViolations:
   private type Props = GroupViolations
 
   private case class Row(
-    list:    Props,
-    view:    ViolationView,
-    onWaive: Waivable => Callback
+    list:        Props,
+    view:        ViolationView,
+    acknowledge: Boolean,
+    onWaive:     Waivable => Callback
   ) extends ReactFnProps(Row.component)
 
   private object Row:
@@ -58,8 +62,8 @@ object GroupViolations:
           p.view.waivable match
             case Some(w) =>
               Button(
-                label = "Waive…",
-                icon = Icons.Shield,
+                label = if p.acknowledge then "Acknowledge…" else "Waive…",
+                icon = if p.acknowledge then Icons.Eye else Icons.Shield,
                 disabled = p.list.stale,
                 onClick = p.onWaive(w)
               ).small.compact.when(p.list.canEdit)
@@ -84,11 +88,13 @@ object GroupViolations:
             .map(f => <.div(ExploreStyles.GroupViolationNote, f))
         )
 
+  /** The Waive dialog, in its acknowledge form for a permitted miss. */
   private case class WaiveDialog(
-    list:     Props,
-    view:     ViolationView,
-    waivable: Waivable,
-    onClose:  Callback
+    list:        Props,
+    view:        ViolationView,
+    waivable:    Waivable,
+    acknowledge: Boolean,
+    onClose:     Callback
   ) extends ReactFnProps(WaiveDialog.component)
 
   private object WaiveDialog:
@@ -112,7 +118,13 @@ object GroupViolations:
               .flatMap(_ => p.onClose.to[IO])
               .handleErrorWith(t =>
                 error.async.set(
-                  OdbAdaptedError.message(t).getOrElse("The violation couldn't be waived.").some
+                  OdbAdaptedError
+                    .message(t)
+                    .getOrElse(
+                      if p.acknowledge then "The miss couldn't be acknowledged."
+                      else "The violation couldn't be waived."
+                    )
+                    .some
                 )
               )
               .guarantee(busy.async.set(false))).runAsync
@@ -129,8 +141,8 @@ object GroupViolations:
             onClick = p.onClose
           ).small,
           Button(
-            label = "Waive violation",
-            icon = Icons.Shield,
+            label = if p.acknowledge then "Acknowledge" else "Waive violation",
+            icon = if p.acknowledge then Icons.Eye else Icons.Shield,
             loading = busy.get,
             disabled = busy.get || p.list.stale,
             onClick = waive
@@ -144,7 +156,9 @@ object GroupViolations:
           closeOnEscape = !busy.get,
           resizable = true,
           clazz = LucumaPrimeStyles.Dialog.Small |+| ExploreStyles.GroupWaiveDialog,
-          header = s"Waive a violation of ${p.list.group.name.fold("this group")(_.value)}",
+          header =
+            if p.acknowledge then "Acknowledge miss"
+            else s"Waive a violation of ${p.list.group.name.fold("this group")(_.value)}",
           footer = footer
         )(
           <.div(ExploreStyles.GroupWaiveDialogBody)(
@@ -155,23 +169,45 @@ object GroupViolations:
               value = reason,
               modifiers = Seq(^.rows := 4)
             ),
-            <.div(ExploreStyles.GroupViolationNote, waiveConsequence(p.waivable, element)),
+            <.div(
+              ExploreStyles.GroupViolationNote,
+              if p.acknowledge then AcknowledgeConsequence
+              else waiveConsequence(p.waivable, element)
+            ),
             error.get.map(e => Message(text = e, severity = Message.Severity.Error))
           )
         )
 
   private val component = ScalaFnComponent[Props]: props =>
-    for waiving <- useStateView(none[(ViolationView, Waivable)])
-    yield React.Fragment(
-      <.div(ExploreStyles.GroupViolations)(
-        <.h4(s"Violations (${props.violations.size})"),
-        <.ul(
-          props.violations.toTagMod(using
-            violation =>
-              val v = props.elements.viewOf(props.group, violation)
-              Row(props, v, w => waiving.set((v, w).some)).withKey(violation.toString).toUnmounted
-          )
+    for waiving <- useStateView(none[(ViolationView, Waivable, Boolean)])
+    yield
+      def rows(
+        violations:  List[GroupConstraintViolation],
+        acknowledge: Boolean,
+        keyPrefix:   String
+      ): TagMod =
+        violations.toTagMod(using
+          violation =>
+            val v = props.elements.viewOf(props.group, violation)
+            Row(props, v, acknowledge, w => waiving.set((v, w, acknowledge).some))
+              .withKey(s"$keyPrefix-$violation")
+              .toUnmounted
         )
-      ),
-      waiving.get.map((v, w) => WaiveDialog(props, v, w, waiving.set(none)))
-    )
+
+      React.Fragment(
+        <.div(ExploreStyles.GroupViolations)(
+          React
+            .Fragment(
+              <.h4(s"Violations (${props.violations.size})"),
+              <.ul(rows(props.violations, acknowledge = false, "violation"))
+            )
+            .when(props.violations.nonEmpty),
+          React
+            .Fragment(
+              <.h4(s"Recorded, not blocking (${props.permitted.size})"),
+              <.ul(rows(props.permitted, acknowledge = true, "permitted"))
+            )
+            .when(props.permitted.nonEmpty)
+        ),
+        waiving.get.map((v, w, a) => WaiveDialog(props, v, w, a, waiving.set(none)))
+      )
