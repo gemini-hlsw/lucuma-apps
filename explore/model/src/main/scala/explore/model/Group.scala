@@ -12,6 +12,7 @@ import eu.timepit.refined.types.string.NonEmptyString
 import io.circe.Decoder
 import io.circe.refined.given
 import lucuma.core.enums.CalibrationRole
+import lucuma.core.model.group.GroupConstraintWaiver
 import lucuma.core.model.group.GroupConstraints
 import lucuma.core.model.group.GroupProgress
 import lucuma.core.model.group.GroupStanding
@@ -33,7 +34,8 @@ case class Group(
   parentIndex:       NonNegShort,
   timeEstimateRange: Option[CalculatedValue[Option[ProgramTimeRange]]],
   progress:          Option[CalculatedValue[Option[GroupProgress]]],
-  standing:          Option[CalculatedValue[GroupStanding]]
+  standing:          Option[CalculatedValue[GroupStanding]],
+  waivers:           List[GroupConstraintWaiver]
 ) derives Eq,
       Decoder:
   def isAnd: Boolean = constraints.isAnd
@@ -75,6 +77,8 @@ object Group:
     Focus[Group](_.progress)
   val standing: Lens[Group, Option[CalculatedValue[GroupStanding]]]                     =
     Focus[Group](_.standing)
+  val waivers: Lens[Group, List[GroupConstraintWaiver]]                                 =
+    Focus[Group](_.waivers)
 
   val parentInfo: Lens[Group, (Option[Group.Id], NonNegShort)] =
     (parentId, parentIndex).disjointZip

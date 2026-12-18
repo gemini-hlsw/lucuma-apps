@@ -11,6 +11,7 @@ import explore.model.GroupClone
 import lucuma.core.enums.CloneSequenceMode
 import lucuma.core.model.Program
 import lucuma.core.model.group.GroupConstraintViolation
+import lucuma.core.model.group.GroupConstraintWaiver
 import lucuma.schemas.ObservationDB.Types.*
 import queries.common.ProgramQueriesGQL.GroupCalculationUpdateSubscription
 import queries.common.ProgramQueriesGQL.GroupEditSubscription
@@ -36,6 +37,10 @@ trait OdbGroupApi[F[_]]:
     groupId:   Group.Id,
     violation: GroupConstraintViolation.Waivable,
     reason:    Option[NonEmptyString]
+  ): F[Unit]
+  def revokeGroupConstraintWaiver(
+    waiverId: GroupConstraintWaiver.Id,
+    reason:   Option[NonEmptyString]
   ): F[Unit]
   def createGroup(programId:             Program.Id, parentId: Option[Group.Id]): F[Group]
   def deleteGroup(groupId:               Group.Id): F[Unit]

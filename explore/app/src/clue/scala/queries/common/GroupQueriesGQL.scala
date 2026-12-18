@@ -40,6 +40,7 @@ object GroupQueriesGQL:
         timeEstimateRange $CalculatedProgramTimeRangeSubquery
         progress $CalculatedGroupProgressSubquery
         standing $CalculatedGroupStandingSubquery
+        waivers(includeRevoked: true) $GroupConstraintWaiverSubquery
         parentId
         parentIndex
       }
@@ -60,6 +61,16 @@ object GroupQueriesGQL:
     override val document = gql"""
       mutation($$input: WaiveGroupConstraintInput!) {
         waiveGroupConstraint(input: $$input) {
+          waiver { id }
+        }
+      }
+    """
+
+  @GraphQL
+  trait RevokeGroupConstraintWaiverMutation extends GraphQLOperation[ObservationDB]:
+    override val document = gql"""
+      mutation($$input: RevokeGroupConstraintWaiverInput!) {
+        revokeGroupConstraintWaiver(input: $$input) {
           waiver { id }
         }
       }

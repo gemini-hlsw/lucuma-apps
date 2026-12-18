@@ -35,7 +35,8 @@ class ObservationsAndGroupsSuite extends ScalaCheckSuite:
       at,
       none,
       none,
-      none
+      none,
+      Nil
     )
 
   private val obsGen: Gen[Observation] =

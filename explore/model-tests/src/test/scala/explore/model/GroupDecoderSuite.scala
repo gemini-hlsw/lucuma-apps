@@ -7,9 +7,11 @@ import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosShort
 import io.circe.Json
 import io.circe.syntax.*
+import lucuma.core.model.group.GroupConstraintWaiver
 import lucuma.core.model.group.GroupConstraints
 import lucuma.core.model.group.GroupProgress
 import lucuma.core.model.group.GroupStanding
+import lucuma.core.model.group.arb.ArbGroupConstraintWaiver.given
 import lucuma.core.model.group.arb.ArbGroupConstraints.given
 import lucuma.core.model.group.arb.ArbGroupProgress.given
 import lucuma.core.model.group.arb.ArbGroupStanding.given
@@ -21,12 +23,17 @@ import lucuma.odb.json.groupprogress.given
 import munit.ScalaCheckSuite
 import org.scalacheck.Prop.forAll
 
-// Explore's Group reads the constraints, progress and standing in the shape the ODB writes them.
+// Explore's Group reads its constraints, progress, standing and waivers as the ODB writes them.
 class GroupDecoderSuite extends ScalaCheckSuite:
 
   private val GroupId: Group.Id = Group.Id.fromLong(1L).get
 
-  private def groupJson(constraints: GroupConstraints, progress: Json, standing: Json): Json =
+  private def groupJson(
+    constraints:                GroupConstraints,
+    progress:                   Json,
+    standing:                   Json,
+    waivers:                    Json = Json.arr()
+  ): Json =
     Json.obj(
       "id"                -> GroupId.asJson,
       "name"              -> Json.Null,
@@ -37,7 +44,8 @@ class GroupDecoderSuite extends ScalaCheckSuite:
       "parentIndex"       -> 0.asJson,
       "timeEstimateRange" -> Json.Null,
       "progress"          -> progress,
-      "standing"          -> standing
+      "standing"          -> standing,
+      "waivers"           -> waivers
     )
 
   private def calculated[A: io.circe.Encoder](state: CalculationState, value: A): Json =
@@ -60,6 +68,15 @@ class GroupDecoderSuite extends ScalaCheckSuite:
             CalculatedValue(state, standing).some
           ).asRight
         )
+
+  property("a group decodes its waivers, revoked ones included"):
+    forAll: (waivers: List[GroupConstraintWaiver]) =>
+      assertEquals(
+        groupJson(GroupConstraints.Default, Json.Null, Json.Null, waivers.asJson)
+          .as[Group]
+          .map(_.waivers),
+        waivers.asRight
+      )
 
   test("an OR group requires its minimum, and an AND group has no minimum"):
     val or  = GroupConstraints.Or(PosShort.unsafeFrom(2))
