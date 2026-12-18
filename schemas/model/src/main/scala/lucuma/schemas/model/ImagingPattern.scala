@@ -113,6 +113,8 @@ object ImagingPattern:
         b.count.map(n => SkyBracket(gen(0), NonNegInt.unsafeFrom(n.value), gen(1)))
       case _                 => none
 
-  /** Writing a bracket replaces the whole pattern. */
+  /** Writing a bracket replaces a pattern that is one, and leaves any other pattern alone. */
   val skyBracket: Optional[ImagingPattern, SkyBracket] =
-    Optional[ImagingPattern, SkyBracket](bracketOf)(b => _ => b.toPattern)
+    Optional[ImagingPattern, SkyBracket](bracketOf)(b =>
+      p => bracketOf(p).fold(p)(_ => b.toPattern)
+    )

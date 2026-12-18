@@ -25,11 +25,17 @@ class ImagingPatternSuite extends ScalaCheckSuite:
 
   private val bracket: ImagingPattern = SkyBracket(none, 2.refined, random(1)).toPattern
 
-  property("a bracket written is the bracket read"):
-    forAll: (b: SkyBracket, p: ImagingPattern) =>
-      assertEquals(ImagingPattern.skyBracket.getOption(ImagingPattern.skyBracket.replace(b)(p)),
-                   b.some
+  property("a bracket written over a bracket is the bracket read"):
+    forAll: (b: SkyBracket, c: SkyBracket) =>
+      assertEquals(
+        ImagingPattern.skyBracket.getOption(ImagingPattern.skyBracket.replace(b)(c.toPattern)),
+        b.some
       )
+
+  property("writing a bracket leaves any other pattern alone"):
+    forAll: (b: SkyBracket, p: ImagingPattern) =>
+      if ImagingPattern.skyBracket.getOption(p).isEmpty then
+        assertEquals(ImagingPattern.skyBracket.replace(b)(p), p)
 
   property("writing back the bracket read changes nothing"):
     forAll: (b: SkyBracket) =>
