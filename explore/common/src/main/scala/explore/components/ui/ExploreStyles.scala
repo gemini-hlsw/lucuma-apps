@@ -124,6 +124,7 @@ object ExploreStyles:
   val GroupWaiverInEffect: Css           = Css("explore-group-waiver-in-effect")
   val GroupWaiverAcknowledged: Css       = Css("explore-group-waiver-acknowledged")
   val GroupWaiverNotApplying: Css        = Css("explore-group-waiver-not-applying")
+  val GroupWaiverUpdating: Css           = Css("explore-group-waiver-updating")
   val GroupWaiverRevoked: Css            = Css("explore-group-waiver-revoked")
   val GroupRevokeDetails: Css            = Css("explore-group-revoke-details")
   val GroupRevokeDetailLabel: Css        = Css("explore-group-revoke-detail-label")

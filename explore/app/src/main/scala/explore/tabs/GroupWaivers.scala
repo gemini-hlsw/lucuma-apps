@@ -54,6 +54,7 @@ object GroupWaivers:
       case WaiverState.InEffect     => ExploreStyles.GroupWaiverInEffect
       case WaiverState.Acknowledged => ExploreStyles.GroupWaiverAcknowledged
       case WaiverState.NotApplying  => ExploreStyles.GroupWaiverNotApplying
+      case WaiverState.Updating     => ExploreStyles.GroupWaiverUpdating
       case WaiverState.Revoked      => ExploreStyles.GroupWaiverRevoked
 
   private def entry(
@@ -167,12 +168,17 @@ object GroupWaivers:
         )
 
   private val component = ScalaFnComponent[Props]: props =>
-    val s = sections(props.group.waivers, props.progress, props.group.strictIntervals)
+    val s =
+      sections(props.group.waivers, props.progress, props.group.strictIntervals, props.stale)
     for
-      expanded    <- useStateView(s.count(WaiverState.InEffect) > 0)
+      toggled     <- useStateView(none[Boolean])
       showRevoked <- useStateView(false)
       revoking    <- useStateView(none[GroupConstraintWaiver])
     yield
+      // Until the user toggles the section, it follows whether a waiver is in effect, which may
+      // change once the progress is recalculated.
+      val expanded: Boolean = toggled.get.getOrElse(s.count(WaiverState.InEffect) > 0)
+
       def onRevoke(w: GroupConstraintWaiver): Option[Callback] =
         Option.when(props.canEdit)(revoking.set(w.some))
 
@@ -180,9 +186,9 @@ object GroupWaivers:
         <.div(ExploreStyles.GroupWaivers)(
           <.h4(
             Button(
-              icon = if expanded.get then Icons.ChevronDown else Icons.ChevronRight,
+              icon = if expanded then Icons.ChevronDown else Icons.ChevronRight,
               text = true,
-              onClick = expanded.mod(!_)
+              onClick = toggled.set((!expanded).some)
             ).small.compact,
             "Waivers",
             <.span(ExploreStyles.GroupWaiversCounts, s.countsText)
@@ -206,7 +212,7 @@ object GroupWaivers:
             s.revoked
               .toTagMod(using w => entry(props, w, WaiverState.Revoked, none))
               .when(showRevoked.get)
-          ).when(expanded.get)
+          ).when(expanded)
         ),
         revoking.get.map(w => RevokeDialog(props, w, revoking.set(none)))
       )

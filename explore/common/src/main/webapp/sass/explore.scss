@@ -3699,6 +3699,11 @@ img.partner-split-flag {
       color: var(--text-color-secondary);
     }
 
+    &.explore-group-waiver-updating {
+      border-style: dotted;
+      color: var(--text-color-secondary);
+    }
+
     &.explore-group-waiver-revoked {
       color: var(--gray-500);
     }

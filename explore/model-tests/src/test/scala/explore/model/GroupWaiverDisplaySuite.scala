@@ -49,20 +49,45 @@ class GroupWaiverDisplaySuite extends munit.FunSuite:
   private val Interval = waiver(2, Waivable.MaximumInterval(ObsId.asRight))
 
   test("a waiver the progress lists is in effect"):
-    assertEquals(state(Order, ongoing(Order), strictIntervals = true), WaiverState.InEffect)
+    assertEquals(state(Order, ongoing(Order), strictIntervals = true, stale = false),
+                 WaiverState.InEffect
+    )
 
   test("an interval waiver in a group whose intervals aren't strict is an acknowledgement"):
-    assertEquals(state(Interval, ongoing(Interval), strictIntervals = false),
+    assertEquals(state(Interval, ongoing(Interval), strictIntervals = false, stale = false),
                  WaiverState.Acknowledged
     )
-    assertEquals(state(Interval, ongoing(Interval), strictIntervals = true), WaiverState.InEffect)
+    assertEquals(state(Interval, ongoing(Interval), strictIntervals = true, stale = false),
+                 WaiverState.InEffect
+    )
 
   test("a waiver the progress doesn't list is not applying"):
-    assertEquals(state(Order, ongoing(), strictIntervals = true), WaiverState.NotApplying)
+    assertEquals(state(Order, ongoing(), strictIntervals = true, stale = false),
+                 WaiverState.NotApplying
+    )
+
+  test("while the progress is stale, a waiver it doesn't list yet is updating"):
+    val granted = waiver(3)
+    assertEquals(state(granted, ongoing(Order), strictIntervals = true, stale = true),
+                 WaiverState.Updating
+    )
+    assertEquals(state(Order, ongoing(Order), strictIntervals = true, stale = true),
+                 WaiverState.InEffect
+    )
+    assertEquals(
+      sections(List(Order, granted),
+               ongoing(Order),
+               strictIntervals = true,
+               stale = true
+      ).countsText,
+      "1 in effect · 1 updating"
+    )
 
   test("a revoked waiver is revoked, whatever the progress says"):
     val revoked = waiver(3, revoked = "2026-11-19T00:00:00Z".some)
-    assertEquals(state(revoked, ongoing(revoked), strictIntervals = true), WaiverState.Revoked)
+    assertEquals(state(revoked, ongoing(revoked), strictIntervals = true, stale = false),
+                 WaiverState.Revoked
+    )
 
   test("active waivers are newest first, and revoked ones most recently revoked first"):
     val older       = waiver(1, granted = "2026-11-10T00:00:00Z")
@@ -72,7 +97,11 @@ class GroupWaiverDisplaySuite extends munit.FunSuite:
     val revokedLate =
       waiver(4, granted = "2026-11-01T00:00:00Z", revoked = "2026-11-05T00:00:00Z".some)
     val s           =
-      sections(List(older, revokedLong, newer, revokedLate), ongoing(older), strictIntervals = true)
+      sections(List(older, revokedLong, newer, revokedLate),
+               ongoing(older),
+               strictIntervals = true,
+               stale = false
+      )
     assertEquals(
       s.active,
       List(newer -> WaiverState.NotApplying, older -> WaiverState.InEffect)
@@ -81,10 +110,18 @@ class GroupWaiverDisplaySuite extends munit.FunSuite:
 
   test("the counts leave out states with none"):
     val revoked = waiver(3, revoked = "2026-11-19T00:00:00Z".some)
-    val s       = sections(List(Order, Interval, revoked), ongoing(Order), strictIntervals = true)
+    val s       = sections(List(Order, Interval, revoked),
+                     ongoing(Order),
+                     strictIntervals = true,
+                     stale = false
+    )
     assertEquals(s.countsText, "1 in effect · 1 not applying · 1 revoked")
     assertEquals(
-      sections(List(Interval), ongoing(Interval), strictIntervals = false).countsText,
+      sections(List(Interval),
+               ongoing(Interval),
+               strictIntervals = false,
+               stale = false
+      ).countsText,
       "1 acknowledged"
     )
 
