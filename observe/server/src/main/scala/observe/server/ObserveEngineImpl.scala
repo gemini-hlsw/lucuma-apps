@@ -1269,12 +1269,15 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
       // is its own event, to act on the state of then: a pause may end while the ODB is told.
       executeEngine.offer:
         Event.getState: engineState =>
-          Stream.exec(
+          def loadedStep(state: EngineState[F]): Option[LoadedStep[F]] =
             EngineState
               .atSequence(obsId)
               .andThen(SequenceData.seq)
-              .getOption(engineState)
+              .getOption(state)
               .flatMap(_.loadedStep)
+
+          Stream.exec(
+            loadedStep(engineState)
               .filterNot(step => graceful && waitsForCycleEnd(step))
               .traverse_ : step =>
                 // A slow ODB must not hold the stop.
@@ -1282,7 +1285,12 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
                   .timeout(services.odb.stepStop(obsId, step.id).void, 5.seconds)
                   .handleErrorWith: e =>
                     L.error(e)(s"Failed to tell the ODB of the stop of step ${step.id}")
-          ) ++ Stream.emit(Event.actionStop(obsId, translator.stopExposure(obsId, graceful)))
+          ) ++ Stream.emit:
+            // The step may have ended while the ODB was told: the next one is not stopped.
+            Event.getState: later =>
+              if loadedStep(later).map(_.id) === loadedStep(engineState).map(_.id) then
+                Stream.emit(Event.actionStop(obsId, translator.stopExposure(obsId, graceful)))
+              else Stream.empty
 
   override def abortExposure(
     obsId:    Observation.Id,
