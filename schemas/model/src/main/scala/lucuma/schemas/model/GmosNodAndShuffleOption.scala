@@ -103,7 +103,9 @@ case class GmosNodAndShuffleOption(
 
   /**
    * A new time per position under a time and count exposure time mode, as an even number of
-   * seconds. The cycles stay and the step, which is `stepTime`, follows.
+   * seconds. The cycles stay and the step, which is `stepTime`, follows. Without an explicit time,
+   * the cycles stay too and the time per position is its plain default, not the one an earlier step
+   * time yielded: that step time is gone once the time per position was edited.
    */
   def withLinkedTimePerPosition(time: Option[TimeSpan]): GmosNodAndShuffleOption =
     val explicit: Option[TimeSpan] = time.map(even)

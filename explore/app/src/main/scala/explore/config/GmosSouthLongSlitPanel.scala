@@ -189,8 +189,11 @@ case class GmosSouthLongSlitPanel(
         GmosSouthLongSlitInput.exposureTimeMode
           .replace(exposureTimeMode.toInput.assign)
           .andThen:
-            option.fold(identity[GmosSouthLongSlitInput]): nodAndShuffle =>
-              GmosSouthLongSlitInput.nodAndShuffle.replace(nodAndShuffle.toInput.assign)
+            // Only a time and count mode changes the option, so only then is it sent.
+            option
+              .filter(_ => GmosNodAndShuffleOption.StepTime.getOption(exposureTimeMode).isDefined)
+              .fold(identity[GmosSouthLongSlitInput]): nodAndShuffle =>
+                GmosSouthLongSlitInput.nodAndShuffle.replace(nodAndShuffle.toInput.assign)
 
   def offsetsControl(disabled: Boolean): VdomNode =
     SlitTelescopeConfigsEditor[GmosSlitOffsetPreset](
