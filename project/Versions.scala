@@ -45,10 +45,10 @@ object Versions {
   val mUnit                  = "1.3.7"
   val mUnitCatsEffect        = "2.2.1"
   val mUnitScalacheck        = "1.3.1"
-  val openTelemetry          = "1.68.0" // must match otel4s, see .scala-steward.conf
+  val openTelemetry          = "1.69.0" // must match otel4s, see .scala-steward.conf
   val openTelemetryInstr     = "2.33.1-alpha"
-  val otel4s                 = "1.2.0"
-  val otel4sSdk              = "0.19.5"
+  val otel4s                 = "1.3.0"
+  val otel4sSdk              = "0.19.6"
   val pprint                 = "0.9.6"
   val pureConfig             = "0.17.12"
   val sbtBuildInfo           = "0.14.0"
