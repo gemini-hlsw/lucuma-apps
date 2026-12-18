@@ -11,38 +11,17 @@ import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.OffsetPurpose
-import lucuma.core.enums.StepGuideState
+import lucuma.core.model.sequence.imaging.Pattern
+import lucuma.core.model.sequence.imaging.Segment
 import lucuma.refined.*
 import monocle.Focus
 import monocle.Lens
 import monocle.Optional
 
-/**
- * A number of positions taken from one generator of the pattern.
- *
- * @param count
- *   positions per repetition, or `None` to take as many as the object exposures need
- * @param guiding
- *   `None` for an enumerated generator, where each position has its own guide state
- */
-case class ImagingSegment(
-  generator: NonNegInt,
-  purpose:   OffsetPurpose,
-  count:     Option[PosInt],
-  guiding:   Option[StepGuideState]
-) derives Eq:
-  def hasDefaultGuiding: Boolean = guiding.forall(_ === ImagingSegment.defaultGuiding(purpose))
-
-object ImagingSegment:
-  def defaultGuiding(purpose: OffsetPurpose): StepGuideState =
-    purpose match
-      case OffsetPurpose.Object => StepGuideState.Enabled
-      case OffsetPurpose.Sky    => StepGuideState.Disabled
-
 /** Offset generators, where `None` means no offsets, and the segments that draw from them. */
 case class ImagingPattern(
   generators: List[Option[TelescopeConfigGenerator]],
-  segments:   NonEmptyList[ImagingSegment]
+  segments:   NonEmptyList[Segment]
 ) derives Eq
 
 object ImagingPattern:
@@ -50,7 +29,7 @@ object ImagingPattern:
 
   val generators: Lens[ImagingPattern, List[Option[TelescopeConfigGenerator]]] =
     Focus[ImagingPattern](_.generators)
-  val segments: Lens[ImagingPattern, NonEmptyList[ImagingSegment]]             =
+  val segments: Lens[ImagingPattern, NonEmptyList[Segment]]                    =
     Focus[ImagingPattern](_.segments)
 
   /**
@@ -64,20 +43,16 @@ object ImagingPattern:
   ) derives Eq:
     def toPattern: ImagingPattern =
       def segment(
-        idx:     NonNegInt,
+        idx:     Int,
         purpose: OffsetPurpose,
         count:   Option[PosInt],
         g:       Option[TelescopeConfigGenerator]
-      )       =
-        ImagingSegment(
-          idx,
-          purpose,
-          count,
-          g match
-            case Some(_: TelescopeConfigGenerator.Enumerated) => none
-            case _                                            => ImagingSegment.defaultGuiding(purpose).some
-        )
-      val obj = segment(0.refined, OffsetPurpose.Object, none, offsets)
+      ): Segment =
+        val s = Segment(idx, purpose, none, count)
+        g match
+          case Some(_: TelescopeConfigGenerator.Enumerated) => s
+          case _                                            => s.copy(guiding = s.guideState.some)
+      val obj    = segment(0, OffsetPurpose.Object, none, offsets)
       PosInt
         .from(skyCount.value)
         .toOption
@@ -85,9 +60,9 @@ object ImagingPattern:
           ImagingPattern(
             List(offsets, skyOffsets, skyOffsets),
             NonEmptyList.of(
-              segment(1.refined, OffsetPurpose.Sky, n.some, skyOffsets),
+              segment(1, OffsetPurpose.Sky, n.some, skyOffsets),
               obj,
-              segment(2.refined, OffsetPurpose.Sky, n.some, skyOffsets)
+              segment(2, OffsetPurpose.Sky, n.some, skyOffsets)
             )
           )
 
@@ -97,21 +72,11 @@ object ImagingPattern:
     val skyOffsets: Lens[SkyBracket, Option[TelescopeConfigGenerator]] =
       Focus[SkyBracket](_.skyOffsets)
 
-  // Must agree with `OffsetPattern.skyBracket` in the ODB, which compares the seeds too.
   private def bracketOf(p: ImagingPattern): Option[SkyBracket] =
     def gen(i: Int): Option[TelescopeConfigGenerator] = p.generators.lift(i).flatten
-    def all(s: ImagingSegment): Boolean               =
-      s.purpose === OffsetPurpose.Object && s.count.isEmpty && s.generator.value === 0 &&
-        s.hasDefaultGuiding
-    def sky(s: ImagingSegment, g: Int): Boolean       =
-      s.purpose === OffsetPurpose.Sky && s.generator.value === g && s.hasDefaultGuiding
-    p.segments.toList match
-      case List(a) if all(a) =>
-        SkyBracket(gen(0), 0.refined, none).some
-      case List(b, a, c)
-          if sky(b, 1) && all(a) && sky(c, 2) && b.count === c.count && gen(1) === gen(2) =>
-        b.count.map(n => SkyBracket(gen(0), NonNegInt.unsafeFrom(n.value), gen(1)))
-      case _                 => none
+    Pattern
+      .skyBracket(gen, p.segments)
+      .map(n => SkyBracket(gen(0), n, if n.value === 0 then none else gen(1)))
 
   /** Writing a bracket replaces a pattern that is one, and leaves any other pattern alone. */
   val skyBracket: Optional[ImagingPattern, SkyBracket] =

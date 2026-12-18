@@ -17,12 +17,12 @@ import japgolly.scalajs.react.*
 import japgolly.scalajs.react.util.Effect
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.*
+import lucuma.core.model.sequence.imaging.Segment
 import lucuma.react.common.*
 import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
 import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ImagingPattern.SkyBracket
-import lucuma.schemas.model.ImagingSegment
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.odb.input.*
 import lucuma.ui.components.CopyControl
@@ -67,7 +67,7 @@ object ImagingVariantEditor
               .modify(_.map(_.seeded(skySeed)))
               .andThen(SkyBracket.offsets.modify(_.map(_.seeded(objectSeed))))(updated)
 
-        def segmentSummary(pattern: ImagingPattern, segment: ImagingSegment): String =
+        def segmentSummary(pattern: ImagingPattern, segment: Segment): String =
           val purpose: String   = segment.purpose match
             case OffsetPurpose.Object => "Object"
             case OffsetPurpose.Sky    => "Sky"
@@ -75,13 +75,13 @@ object ImagingVariantEditor
           val generator: String =
             TelescopeConfigGeneratorType
               .fromTelescopeConfigGenerator(
-                pattern.generators.lift(segment.generator.value).flatten
+                pattern.generators.lift(segment.generatorIdx).flatten
               )
               .shortName
           val guiding: String   = segment.guiding.fold("guiding per offset"):
             case StepGuideState.Enabled  => "guided"
             case StepGuideState.Disabled => "not guided"
-          s"$purpose $count · $generator (#${segment.generator}) · $guiding"
+          s"$purpose $count · $generator (#${segment.generatorIdx}) · $guiding"
 
         def offsetsEditor(
           pattern:            View[ImagingPattern],

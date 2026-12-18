@@ -18,12 +18,12 @@ import lucuma.core.enums.TelescopeConfigGeneratorType
 import lucuma.core.enums.WavelengthOrder
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.Angle
+import lucuma.core.model.sequence.imaging.Segment
 import lucuma.core.math.Offset
 import lucuma.odb.json.angle.decoder.given
 import lucuma.odb.json.offset.decoder.given
 import lucuma.odb.json.stepconfig.given
 import lucuma.schemas.model.ImagingPattern
-import lucuma.schemas.model.ImagingSegment
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.TelescopeConfigGenerator
 
@@ -83,18 +83,18 @@ trait ImagingVariantDecoders:
               )
               .some
 
-  given Decoder[ImagingSegment] = Decoder.instance: c =>
+  given Decoder[Segment] = Decoder.instance: c =>
     for
       generator <- c.downField("generator").as[NonNegInt]
       purpose   <- c.downField("purpose").as[OffsetPurpose]
       count     <- c.downField("count").as[Option[PosInt]]
       guiding   <- c.downField("guiding").as[Option[StepGuideState]]
-    yield ImagingSegment(generator, purpose, count, guiding)
+    yield Segment(generator.value, purpose, guiding, count)
 
   given Decoder[ImagingPattern] = Decoder.instance: c =>
     for
       generators <- c.downField("generators").as[List[Option[TelescopeConfigGenerator]]]
-      segments   <- c.downField("segments").as[NonEmptyList[ImagingSegment]]
+      segments   <- c.downField("segments").as[NonEmptyList[Segment]]
     yield ImagingPattern(generators, segments)
 
   given Decoder[ImagingVariant] = Decoder.instance: c =>

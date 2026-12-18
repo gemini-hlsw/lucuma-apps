@@ -8,6 +8,7 @@ import cats.effect.Clock
 import cats.syntax.all.*
 import clue.data.Input
 import clue.data.syntax.*
+import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosBigDecimal
 import eu.timepit.refined.types.string.NonEmptyString
 import lucuma.core.enums.ArcType
@@ -794,7 +795,7 @@ extension (p: ImagingPattern)
       generators = p.generators.map(_.fold(TelescopeConfigGeneratorInput())(_.toInput)),
       segments = p.segments.toList.map: s =>
         ImagingSegmentInput(
-          generator = s.generator,
+          generator = NonNegInt.unsafeFrom(s.generatorIdx),
           purpose = s.purpose,
           count = s.count.orUnassign,
           guiding = s.guiding.orUnassign
