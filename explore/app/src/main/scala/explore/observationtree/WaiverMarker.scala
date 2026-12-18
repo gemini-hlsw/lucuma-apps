@@ -3,9 +3,9 @@
 
 package explore.observationtree
 
-import cats.syntax.all.*
 import explore.Icons
 import explore.components.ui.ExploreStyles
+import explore.model.GroupProgressDisplay.waiversInEffectText
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.react.common.*
@@ -23,8 +23,7 @@ object WaiverMarker:
 
   private val component = ScalaFnComponent[Props]: props =>
     if props.count > 0 then
-      val label =
-        if props.count === 1 then "1 waiver in effect" else s"${props.count} waivers in effect"
+      val label = waiversInEffectText(props.count)
       LayeredIcon(fixedWidth = true, clazz = ExploreStyles.GroupWaiverMarker)(
         ^.role       := "img",
         ^.aria.label := label,
