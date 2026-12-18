@@ -159,3 +159,11 @@ object GroupViolationDisplay:
         s"The group will no longer need $element. Any other violation is still caught."
       case _                           =>
         "The constraint stays as written. This violation will no longer make the group unschedulable. Any other violation is still caught."
+
+  /**
+   * What making a group's intervals strict does to its `n` permitted interval misses, shown before
+   * the user confirms, above the list of misses.
+   */
+  def strictConfirmation(n: Int): String =
+    if n === 1 then "This miss will block the group:"
+    else s"These $n misses will block the group:"

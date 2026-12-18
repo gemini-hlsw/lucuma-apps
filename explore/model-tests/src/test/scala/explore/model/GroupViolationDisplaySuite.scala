@@ -140,3 +140,7 @@ class GroupViolationDisplaySuite extends munit.FunSuite:
       "The group will no longer need o-102. Any other violation is still caught."
     )
     assert(waiveConsequence(Waivable.Order(ObsId.asRight), "o-102").startsWith("The constraint"))
+
+  test("making intervals strict says how many misses will block the group"):
+    assertEquals(strictConfirmation(1), "This miss will block the group:")
+    assertEquals(strictConfirmation(2), "These 2 misses will block the group:")
