@@ -59,6 +59,7 @@ import observe.server.tcs.TcsNorthController.TcsNorthConfig
 import observe.server.tcs.toOffset
 
 import java.util.UUID
+import scala.concurrent.duration.*
 
 /** Runs the steps of a nod and shuffle sequence in the simulator, recording the telescope nods. */
 class GmosNodAndShuffleRunSuite extends TestCommon:
@@ -86,14 +87,15 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
 
   private def singleStep(
     stepConfig:   StepConfig,
-    observeClass: ObserveClass
+    observeClass: ObserveClass,
+    id:           Step.Id = stepId(1)
   ): Atom[DynamicConfig.GmosNorth] =
     Atom(
       Atom.Id.fromUuid(UUID.randomUUID()),
       none,
       NonEmptyList.one(
         Step(
-          stepId(1),
+          id,
           DynamicConfig.GmosNorth.exposure.replace(TimeSpan.unsafeFromMicroseconds(60_000_000L))(
             dynamicCfg1
           ),
@@ -151,14 +153,21 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
 
   /** Starts a one step sequence and, once `script` is done, gives its status and its nods. */
   private def runWith(
-    acquisition: Option[Atom[DynamicConfig.GmosNorth]],
-    science:     List[Atom[DynamicConfig.GmosNorth]]
+    acquisition:   Option[Atom[DynamicConfig.GmosNorth]],
+    science:       List[Atom[DynamicConfig.GmosNorth]],
+    stepStopDelay: FiniteDuration = Duration.Zero
   )(script: Driver => IO[Unit]): IO[(Option[SequenceStatus], Vector[Nod])] =
     TestControl.executeEmbed:
       for
         nods     <- SignallingRef.of[IO, Vector[Nod]](Vector.empty)
         odb      <-
-          TestOdbProxy.buildGmosNorth[IO](seqObsId1, nodAndShuffleStatic, acquisition, science)
+          TestOdbProxy.buildGmosNorth[IO](
+            seqObsId1,
+            nodAndShuffleStatic,
+            acquisition,
+            science,
+            stepStopDelay = stepStopDelay
+          )
         gmos     <- GmosControllerSim.north[IO]
         services <- defaultServices.map:
                       _.copy(odb = odb, gmosNorth = gmos, tcsNorth = recordingTcs(nods))
@@ -219,15 +228,16 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
       assertEquals(status, SequenceStatus.Completed.some)
       assertEquals(nods, Vector.empty)
 
+  private val flat: StepConfig =
+    StepConfig.Gcal(
+      StepConfig.Gcal.Lamp.fromContinuum(GcalContinuum.QuartzHalogen5W),
+      GcalFilter.None,
+      GcalDiffuser.Visible,
+      GcalShutter.Open
+    )
+
   // Seqexec refused the flats and arcs of a nod and shuffle sequence.
   test("a flat of a nod and shuffle sequence runs as a plain exposure"):
-    val flat: StepConfig =
-      StepConfig.Gcal(
-        StepConfig.Gcal.Lamp.fromContinuum(GcalContinuum.QuartzHalogen5W),
-        GcalFilter.None,
-        GcalDiffuser.Visible,
-        GcalShutter.Open
-      )
     run(none, List(singleStep(flat, ObserveClass.NightCal))).map: (status, nods) =>
       assertEquals(status, SequenceStatus.Completed.some)
       assertEquals(nods, Vector.empty)
@@ -310,4 +320,41 @@ class GmosNodAndShuffleRunSuite extends TestCommon:
         driver.awaitFinished *>
         driver.odb.outCapture.map: events =>
           assertEquals(events.count(_ == TestOdbProxy.StepStop(seqObsId1)), 1, events)
+          assert(
+            events.indexOf(TestOdbProxy.StepStop(seqObsId1)) <
+              events.indexOf(TestOdbProxy.StepEndStep(seqObsId1)),
+            events
+          )
     .void
+
+  test("a stop asked while a pause is under way ends the step, even with a slow ODB"):
+    runWith(none, scienceStep, stepStopDelay = 1.second): driver =>
+      driver.awaitFirstNod *>
+        // Into the exposure, where the simulator pauses at once.
+        IO.sleep(2000.millis) *>
+        driver.engine.pauseExposure(seqObsId1, observer, user, graceful = false) *>
+        driver.engine.stopExposure(seqObsId1, observer, user, graceful = false) *>
+        // The pause ends while the ODB is being told of the stop.
+        driver.awaitPaused *>
+        driver.awaitFinished *>
+        driver.odb.outCapture.map: events =>
+          assertEquals(events.count(_ == TestOdbProxy.StepStop(seqObsId1)), 1, events)
+    .void
+
+  test("a stop does not reach the next step when its step ends while the ODB is told"):
+    val flats: List[Atom[DynamicConfig.GmosNorth]] =
+      List(stepId(1), stepId(2)).map(singleStep(flat, ObserveClass.NightCal, _))
+    runWith(none, flats, stepStopDelay = 4000.millis): driver =>
+      driver.await:
+        _.sequences
+          .get(seqObsId1)
+          .exists:
+            _.seq.currentExecution.execution
+              .exists(action => action.kind === ActionType.Observe && action.state.runState.started)
+      *>
+        // Into the readout that ends the 60 seconds exposure.
+        IO.sleep(63000.millis) *>
+        driver.engine.stopExposure(seqObsId1, observer, user, graceful = false) *>
+        driver.awaitFinished
+    .map: (status, _) =>
+      assertEquals(status, SequenceStatus.Completed.some)
