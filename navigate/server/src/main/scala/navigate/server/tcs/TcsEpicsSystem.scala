@@ -102,6 +102,10 @@ object TcsEpicsSystem {
 
   // Demand of the Altair shutters that opens them
   private val AoShutterOpen: String = "Open"
+  private val AoCorrectOn: String   = "ON"
+  private val AoCorrectOff: String  = "OFF"
+  private val AoMatrixId: Int       = 0
+  private val AoReuseGains: Int     = 0
 
   /**
    * The M1 figure models the TCS can save and load, as it names them. The TCS can have any other
@@ -145,6 +149,7 @@ object TcsEpicsSystem {
     val aoFollowCmd: Command1Channels[F, BinaryOnOff]
     val aoParkCmd: Command1Channels[F, Int]
     val aoFlattenCmd: Command1Channels[F, Int]
+    val aoCorrectCmd: Command3Channels[F, String, Int, Int]
     val aoEntShutterCmd: Command1Channels[F, String]
     val aoExitShutterCmd: Command1Channels[F, String]
     val rotatorConfigCmd: Command4Channels[F, Double, String, String, Double]
@@ -967,6 +972,15 @@ object TcsEpicsSystem {
 
         override def flatten: TcsCommands[F] = addParam(tcsEpics.aoFlattenCmd.setParam1(1))
 
+        override def correct(enable: Boolean): TcsCommands[F] =
+          addParam(
+            if (enable)
+              tcsEpics.aoCorrectCmd.setParam1(AoCorrectOn) *>
+                tcsEpics.aoCorrectCmd.setParam2(AoMatrixId) *>
+                tcsEpics.aoCorrectCmd.setParam3(AoReuseGains)
+            else tcsEpics.aoCorrectCmd.setParam1(AoCorrectOff)
+          )
+
         override def openShutters: TcsCommands[F] =
           addParam(
             tcsEpics.aoEntShutterCmd.setParam1(AoShutterOpen) *>
@@ -1005,6 +1019,9 @@ object TcsEpicsSystem {
               cmd.setParam4(magnitude) *> cmd.setParam5(windSpeed)
           )
         }
+
+        override def prepareControlMatrixMagnitude(magnitude: Double): TcsCommands[F] =
+          addParam(tcsEpics.aoPrepareCmCmd.setParam4(magnitude))
       }
 
     override val aoProbeCommands: AoProbeCommands[F, TcsCommands[F]] =
@@ -1836,6 +1853,13 @@ object TcsEpicsSystem {
     override val aoFlattenCmd: Command1Channels[F, Int] =
       Command1Channels(channels.telltale, channels.aoFlatten)
 
+    override val aoCorrectCmd: Command3Channels[F, String, Int, Int] =
+      Command3Channels(channels.telltale,
+                       channels.aoCorrect,
+                       channels.aoCorrectMatrix,
+                       channels.aoCorrectGains
+      )
+
     override val aoEntShutterCmd: Command1Channels[F, String] =
       Command1Channels(channels.telltale, channels.aoEntShutter)
 
@@ -2453,6 +2477,13 @@ object TcsEpicsSystem {
     def openShutters: S
 
     /**
+     * Close the AO loop, which applies the corrections of the wavefront sensor to the deformable
+     * mirror, or open it. TCC always sends the matrix 0 and does not reuse gains in the natural
+     * guide star mode, and sends only the state to open the AO loop.
+     */
+    def correct(enable: Boolean): S
+
+    /**
      * Move the corrector for the given cassegrain rotator position and zenith distance. Without a
      * wavelength, the one the TCS has is kept. With `adjust` it follows the changes in the zenith
      * distance during the exposure.
@@ -2475,6 +2506,13 @@ object TcsEpicsSystem {
       magnitude: Double,
       windSpeed: Double
     ): S
+
+    /**
+     * Prepare the control matrix again with another magnitude, as TCC does before it closes the AO
+     * loop. The rest of the parameters are the ones of the last `prepareControlMatrix`, which the
+     * command record keeps.
+     */
+    def prepareControlMatrixMagnitude(magnitude: Double): S
   }
 
   /** Commands for the Altair AOWFS probe, which are executed by the TCS. */

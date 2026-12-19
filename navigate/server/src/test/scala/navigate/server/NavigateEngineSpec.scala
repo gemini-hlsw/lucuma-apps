@@ -58,7 +58,7 @@ class NavigateEngineSpec extends CatsEffectSuite {
   )
 
   test("NavigateEngine must memorize requested guide configuration.") {
-    withEngine(eng => eng.run(eng.enableGuide(guideOnCfg)) *> eng.assertGuide(guideOnCfg))
+    withEngine(eng => eng.run(eng.enableGuide(guideOnCfg, none)) *> eng.assertGuide(guideOnCfg))
   }
 
   val targetRa  = "17:01:00.000000"
@@ -142,7 +142,7 @@ class NavigateEngineSpec extends CatsEffectSuite {
     "NavigateEngine must reset guide configuration after a slew command when slew option in on."
   ) {
     withEngine { eng =>
-      eng.run(eng.enableGuide(guideOnCfg)) *>
+      eng.run(eng.enableGuide(guideOnCfg, none)) *>
         eng.run(eng.slew(slewOptions, allWfsTracking, none)) *>
         eng.assertGuide(NavigateEngine.GuideOff)
     }
@@ -152,7 +152,7 @@ class NavigateEngineSpec extends CatsEffectSuite {
     "NavigateEngine must not reset guide configuration after a slew command when slew option in off."
   ) {
     withEngine { eng =>
-      eng.run(eng.enableGuide(guideOnCfg)) *>
+      eng.run(eng.enableGuide(guideOnCfg, none)) *>
         eng.run(eng.slew(slewOptions.copy(stopGuide = StopGuide(false)), allWfsTracking, none)) *>
         eng.assertGuide(guideOnCfg)
     }

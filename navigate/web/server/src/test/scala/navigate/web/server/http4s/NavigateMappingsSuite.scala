@@ -52,6 +52,8 @@ import munit.CatsEffectSuite
 import navigate.model.AcMechsState
 import navigate.model.AcWindow
 import navigate.model.AcquisitionAdjustment
+import navigate.model.AltairGuideConfig
+import navigate.model.AltairGuideState
 import navigate.model.BafflesState
 import navigate.model.CommandResult
 import navigate.model.Distance
@@ -1266,7 +1268,8 @@ class NavigateMappingsSuite extends CatsEffectSuite {
         false,
         false,
         true,
-        false
+        false,
+        none
       ),
       GuideState(MountGuideOption.MountGuideOff,
                  M1GuideConfig.M1GuideOff,
@@ -1275,7 +1278,8 @@ class NavigateMappingsSuite extends CatsEffectSuite {
                  false,
                  false,
                  false,
-                 false
+                 false,
+                 none
       ),
       GuideState(
         MountGuideOption.MountGuideOff,
@@ -1285,7 +1289,8 @@ class NavigateMappingsSuite extends CatsEffectSuite {
         false,
         false,
         true,
-        false
+        false,
+        none
       ),
       GuideState(
         MountGuideOption.MountGuideOff,
@@ -1295,7 +1300,8 @@ class NavigateMappingsSuite extends CatsEffectSuite {
         false,
         false,
         true,
-        false
+        false,
+        AltairGuideState(true, true, false, false, false, false, false, true, false, false).some
       )
     )
 
@@ -1320,6 +1326,18 @@ class NavigateMappingsSuite extends CatsEffectSuite {
             |     p2Integrating
             |     oiIntegrating
             |     acIntegrating
+            |     altair {
+            |       aoLoopClosed
+            |       aoLoopSettled
+            |       laserMode
+            |       strapOn
+            |       sfoOn
+            |       strapLoopClosed
+            |       sfoLoopClosed
+            |       oiBlend
+            |       lgsP1Source
+            |       lgsOiSource
+            |     }
             |   }
             | }
             |""".stripMargin
@@ -1814,6 +1832,43 @@ class NavigateMappingsSuite extends CatsEffectSuite {
     )
   }
 
+  private def guideEnableWithAltair(altair: String): String =
+    s"""
+       |mutation { guideEnable( config: {
+       |    mountOffload: true
+       |    daytimeMode: false
+       |    altair: { $altair }
+       |  }
+       |) {
+       |  result
+       |} }
+       |""".stripMargin
+
+  test("Process guide enable command with the AO exposure of Altair") {
+    List("1", "2", "5", "10", "20").traverse_ { e =>
+      for {
+        mp <- buildMapping()
+        r  <- mp.compileAndRun(
+                guideEnableWithAltair(
+                  s"correct: true, mode: NGS, aoExposure: { milliseconds: $e }"
+                )
+              )
+      } yield assert(
+        extractResult[OperationOutcome](r, "guideEnable").exists(_ === OperationOutcome.success),
+        s"$e ms was not accepted"
+      )
+    }
+  }
+
+  test("The AO exposure of Altair must be one of the ones of TCC") {
+    for {
+      mp <- buildMapping()
+      r  <- mp.compileAndRun(
+              guideEnableWithAltair("correct: true, mode: NGS, aoExposure: { milliseconds: 3 }")
+            )
+    } yield assert(r.hcursor.downField("errors").downArray.succeeded)
+  }
+
   private def testWfsObserve(name: String): IO[Unit] =
     for {
       mp <- buildMapping()
@@ -1967,6 +2022,164 @@ class NavigateMappingsSuite extends CatsEffectSuite {
     } yield assertEquals(
       r.hcursor.downField("errors").downArray.downField("message").as[String],
       "Argument 'config.probeGuide' is invalid: Both from and to must be specified."
+        .asRight[DecodingFailure]
+    )
+  }
+
+  test("Process guide enable command with the Altair parameters") {
+    for {
+      mp <- buildMapping()
+      r  <- mp.compileAndRun(
+              """
+          |mutation { guideEnable( config: {
+          |    m2Inputs: [ GAOS ]
+          |    m2Coma: true
+          |    m1Input: GAOS
+          |    mountOffload: true
+          |    daytimeMode: false
+          |    altair: {
+          |      correct: true
+          |      mode: LGS
+          |      lgs: {
+          |        ttgs: { magnitude: 15.5 }
+          |        sfo: { exposure: { milliseconds: 2 } }
+          |      }
+          |    }
+          |  }
+          |) {
+          |  result
+          |} }
+          |""".stripMargin
+            )
+    } yield assert(
+      extractResult[OperationOutcome](r, "guideEnable").exists(_ === OperationOutcome.success)
+    )
+  }
+
+  test("Process guide enable command in LGS mode leaving out the optional parameters") {
+    for {
+      mp <- buildMapping()
+      r  <- mp.compileAndRun(
+              """
+          |mutation { guideEnable( config: {
+          |    m2Inputs: [ GAOS ]
+          |    mountOffload: true
+          |    daytimeMode: false
+          |    altair: {
+          |      correct: true
+          |      mode: LGS
+          |      lgs: { ttgs: {}, sfo: {} }
+          |    }
+          |  }
+          |) {
+          |  result
+          |} }
+          |""".stripMargin
+            )
+    } yield assert(
+      extractResult[OperationOutcome](r, "guideEnable").exists(_ === OperationOutcome.success)
+    )
+  }
+
+  test("Process guide enable command in NGS mode with the Altair parameters") {
+    for {
+      mp <- buildMapping()
+      r  <- mp.compileAndRun(
+              """
+          |mutation { guideEnable( config: {
+          |    m2Inputs: [ GAOS ]
+          |    mountOffload: true
+          |    daytimeMode: false
+          |    altair: {
+          |      correct: true
+          |      mode: NGS
+          |      ngs: { oiBlend: true }
+          |    }
+          |  }
+          |) {
+          |  result
+          |} }
+          |""".stripMargin
+            )
+    } yield assert(
+      extractResult[OperationOutcome](r, "guideEnable").exists(_ === OperationOutcome.success)
+    )
+  }
+
+  test("Process guide enable command in LGS with P1 mode with the Altair parameters") {
+    for {
+      mp <- buildMapping()
+      r  <- mp.compileAndRun(
+              """
+          |mutation { guideEnable( config: {
+          |    m2Inputs: [ GAOS ]
+          |    mountOffload: true
+          |    daytimeMode: false
+          |    altair: {
+          |      correct: true
+          |      mode: LGS_P1
+          |      lgsP1: { p1TipTiltFocus: false }
+          |    }
+          |  }
+          |) {
+          |  result
+          |} }
+          |""".stripMargin
+            )
+    } yield assert(
+      extractResult[OperationOutcome](r, "guideEnable").exists(_ === OperationOutcome.success)
+    )
+  }
+
+  test("Reject laser parameters in the NGS mode") {
+    for {
+      mp <- buildMapping()
+      r  <- mp.compileAndRun(
+              """
+          |mutation { guideEnable( config: {
+          |    m2Inputs: [ GAOS ]
+          |    mountOffload: true
+          |    daytimeMode: false
+          |    altair: {
+          |      correct: true
+          |      mode: NGS
+          |      lgs: {}
+          |    }
+          |  }
+          |) {
+          |  result
+          |} }
+          |""".stripMargin
+            )
+    } yield assertEquals(
+      r.hcursor.downField("errors").downArray.downField("message").as[String],
+      "Argument 'config.altair' is invalid: lgs is not valid in the Altair mode NGS"
+        .asRight[DecodingFailure]
+    )
+  }
+
+  test("Reject missing laser parameters in the LGS mode") {
+    for {
+      mp <- buildMapping()
+      r  <- mp.compileAndRun(
+              """
+          |mutation { guideEnable( config: {
+          |    m2Inputs: [ GAOS ]
+          |    mountOffload: true
+          |    daytimeMode: false
+          |    altair: {
+          |      correct: true
+          |      mode: LGS
+          |    }
+          |  }
+          |) {
+          |  result
+          |} }
+          |""".stripMargin
+            )
+    } yield assertEquals(
+      r.hcursor.downField("errors").downArray.downField("message").as[String],
+      "Argument 'config.altair' is invalid: The parameters for the Altair mode LGS are required"
         .asRight[DecodingFailure]
     )
   }
@@ -3456,8 +3669,11 @@ object NavigateMappingsTest {
     override def rotTrackingConfig(cfg: RotatorTrackConfig): IO[CommandResult] =
       CommandResult.CommandSuccess.pure[IO]
 
-    override def enableGuide(config: TelescopeGuideConfig): IO[CommandResult] =
-      tcsSouth.enableGuide(config).as(CommandResult.CommandSuccess)
+    override def enableGuide(
+      config: TelescopeGuideConfig,
+      altair: Option[AltairGuideConfig]
+    ): IO[CommandResult] =
+      tcsSouth.enableGuide(config, altair).as(CommandResult.CommandSuccess)
 
     override def disableGuide: IO[CommandResult] =
       tcsSouth.disableGuide.as(CommandResult.CommandSuccess)
@@ -3887,6 +4103,20 @@ object NavigateMappingsTest {
       to   <- h.downField("to").as[GuideProbe]
     } yield ProbeGuide(from, to)
 
+  given Decoder[AltairGuideState] = h =>
+    (
+      h.downField("aoLoopClosed").as[Boolean],
+      h.downField("aoLoopSettled").as[Boolean],
+      h.downField("laserMode").as[Boolean],
+      h.downField("strapOn").as[Boolean],
+      h.downField("sfoOn").as[Boolean],
+      h.downField("strapLoopClosed").as[Boolean],
+      h.downField("sfoLoopClosed").as[Boolean],
+      h.downField("oiBlend").as[Boolean],
+      h.downField("lgsP1Source").as[Boolean],
+      h.downField("lgsOiSource").as[Boolean]
+    ).mapN(AltairGuideState.apply)
+
   given Decoder[GuideState] = h =>
     h.downField("mountOffload").as[Boolean].map { mnt =>
       val m2 = h
@@ -3917,7 +4147,8 @@ object NavigateMappingsTest {
         p1,
         p2,
         oi,
-        ac
+        ac,
+        h.downField("altair").as[AltairGuideState].toOption
       )
     }
 
