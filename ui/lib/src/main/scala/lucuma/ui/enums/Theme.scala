@@ -13,6 +13,8 @@ import lucuma.react.common.style.Css
 import mouse.boolean.given
 import org.scalajs.dom
 
+import scala.util.control.NonFatal
+
 private def bodyClassList = dom.document.body.classList
 
 private val LightThemeClass  = Css("light-theme")
@@ -92,12 +94,12 @@ object Theme:
   lazy val stored: DefaultS[Option[Theme]] =
     DefaultS.delay:
       try Option(dom.window.localStorage.getItem(StorageKey)).flatMap(t => values.find(_.tag === t))
-      catch case _: Throwable => none
+      catch case NonFatal(_) => none
 
   def store(theme: Theme): DefaultS[Unit] =
     DefaultS.delay:
       try dom.window.localStorage.setItem(StorageKey, theme.tag)
-      catch case _: Throwable => ()
+      catch case NonFatal(_) => ()
 
   given Display[Theme] = Display.byShortName(_.name)
 

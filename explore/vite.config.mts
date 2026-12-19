@@ -8,7 +8,7 @@ import mkcert from 'vite-plugin-mkcert';
 import { VitePWA } from 'vite-plugin-pwa';
 import type { RuntimeCaching } from 'workbox-build';
 
-const scalaVersion = '3.9.0';
+const scalaVersion = '3.10.1';
 
 const fontImport = Unfonts({
   fontsource: {

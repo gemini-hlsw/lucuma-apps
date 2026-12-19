@@ -36,6 +36,7 @@ import queries.common.ObsQueriesGQL
 import queries.common.ProgramQueriesGQL.GroupEditSubscription
 
 import scala.concurrent.duration.*
+import scala.util.control.NonFatal
 
 case class ProgramCacheController(
   programId:                Program.Id,
@@ -373,7 +374,7 @@ object ProgramCacheController
                 .reduceLeft(_.merge(_))
                 .reduceWithin(150.millis, _ andThen _) // Group updates within 150ms
           } catch {
-            case t: Throwable =>
+            case NonFatal(t) =>
               println("ERROR INITIALIZING ProgramCache!")
               t.printStackTrace()
               throw t
