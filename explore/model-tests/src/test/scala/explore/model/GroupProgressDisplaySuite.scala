@@ -143,6 +143,8 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
     assertEquals(violationsText(2), "2 violations")
     assertEquals(waiversInEffectText(1), "1 waiver in effect")
     assertEquals(waiversInEffectText(3), "3 waivers in effect")
+    assertEquals(missesText(1), "1 interval miss recorded, not blocking")
+    assertEquals(missesText(2), "2 interval misses recorded, not blocking")
 
   test("an ongoing group's explanation gives its count"):
     assertEquals(GroupProgress.Ongoing(Two, Three, None).explanation, "2 of 3 complete.")

@@ -167,3 +167,9 @@ object GroupViolationDisplay:
   def strictConfirmation(n: Int): String =
     if n === 1 then "This miss will block the group:"
     else s"These $n misses will block the group:"
+
+  /**
+   * What acknowledging a miss the group's settings let pass does, shown before the user confirms.
+   */
+  val AcknowledgeConsequence: String =
+    "This miss doesn't stop observing. Acknowledging it records that you have seen it."

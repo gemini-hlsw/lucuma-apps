@@ -144,3 +144,9 @@ class GroupViolationDisplaySuite extends munit.FunSuite:
   test("making intervals strict says how many misses will block the group"):
     assertEquals(strictConfirmation(1), "This miss will block the group:")
     assertEquals(strictConfirmation(2), "These 2 misses will block the group:")
+
+  test("acknowledging a miss says it doesn't stop observing"):
+    assertEquals(
+      AcknowledgeConsequence,
+      "This miss doesn't stop observing. Acknowledging it records that you have seen it."
+    )

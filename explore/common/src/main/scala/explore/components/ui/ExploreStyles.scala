@@ -108,6 +108,7 @@ object ExploreStyles:
   val GroupStatusComplete: Css           = Css("explore-group-status-complete")
   val GroupStatusUnschedulable: Css      = Css("explore-group-status-unschedulable")
   val GroupWaiverMarker: Css             = Css("explore-group-waiver-marker")
+  val GroupMissMarker: Css               = Css("explore-group-miss-marker")
   val GroupElementLink: Css              = Css("explore-group-element-link")
   val GroupProgressTitle: Css            = Css("explore-group-progress-title")
   val GroupProgressTile: Css             = Css("explore-group-progress-tile")
