@@ -1983,7 +1983,7 @@ telescope nods between positions A and B while the detector shuffles the charge.
 
 Each value is the explicit one, where set, or else a default.  The defaults are
 those of the preset the observing mode starts with (for long slit, nodding along
-the slit) and the rest of the observation.
+the slit for a compact object) and the rest of the observation.
 
 This is the option of the long slit modes, whose presets have a default for
 every value.
@@ -2037,8 +2037,10 @@ type GmosNodAndShuffleConfig {
   """
   Exposure at each nod position of each cycle.  A time and count exposure time
   mode sets the time of a whole step, which is then divided among the cycles
-  and the two positions, so that this is the explicit or default value only
-  when the cycles come to a whole number of it.
+  and the two positions and rounded to an even number of seconds, since each
+  nod exposes for half of it.  So this is the explicit or default value only
+  when the cycles come to a whole number of it, and a step runs for the
+  closest time to the one set that the rounding allows.
   """
   timePerPosition: TimeSpan!
 
@@ -19972,8 +19974,9 @@ type TargetEnvironment {
 
   """
   The default guide probe for the observing mode and asterism track type. Null
-  when the observation has no observing mode or targets, or when the mode does
-  not support guiding.
+  when the observation has no observing mode or targets, when the mode does not
+  support guiding, or when the observation is a day calibration (twilights
+  included), which is not guided.
   """
   defaultGuideProbe: GuideProbe
 
