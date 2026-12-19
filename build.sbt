@@ -23,14 +23,17 @@ ThisBuild / githubWorkflowPublishTargetBranches := Seq(
 ThisBuild / description        := "Lucuma Apps"
 Global / onChangedBuildSource  := ReloadOnSourceChanges
 ThisBuild / turbo              := true
-ThisBuild / scalaVersion       := "3.9.0"
-ThisBuild / crossScalaVersions := Seq("3.9.0")
+ThisBuild / scalaVersion       := "3.10.1"
+ThisBuild / crossScalaVersions := Seq("3.10.1")
 ThisBuild / scalacOptions ++= Seq("-language:implicitConversions", "-explain-cyclic")
 // Order/Hash derivation for large enums (e.g. ObservingModeSummary) exceeds the default of 32
 ThisBuild / scalacOptions ++= Seq("-Xmax-inlines", "64")
 ThisBuild / scalacOptions ++= Seq(
   // ScalablyTyped macros introduce deprecated methods, this silences those warnings
-  "-Wconf:msg=linkingInfo in package scala.scalajs.runtime is deprecated:s"
+  "-Wconf:msg=linkingInfo in package scala.scalajs.runtime is deprecated:s",
+  // lucuma-core is built with Scala 3.9, and its inline Angle methods use the primitive wrappers
+  // deprecated in 3.10. Remove this when lucuma-core moves to 3.10.
+  "-Wconf:msg=method doubleWrapper in class LowPriorityImplicits is deprecated:s"
 )
 
 ThisBuild / lucumaCssExts += "svg"

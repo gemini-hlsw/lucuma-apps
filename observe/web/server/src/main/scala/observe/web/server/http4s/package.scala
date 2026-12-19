@@ -9,11 +9,16 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 
+private object BaseDirAnchor
+
 /**
  * Calculates the base dir of the application.
  */
 def baseDir[F[_]: Sync]: F[Path] = Sync[F].delay:
   // https://stackoverflow.com/questions/320542/how-to-get-the-path-of-a-running-jar-file
   val appPath =
-    Paths.get(this.getClass.getProtectionDomain.getCodeSource.getLocation.toURI).getParent.getParent
+    Paths
+      .get(BaseDirAnchor.getClass.getProtectionDomain.getCodeSource.getLocation.toURI)
+      .getParent
+      .getParent
   if (Files.exists(appPath)) appPath else Paths.get(System.getProperty("user.home"))

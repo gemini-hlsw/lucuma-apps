@@ -189,7 +189,7 @@ class TcsControllerNavigateSuite extends munit.FunSuite {
             "instrument"       -> "GMOS_NORTH".asJson,
             "lightSinkVariant" -> "GMOS_IFU".asJson
           ),
-          "defocus"    -> Json.obj("micrometers" -> -120L.asJson),
+          "defocus"    -> Json.obj("micrometers" -> (-120L).asJson),
           "guiding"    -> true.asJson
         )
       )
