@@ -17,7 +17,7 @@ Plus two shared libraries:
 
 ## Build System
 
-Scala 3.9.0 on sbt 1.13.0. Frontend bundled with Vite. JS dependencies managed with pnpm 12.8.2. Java 25 (temurin).
+Scala 3.10.1 on sbt 1.13.0. Frontend bundled with Vite. JS dependencies managed with pnpm 12.8.2. Java 25 (temurin).
 
 ### Essential Commands
 

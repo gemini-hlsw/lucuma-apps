@@ -67,7 +67,7 @@ final case class SafePickler[A](
           picklerFooter.foreach(_.unpickle)
           a
         } catch {
-          case e: Throwable => throw new VerAndErr(v, e)
+          case NonFatal(e) => throw new VerAndErr(v, e)
         }
       }
     }
@@ -83,7 +83,7 @@ final case class SafePickler[A](
     catch {
       case e: EmbeddedFailure => Left(e.failure)
       case e: VerAndErr       => DecodingFailure.fromException(version, e.err, Some(e.ver))
-      case e: Throwable       => DecodingFailure.fromException(version, e, None)
+      case NonFatal(e)        => DecodingFailure.fromException(version, e, None)
     }
 
   def decode(bin: BinaryData): SafePickler.Result[A] =
