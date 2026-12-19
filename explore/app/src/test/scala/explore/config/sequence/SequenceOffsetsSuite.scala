@@ -3,11 +3,18 @@
 
 package explore.config.sequence
 
+import cats.data.NonEmptyList
+import cats.syntax.all.*
+import eu.timepit.refined.numeric.Positive
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.StepGuideState
 import lucuma.core.math.Offset
 import lucuma.core.math.syntax.int.*
 import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.refined.*
+import lucuma.schemas.model.ImagingPattern.SkyBracket
+import lucuma.schemas.model.ImagingVariant
+import lucuma.schemas.model.TelescopeConfigGenerator
 
 class SequenceOffsetsSuite extends munit.FunSuite:
   private def offset(p: Int, q: Int): Offset = Offset(p.arcsec.p, q.arcsec.q)
@@ -19,7 +26,8 @@ class SequenceOffsetsSuite extends munit.FunSuite:
     TelescopeConfig(offset(p, q), StepGuideState.Disabled, OffsetPurpose.Sky)
 
   test("science and sky are split, each position once, in visiting order"):
-    val configs = List(sky(60, 0), obj(1, 1), obj(1, 1), obj(2, 2), sky(60, 0), sky(70, 0), obj(1, 1))
+    val configs =
+      List(sky(60, 0), obj(1, 1), obj(1, 1), obj(2, 2), sky(60, 0), sky(70, 0), obj(1, 1))
     assertEquals(
       SequenceOffsets.fromTelescopeConfigs(configs, hasMore = true),
       SequenceOffsets(
@@ -32,3 +40,16 @@ class SequenceOffsetsSuite extends munit.FunSuite:
   test("a sequence at the base position has no offsets"):
     assert(!SequenceOffsets.fromTelescopeConfigs(List(obj(0, 0), obj(0, 0)), false).hasOffsets)
     assert(SequenceOffsets.fromTelescopeConfigs(List(obj(0, 0), sky(60, 0)), false).hasOffsets)
+
+  test("a sky bracket variant visits its object and sky positions"):
+    val generator = (c: TelescopeConfig) =>
+      TelescopeConfigGenerator.Enumerated(NonEmptyList.of(c, c.copy(offset = offset(9, 9)))).some
+    val variant   = ImagingVariant.Interleaved(
+      SkyBracket(generator(obj(1, 1)), 1.refined, generator(sky(60, 0))).toPattern,
+      roundUp = false,
+      exposuresPerOffset = 1.refined
+    )
+    assertEquals(
+      SequenceOffsets.fromVariant(variant, NonEmptyList.of(2.refined[Positive].some, none)),
+      SequenceOffsets(List(offset(1, 1), offset(9, 9)), List(offset(60, 0)), hasMore = false)
+    )

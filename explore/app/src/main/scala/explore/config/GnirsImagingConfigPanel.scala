@@ -226,6 +226,7 @@ object GnirsImagingConfigPanel
             <.div(LucumaPrimeStyles.FormColumnCompact)(
               ImagingVariantEditor(
                 variantView,
+                filtersView.get.map(_.exposureTimeMode),
                 !props.permissions.isFullEdit,
                 preImagingCheckbox = false
               )

@@ -36,7 +36,8 @@ final case class ImagingOffsetsEditor(
   skyCount:           View[NonNegInt],
   skyOffsets:         View[Option[TelescopeConfigGenerator]],
   exposuresPerOffset: Option[View[PosInt]],
-  readonly:           Boolean
+  readonly:           Boolean,
+  labelExtra:         VdomNode = EmptyVdom
 ) extends ReactFnProps(ImagingOffsetsEditor)
 
 object ImagingOffsetsEditor
@@ -46,7 +47,8 @@ object ImagingOffsetsEditor
           id = "grouped-offsets".refined,
           label = React.Fragment(
             "Offsets",
-            HelpIcon("configuration/imaging/offsets.md".refined)
+            HelpIcon("configuration/imaging/offsets.md".refined),
+            props.labelExtra
           ),
           value = props.offsets,
           showCenter = false,

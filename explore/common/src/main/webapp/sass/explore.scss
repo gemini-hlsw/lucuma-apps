@@ -6097,7 +6097,6 @@ span.explore-offsets-count {
 
   > div {
     width: 400px;
-    height: 430px;
     display: flex;
     flex-direction: column;
   }
@@ -6106,6 +6105,33 @@ span.explore-offsets-count {
     margin: 0;
     text-align: center;
   }
+
+  .offset-grid-display {
+    flex: none;
+    height: 400px;
+  }
+}
+
+label:has([data-testid='explore-imaging-offsets']) {
+  width: 100%;
+  justify-self: stretch;
+  display: flex;
+  align-items: baseline;
+
+  // The tooltip wraps the button in a div.
+  > :last-child {
+    margin-left: auto;
+  }
+}
+
+.p-button.p-button-icon-only[data-testid$='-offsets'] {
+  width: 2em;
+  height: 2em;
+  padding: 0;
+}
+
+.p-dialog .p-dialog-content:has(> .explore-sequence-offsets) {
+  padding: 0 1rem 1rem;
 }
 
 .offset-grid-display {
@@ -6125,14 +6151,14 @@ span.explore-offsets-count {
 
   .offset-grid-lines {
     line {
-      stroke: var(--gray-200);
+      stroke: color-mix(in srgb, var(--muted-color) 45%, transparent);
       stroke-width: 1;
     }
   }
 
   .offset-grid-axes {
     line {
-      stroke: var(--gray-100);
+      stroke: var(--muted-color);
       stroke-width: 2;
     }
   }

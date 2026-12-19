@@ -3,6 +3,7 @@
 
 package explore.config
 
+import cats.data.NonEmptyList
 import cats.syntax.all.*
 import crystal.react.View
 import eu.timepit.refined.api.Refined
@@ -10,13 +11,16 @@ import eu.timepit.refined.types.numeric.PosInt
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
 import explore.config.offsets.OffsetInput
+import explore.config.offsets.OffsetsButton
 import explore.config.offsets.TelescopeConfigGeneratorType
+import explore.config.sequence.SequenceOffsets
 import explore.model.display.given
 import io.circe.syntax.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.util.Effect
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.*
+import lucuma.core.model.ExposureTimeMode
 import lucuma.core.model.sequence.imaging.Segment
 import lucuma.react.common.*
 import lucuma.react.common.ReactFnProps
@@ -34,11 +38,14 @@ import scala.scalajs.LinkingInfo
 import scala.util.Random
 
 /**
+ * @param exposureTimeModes
+ *   one per filter, for the number of exposures in the offsets plot
  * @param preImagingCheckbox
  *   whether pre-imaging is toggled by [[MosPreImagingCheckbox]] instead of the variant dropdown
  */
 final case class ImagingVariantEditor(
   variant:            View[ImagingVariant],
+  exposureTimeModes:  NonEmptyList[ExposureTimeMode],
   readonly:           Boolean,
   preImagingCheckbox: Boolean
 ) extends ReactFnProps(ImagingVariantEditor)
@@ -49,6 +56,9 @@ object ImagingVariantEditor
       for seeds <- useMemo(())(_ => (Random.nextLong(1L << 53), Random.nextLong(1L << 53)))
       yield
         val (objectSeed, skySeed) = seeds.value
+
+        val exposures: NonEmptyList[Option[PosInt]] =
+          props.exposureTimeModes.map(ExposureTimeMode.timeAndCount.getOption(_).map(_.count))
 
         val groupedView: Option[View[ImagingVariant.Grouped]]         =
           props.variant.zoom(ImagingVariant.grouped).toOptionView
@@ -83,6 +93,16 @@ object ImagingVariantEditor
             case StepGuideState.Disabled => "not guided"
           s"$purpose $count · $generator (#${segment.generatorIdx}) · $guiding"
 
+        val offsetsButton: VdomNode =
+          OffsetsButton(
+            SequenceOffsets.fromVariant(props.variant.get, exposures),
+            "explore-imaging-offsets",
+            "Offsets",
+            Option.when(exposures.exists(_.isEmpty)):
+              s"Filters in signal to noise mode are drawn with ${SequenceOffsets.NominalExposures} " +
+                "exposures. The real number comes from the ITC."
+          )
+
         def offsetsEditor(
           pattern:            View[ImagingPattern],
           roundUp:            View[Boolean],
@@ -110,7 +130,10 @@ object ImagingVariantEditor
             .map(_.withModPatch(skyOffsetModifier))
             .fold[VdomNode](
               React.Fragment(
-                <.label("Offsets", HelpIcon("configuration/imaging/offsets.md".refined)),
+                <.label("Offsets",
+                        HelpIcon("configuration/imaging/offsets.md".refined),
+                        offsetsButton
+                ),
                 <.div(
                   pattern.get.segments.toList
                     .map(s => <.div(segmentSummary(pattern.get, s)))
@@ -129,7 +152,8 @@ object ImagingVariantEditor
                 skyCount = bracket.zoom(SkyBracket.skyCount),
                 skyOffsets = bracket.zoom(SkyBracket.skyOffsets),
                 exposuresPerOffset = exposuresPerOffset.some,
-                readonly = props.readonly
+                readonly = props.readonly,
+                labelExtra = offsetsButton
               )
 
         val preImagingView: Option[View[ImagingVariant.PreImaging]] =
@@ -186,7 +210,8 @@ object ImagingVariantEditor
               <.label(
                 ExploreStyles.ImagingPreImagingOffsetsLabel,
                 "Offsets",
-                HelpIcon("configuration/imaging/offsets.md".refined)
+                HelpIcon("configuration/imaging/offsets.md".refined),
+                offsetsButton
               ),
               <.label(^.htmlFor := "preImaging-offset-1", "Offset 1:"),
               OffsetInput(
