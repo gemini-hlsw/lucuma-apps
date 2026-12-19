@@ -16,10 +16,13 @@ import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
 import explore.model.AppContext
 import explore.model.Group
+import explore.model.GroupProgressDisplay.*
+import explore.model.GroupViolationDisplay.strictConfirmation
 import explore.model.ProgramTimeRange
 import explore.model.enums.GroupWarning
 import explore.model.inputCodecs
 import explore.model.reusability.given
+import explore.model.syntax.all.*
 import explore.services.OdbApi
 import explore.syntax.ui.*
 import japgolly.scalajs.react.*
@@ -33,6 +36,7 @@ import lucuma.core.util.TimeSpan
 import lucuma.react.*
 import lucuma.react.common.*
 import lucuma.react.primereact.*
+import lucuma.react.primereact.tooltip.*
 import lucuma.refined.*
 import lucuma.schemas.ObservationDB.Types.AndGroupConstraintsInput
 import lucuma.schemas.ObservationDB.Types.GroupConstraintsInput
@@ -55,7 +59,8 @@ case class GroupEditBody(
   warnings:       Option[NonEmptySet[GroupWarning]],
   elementsLength: Int,
   hasSubgroups:   Boolean,
-  readonly:       Boolean
+  readonly:       Boolean,
+  elements:       GroupPanel.Elements
 ) extends ReactFnProps(GroupEditBody):
   val timeEstimateRange: Option[CalculatedValue[Option[ProgramTimeRange]]] =
     group.get.timeEstimateRange
@@ -76,6 +81,9 @@ object GroupEditBody
         )
 
       val DefaultOr: GroupConstraints.Or = GroupConstraints.Or(PosShort.unsafeFrom(1))
+
+      val StrictTooltip: String =
+        "When on, a missed interval stops scheduling until it is waived. When off, the miss is recorded and observing continues."
 
       // Total lenses onto each kind's constraints. The AND form is shown only for an AND group, and
       // the OR form only for an OR group, so the fallbacks are only seen if the group changes kind
@@ -288,6 +296,40 @@ object GroupEditBody
               )
           )
 
+        val strictV =
+          groupModView(
+            andLens.andThen(GroupConstraints.And.strictIntervals),
+            s => andProps(AndGroupConstraintsInput(strictIntervals = s.assign))
+          )
+
+        // Turning strict on makes the group's permitted interval misses block it, so the user is
+        // shown them and confirms first. Waived and acknowledged misses aren't permitted ones.
+        def setStrict(on: Boolean): Callback =
+          val misses = if on then group.currentProgress.foldMap(_.permitted) else Nil
+          if misses.isEmpty then strictV.set(on)
+          else
+            ConfirmDialog.confirmDialog(
+              message = <.div(
+                <.div(strictConfirmation(misses.length)),
+                <.ul(
+                  misses.toTagMod(using
+                    v => <.li(props.elements.viewOf(group, v).message(props.elements.label))
+                  )
+                )
+              ),
+              header = "Make intervals strict",
+              acceptLabel = "Make strict",
+              rejectLabel = "Cancel",
+              position = DialogPosition.Top,
+              accept = strictV.set(true),
+              acceptClass = PrimeStyles.ButtonSmall,
+              rejectClass = PrimeStyles.ButtonSmall
+            )
+
+        // The misses that turning strict on would list may be out of date while the progress is
+        // being recalculated.
+        val progressStale: Boolean = group.progress.exists(_.isStale)
+
         // Every field of the new kind is sent, so that switching kinds (and undoing a switch)
         // restores them all.
         val constraintsV =
@@ -445,6 +487,16 @@ object GroupEditBody
             error = intervalError.value,
             clazz = if useMaxInterval.get then Css.Empty else ExploreStyles.Hidden
           ),
+          Checkbox(
+            id = "strict-intervals-check",
+            checked = andC.strictIntervals,
+            onChange = setStrict,
+            disabled = isDisabled || (!andC.strictIntervals && progressStale),
+            tooltip = StrictTooltip,
+            tooltipOptions = DefaultTooltipOptions
+          ),
+          <.label(LucumaPrimeStyles.FormFieldLabel, ^.htmlFor := "strict-intervals-check", "Strict")
+            .withTooltip(content = StrictTooltip, position = Tooltip.Position.Top),
           // sameNight is mutually exclusive with the observations per night limits.
           <.div(ExploreStyles.GroupObsPerNightForm)(
             FormInputTextView(

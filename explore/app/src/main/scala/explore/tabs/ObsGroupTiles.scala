@@ -64,7 +64,8 @@ object ObsGroupTiles
               props.groupWarnings,
               props.childCount,
               props.hasSubgroups,
-              props.group.get.system || props.readonly
+              props.group.get.system || props.readonly,
+              GroupPanel.Elements(props.programId, props.observations, props.groups)
             )
               .withKey(props.group.get.id.toString)
               .toUnmounted
