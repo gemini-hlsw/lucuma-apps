@@ -6,7 +6,6 @@ package explore.config.offsets
 import crystal.react.hooks.*
 import explore.Icons
 import explore.components.ui.ExploreStyles
-import explore.config.sequence.SequenceOffsets
 import explore.utils.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
@@ -22,17 +21,11 @@ import lucuma.ui.primereact.*
 /**
  * A button that opens a dialog with the science and the sky positions.
  *
- * @param id
- *   the test id of the button, also used to tell the plots of two buttons apart
  * @param note
  *   a caveat shown under the plots
  */
-final case class OffsetsButton(
-  offsets: SequenceOffsets,
-  id:      String,
-  header:  String,
-  note:    Option[String]
-) extends ReactFnProps(OffsetsButton)
+final case class OffsetsButton(offsets: SequenceOffsets, note: Option[String])
+    extends ReactFnProps(OffsetsButton)
 
 object OffsetsButton
     extends ReactFnComponent[OffsetsButton](props =>
@@ -42,7 +35,7 @@ object OffsetsButton
           Option.when(positions.nonEmpty):
             <.div(
               <.h4(s"$name (${positions.length})"),
-              OffsetGridDisplay(positions, id = s"${props.id}-${name.toLowerCase}")
+              OffsetGridDisplay(positions, id = s"explore-imaging-offsets-${name.toLowerCase}")
             )
 
         React.Fragment(
@@ -54,11 +47,14 @@ object OffsetsButton
               if props.offsets.hasOffsets then "Show the offset positions"
               else "There are no offsets",
             tooltipOptions = TooltipOptions(position = Tooltip.Position.Top, showOnDisabled = true)
-          ).mini.compact.withMods(testId := props.id),
+          ).mini.compact.withMods(
+            testId       := "explore-imaging-offsets",
+            ^.aria.label := "Show the offset positions"
+          ),
           Dialog(
             visible = show.get,
             onHide = show.set(false),
-            header = props.header,
+            header = "Offsets",
             position = DialogPosition.Top,
             modal = true,
             resizable = false

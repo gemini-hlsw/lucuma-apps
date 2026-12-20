@@ -1,7 +1,7 @@
 // Copyright (c) 2016-2026 Association of Universities for Research in Astronomy, Inc. (AURA)
 // For license information see LICENSE or https://opensource.org/licenses/BSD-3-Clause
 
-package explore.config.sequence
+package explore.config.offsets
 
 import cats.data.NonEmptyList
 import cats.syntax.all.*
@@ -39,6 +39,15 @@ class SequenceOffsetsSuite extends munit.FunSuite:
   test("a sequence at the base position has no offsets"):
     assert(!SequenceOffsets.fromTelescopeConfigs(List(obj(0, 0), obj(0, 0))).hasOffsets)
     assert(SequenceOffsets.fromTelescopeConfigs(List(obj(0, 0), sky(60, 0))).hasOffsets)
+
+  test("pre-imaging visits its four offsets, with no sky"):
+    val offsets = List(offset(0, 0), offset(5, 0), offset(5, 5), offset(0, 5))
+    val variant =
+      ImagingVariant.PreImaging(offsets(0), offsets(1), offsets(2), offsets(3), 1.refined)
+    assertEquals(
+      SequenceOffsets.fromVariant(variant, NonEmptyList.of(none)),
+      SequenceOffsets(offsets, Nil)
+    )
 
   test("a sky bracket variant visits its object and sky positions"):
     val generator = (c: TelescopeConfig) =>

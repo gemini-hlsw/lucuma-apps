@@ -13,7 +13,8 @@ import explore.components.ui.ExploreStyles
 import explore.config.offsets.OffsetInput
 import explore.config.offsets.OffsetsButton
 import explore.config.offsets.TelescopeConfigGeneratorType
-import explore.config.sequence.SequenceOffsets
+import explore.config.offsets.SequenceOffsets
+import explore.model.reusability.given
 import explore.model.display.given
 import io.circe.syntax.*
 import japgolly.scalajs.react.*
@@ -53,12 +54,16 @@ final case class ImagingVariantEditor(
 object ImagingVariantEditor
     extends ReactFnComponent[ImagingVariantEditor](props =>
       // 53 bits, the most a JSON number keeps in the browser.
-      for seeds <- useMemo(())(_ => (Random.nextLong(1L << 53), Random.nextLong(1L << 53)))
+      for
+        seeds   <- useMemo(())(_ => (Random.nextLong(1L << 53), Random.nextLong(1L << 53)))
+        // The expansion is too slow to run on each render when there are thousands of exposures.
+        offsets <- useMemo((props.variant.get, props.exposureTimeModes.toList)): (variant, _) =>
+                     val exposures: NonEmptyList[Option[PosInt]] =
+                       props.exposureTimeModes
+                         .map(ExposureTimeMode.timeAndCount.getOption(_).map(_.count))
+                     (SequenceOffsets.fromVariant(variant, exposures), exposures.exists(_.isEmpty))
       yield
         val (objectSeed, skySeed) = seeds.value
-
-        val exposures: NonEmptyList[Option[PosInt]] =
-          props.exposureTimeModes.map(ExposureTimeMode.timeAndCount.getOption(_).map(_.count))
 
         val groupedView: Option[View[ImagingVariant.Grouped]]         =
           props.variant.zoom(ImagingVariant.grouped).toOptionView
@@ -93,17 +98,17 @@ object ImagingVariantEditor
             case StepGuideState.Disabled => "not guided"
           s"$purpose $count · $generator (#${segment.generatorIdx}) · $guiding"
 
-        // preventDefault: a click on the copy icon must not focus the label's dropdown
+        // A click on a label is passed on to its dropdown, or to the button inside it.
+        val noLabelActivation: TagMod = ^.onClick ==> (_.preventDefaultCB)
+
         val offsetsButton: VdomNode =
-          <.span(^.onClick ==> (_.preventDefaultCB))(
+          <.span(noLabelActivation)(
             Option.when[VdomNode](LinkingInfo.developmentMode):
               CopyControl("", props.variant.get.toInput.asJson.spaces2, tooltips = false)
             ,
             OffsetsButton(
-              SequenceOffsets.fromVariant(props.variant.get, exposures),
-              "explore-imaging-offsets",
-              "Offsets",
-              Option.when(exposures.exists(_.isEmpty)):
+              offsets.value._1,
+              Option.when(offsets.value._2):
                 s"Filters in signal to noise mode are drawn with ${SequenceOffsets.NominalExposures} " +
                   "exposures. The real number comes from the ITC."
             )
@@ -136,9 +141,11 @@ object ImagingVariantEditor
             .map(_.withModPatch(skyOffsetModifier))
             .fold[VdomNode](
               React.Fragment(
-                <.label("Offsets",
-                        HelpIcon("configuration/imaging/offsets.md".refined),
-                        offsetsButton
+                <.label(
+                  noLabelActivation,
+                  "Offsets",
+                  HelpIcon("configuration/imaging/offsets.md".refined),
+                  offsetsButton
                 ),
                 <.div(
                   pattern.get.segments.toList
@@ -215,6 +222,7 @@ object ImagingVariantEditor
             React.Fragment(
               <.label(
                 ExploreStyles.ImagingPreImagingOffsetsLabel,
+                noLabelActivation,
                 "Offsets",
                 HelpIcon("configuration/imaging/offsets.md".refined),
                 offsetsButton
