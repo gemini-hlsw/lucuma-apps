@@ -11,9 +11,6 @@ import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.StepGuideState
 import lucuma.core.math.Offset
-import lucuma.core.model.sequence.ExecutionSequence
-import lucuma.core.model.sequence.InstrumentExecutionConfig
-import lucuma.core.model.sequence.StepConfig
 import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.model.sequence.imaging.Expansion
 import lucuma.core.model.sequence.imaging.Pattern
@@ -24,17 +21,12 @@ import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.TelescopeConfigGenerator
 
-/**
- * The positions the science sequence still has to visit, each one once, in visiting order.
- *
- * @param hasMore
- *   the sequence is longer than what was loaded, so positions may be missing
- */
-case class SequenceOffsets(science: List[Offset], sky: List[Offset], hasMore: Boolean) derives Eq:
+/** The science and sky positions of an imaging sequence, each one once, in visiting order. */
+case class SequenceOffsets(science: List[Offset], sky: List[Offset]) derives Eq:
   def hasOffsets: Boolean = (science ++ sky).exists(_ =!= Offset.Zero)
 
 object SequenceOffsets:
-  val Empty: SequenceOffsets = SequenceOffsets(Nil, Nil, false)
+  val Empty: SequenceOffsets = SequenceOffsets(Nil, Nil)
 
   /** Exposures assumed for a filter whose number of exposures is not known. */
   val NominalExposures: PosInt = 10.refined
@@ -80,28 +72,9 @@ object SequenceOffsets:
     input.fold(Empty): (p, order, epo, roundUp) =>
       val filters = exposures.zipWithIndex.map((n, i) => (i, n.getOrElse(NominalExposures)))
       fromTelescopeConfigs(
-        Expansion.expand(Expansion.Input(p, order, filters, epo, roundUp)).map(_.telescopeConfig),
-        hasMore = false
+        Expansion.expand(Expansion.Input(p, order, filters, epo, roundUp)).map(_.telescopeConfig)
       )
 
-  def fromTelescopeConfigs(configs: List[TelescopeConfig], hasMore: Boolean): SequenceOffsets =
+  def fromTelescopeConfigs(configs: List[TelescopeConfig]): SequenceOffsets =
     val (sky, science) = configs.partition(_.purpose === OffsetPurpose.Sky)
-    SequenceOffsets(science.map(_.offset).distinct, sky.map(_.offset).distinct, hasMore)
-
-  private def fromSequence[D](sequence: Option[ExecutionSequence[D]]): SequenceOffsets =
-    sequence.fold(Empty): s =>
-      fromTelescopeConfigs(
-        (s.nextAtom :: s.possibleFuture)
-          .flatMap(_.steps.toList)
-          .filter(_.stepConfig === StepConfig.Science)
-          .map(_.telescopeConfig),
-        s.hasMore
-      )
-
-  def fromConfig(config: InstrumentExecutionConfig): SequenceOffsets =
-    config match
-      case c: InstrumentExecutionConfig.GmosNorth  => fromSequence(c.executionConfig.science)
-      case c: InstrumentExecutionConfig.GmosSouth  => fromSequence(c.executionConfig.science)
-      case c: InstrumentExecutionConfig.Flamingos2 => fromSequence(c.executionConfig.science)
-      case c: InstrumentExecutionConfig.Gnirs      => fromSequence(c.executionConfig.science)
-      case _                                       => Empty
+    SequenceOffsets(science.map(_.offset).distinct, sky.map(_.offset).distinct)

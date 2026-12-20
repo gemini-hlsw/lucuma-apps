@@ -16,7 +16,8 @@ case class CopyControl(
   label:      String,
   textToCopy: String,
   onCopy:     Boolean => Callback = _ => Callback.empty,
-  delay:      FiniteDuration = 1800.milliseconds
+  delay:      FiniteDuration = 1800.milliseconds,
+  tooltips:   Boolean = true
 ) extends ReactFnProps(CopyControl.component)
 
 object CopyControl:
@@ -29,6 +30,10 @@ object CopyControl:
       .withHooks[Props]
       .useState(Copied(false))
       .render: (props, copied) =>
+        def icon(i: VdomNode, tip: String, hideDelay: Int): VdomNode =
+          if props.tooltips then <.span(i).withTooltip(content = tip, hideDelay = hideDelay)
+          else <.span(i)
+
         <.div(
           <.span(
             LoginStyles.CopyControlIcon,
@@ -43,12 +48,8 @@ object CopyControl:
                   copied.setState(Copied(false)).delay(props.delay).toCallback
             )(
               <.div(
-                <.span(LoginIcons.Clipboard)
-                  .withTooltip(content = "Copy to clipboard")
-                  .unless(copied.value.value),
-                <.span(LoginIcons.ClipboardCheck)
-                  .withTooltip(content = "Copied!", hideDelay = 5000)
-                  .when(copied.value.value)
+                if copied.value.value then icon(LoginIcons.ClipboardCheck, "Copied!", 5000)
+                else icon(LoginIcons.Clipboard, "Copy to clipboard", 0)
               )
             )
           )

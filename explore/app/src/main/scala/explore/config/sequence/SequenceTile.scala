@@ -12,7 +12,6 @@ import explore.*
 import explore.components.*
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
-import explore.config.offsets.OffsetsButton
 import explore.config.sequence.byInstrument.*
 import explore.model.AppContext
 import explore.model.AttachmentList
@@ -280,37 +279,14 @@ object SequenceTile
               )
             .getOrElse(executed)
 
-        val isImaging: Boolean =
-          props.basicConfiguration.exists:
-            case _: BasicConfiguration.GmosNorthImaging | _: BasicConfiguration.GmosSouthImaging |
-                _: BasicConfiguration.Flamingos2Imaging | _: BasicConfiguration.GnirsImaging =>
-              true
-            case _ => false
-
-        val offsets: SequenceOffsets =
-          liveSequence.sequence.toOption
-            .flatMap(_.get)
-            .fold(SequenceOffsets.Empty)(d => SequenceOffsets.fromConfig(d.config))
-
-        val offsetsButton: Option[VdomNode] =
-          Option.when(isImaging):
-            OffsetsButton(
-              offsets,
-              "explore-sequence-offsets",
-              "Science sequence offsets",
-              Option.when(offsets.hasMore):
-                "The sequence is longer than what is loaded, so positions may be missing."
-            )
-
         val title =
           <.span(ExploreStyles.SequenceTileTitle)(
             summary,
             <.span(ExploreStyles.SequenceTileCustomization)(
               customizedBadge,
-              offsetsButton,
               regenerateAcquisitionButton,
               revertSequenceButton
-            ).when(customizedSequences.nonEmpty || canRevertSequence || isImaging)
+            ).when(customizedSequences.nonEmpty || canRevertSequence)
           )
 
         val mismatchError = Message(

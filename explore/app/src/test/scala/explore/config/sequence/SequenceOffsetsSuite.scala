@@ -29,17 +29,16 @@ class SequenceOffsetsSuite extends munit.FunSuite:
     val configs =
       List(sky(60, 0), obj(1, 1), obj(1, 1), obj(2, 2), sky(60, 0), sky(70, 0), obj(1, 1))
     assertEquals(
-      SequenceOffsets.fromTelescopeConfigs(configs, hasMore = true),
+      SequenceOffsets.fromTelescopeConfigs(configs),
       SequenceOffsets(
         science = List(offset(1, 1), offset(2, 2)),
-        sky = List(offset(60, 0), offset(70, 0)),
-        hasMore = true
+        sky = List(offset(60, 0), offset(70, 0))
       )
     )
 
   test("a sequence at the base position has no offsets"):
-    assert(!SequenceOffsets.fromTelescopeConfigs(List(obj(0, 0), obj(0, 0)), false).hasOffsets)
-    assert(SequenceOffsets.fromTelescopeConfigs(List(obj(0, 0), sky(60, 0)), false).hasOffsets)
+    assert(!SequenceOffsets.fromTelescopeConfigs(List(obj(0, 0), obj(0, 0))).hasOffsets)
+    assert(SequenceOffsets.fromTelescopeConfigs(List(obj(0, 0), sky(60, 0))).hasOffsets)
 
   test("a sky bracket variant visits its object and sky positions"):
     val generator = (c: TelescopeConfig) =>
@@ -51,5 +50,5 @@ class SequenceOffsetsSuite extends munit.FunSuite:
     )
     assertEquals(
       SequenceOffsets.fromVariant(variant, NonEmptyList.of(2.refined[Positive].some, none)),
-      SequenceOffsets(List(offset(1, 1), offset(9, 9)), List(offset(60, 0)), hasMore = false)
+      SequenceOffsets(List(offset(1, 1), offset(9, 9)), List(offset(60, 0)))
     )

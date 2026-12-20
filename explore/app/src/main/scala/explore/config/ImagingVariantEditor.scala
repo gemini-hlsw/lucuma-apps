@@ -93,14 +93,20 @@ object ImagingVariantEditor
             case StepGuideState.Disabled => "not guided"
           s"$purpose $count · $generator (#${segment.generatorIdx}) · $guiding"
 
+        // preventDefault: a click on the copy icon must not focus the label's dropdown
         val offsetsButton: VdomNode =
-          OffsetsButton(
-            SequenceOffsets.fromVariant(props.variant.get, exposures),
-            "explore-imaging-offsets",
-            "Offsets",
-            Option.when(exposures.exists(_.isEmpty)):
-              s"Filters in signal to noise mode are drawn with ${SequenceOffsets.NominalExposures} " +
-                "exposures. The real number comes from the ITC."
+          <.span(^.onClick ==> (_.preventDefaultCB))(
+            Option.when[VdomNode](LinkingInfo.developmentMode):
+              CopyControl("", props.variant.get.toInput.asJson.spaces2, tooltips = false)
+            ,
+            OffsetsButton(
+              SequenceOffsets.fromVariant(props.variant.get, exposures),
+              "explore-imaging-offsets",
+              "Offsets",
+              Option.when(exposures.exists(_.isEmpty)):
+                s"Filters in signal to noise mode are drawn with ${SequenceOffsets.NominalExposures} " +
+                  "exposures. The real number comes from the ITC."
+            )
           )
 
         def offsetsEditor(
@@ -246,10 +252,6 @@ object ImagingVariantEditor
                 preImaging.zoom(ImagingVariant.PreImaging.exposuresPerOffset),
                 props.readonly
               )
-            ),
-          Option.when[VdomNode](LinkingInfo.developmentMode):
-            <.div(ExploreStyles.ImagingPreImagingOffsetsLabel)(
-              CopyControl("Copy variant JSON", props.variant.get.toInput.asJson.spaces2)
             )
         )
     )

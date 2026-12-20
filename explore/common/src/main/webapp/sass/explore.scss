@@ -6118,9 +6118,17 @@ label:has([data-testid='explore-imaging-offsets']) {
   display: flex;
   align-items: baseline;
 
-  // The tooltip wraps the button in a div.
   > :last-child {
     margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+
+  .lucuma-copy-control-icon {
+    float: none;
+    font-size: inherit;
+    cursor: pointer;
   }
 }
 
