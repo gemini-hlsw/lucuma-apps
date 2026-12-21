@@ -13,6 +13,7 @@ import scala.scalajs.js
 import scala.util.Failure
 import scala.util.Success
 import scala.util.Try
+import scala.util.control.NonFatal
 
 final class IndexedDb(raw: IDBFactory) {
   import IndexedDb._
@@ -80,7 +81,7 @@ object IndexedDb {
     try
       window.indexedDB.toOption.map(apply)
     catch {
-      case _: Throwable => None
+      case NonFatal(_) => None
     }
 
   // ===================================================================================================================
