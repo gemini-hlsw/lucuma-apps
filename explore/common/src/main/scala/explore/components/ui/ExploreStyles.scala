@@ -187,6 +187,10 @@ object ExploreStyles:
   val TrashIcon: Css                     = Css("trash-icon")
   val EraserIcon: Css                    = Css("eraser-icon")
 
+  val GroupAncestorStanding: Css              = Css("explore-group-ancestor-standing")
+  val GroupAncestorStandingComplete: Css      = Css("explore-group-ancestor-standing-complete")
+  val GroupAncestorStandingUnschedulable: Css = Css("explore-group-ancestor-standing-unschedulable")
+
   val ScienceBandPopupMenu = Css("science-band-popup-menu")
 
   val GroupEditTile: Css        = Css("group-edit-tile")
