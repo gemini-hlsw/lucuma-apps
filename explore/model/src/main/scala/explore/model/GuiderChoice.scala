@@ -31,8 +31,10 @@ object GuiderChoice:
 
   // The probes the mode allows without Altair, best-first, then the Altair modes if supported,
   // then Unguided, which no mode offers as a probe but any mode that guides may choose.
-  def options(mode: ObservingModeType): List[GuiderChoice] =
-    val probeChoices: List[GuiderChoice]   = probes.allowedProbes(mode, none).toList.map(Probe(_))
+  // GMOS nod & shuffle (`nodAndShuffle`) guides with the OIWFS only.
+  def options(mode: ObservingModeType, nodAndShuffle: Boolean): List[GuiderChoice] =
+    val probeChoices: List[GuiderChoice]   =
+      probes.allowedProbes(mode, none, nodAndShuffle).toList.map(Probe(_))
     val altairChoices: List[GuiderChoice]  =
       if mode.supportsAltair then Enumerated[AltairMode].all.map(Altair(_)) else List.empty
     val unguidedChoice: List[GuiderChoice] =

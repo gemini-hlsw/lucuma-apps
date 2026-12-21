@@ -388,8 +388,8 @@ object AladinCell extends ModelOptics with AladinCommon:
         (props.obsConf.flatMap(_.obsModeType), props.guiding).mapN: (modeType, view) =>
           GuideProbeControl(
             modeType,
-            props.obsConf.flatMap: obsConf =>
-              obsConf.configuration.flatMap(_.guideProbe(obsConf.trackType, obsConf.altairMode)),
+            props.obsConf.exists(_.nodAndShuffle),
+            props.obsConf.flatMap(_.defaultGuideProbe),
             view,
             props.blindOffsetReadonly
           )

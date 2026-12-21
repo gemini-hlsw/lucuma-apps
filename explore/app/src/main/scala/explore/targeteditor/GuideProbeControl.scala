@@ -22,10 +22,11 @@ import lucuma.ui.display.given
 // supports are offered, best-first as ordered by `allowedProbes`, followed by the Altair modes when
 // the instrument supports Altair.
 case class GuideProbeControl(
-  obsModeType:  ObservingModeType,
-  defaultProbe: Option[GuideProbe],
-  guiding:      View[GuidingConfiguration],
-  readonly:     Boolean
+  obsModeType:   ObservingModeType,
+  nodAndShuffle: Boolean,
+  defaultProbe:  Option[GuideProbe],
+  guiding:       View[GuidingConfiguration],
+  readonly:      Boolean
 ) extends ReactFnProps(GuideProbeControl.component)
 
 object GuideProbeControl:
@@ -37,7 +38,7 @@ object GuideProbeControl:
       val current: Option[GuiderChoice]           = GuiderChoice.current(props.guiding.get)
       val options: List[SelectItem[GuiderChoice]] =
         GuiderChoice
-          .options(props.obsModeType)
+          .options(props.obsModeType, props.nodAndShuffle)
           .map(choice =>
             SelectItem(label = Display[GuiderChoice].shortName(choice), value = choice)
           )

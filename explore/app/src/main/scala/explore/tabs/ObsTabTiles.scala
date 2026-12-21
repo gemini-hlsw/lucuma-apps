@@ -455,6 +455,7 @@ object ObsTabTiles:
             maskDesignPot.value.toOption.flatten,
             props.observation.get.explicitGuideProbe,
             props.observation.get.altair,
+            props.observation.get.observingMode.toOption.flatten.exists(_.isNodAndShuffle),
             props.observation.get.targetNotObservable(positions.baseTracking, obsTimeOrNow)
           )
         focusedTargets        = props.asterismAsNel.map: targets =>
