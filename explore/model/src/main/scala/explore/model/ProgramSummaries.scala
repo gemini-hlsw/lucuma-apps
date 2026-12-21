@@ -11,6 +11,7 @@ import cats.implicits.*
 import eu.timepit.refined.cats.given
 import explore.model.enums.GroupWarning
 import explore.model.syntax.all.*
+import lucuma.core.enums.GroupStatus
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.ObservationValidationCode
 import lucuma.core.enums.ObservationWorkflowState
@@ -394,6 +395,22 @@ case class ProgramSummaries(
           .map(nes => (group.id, nes))
       .flattenOption
       .toMap
+
+  /**
+   * The group warnings listed in the Program Overview: `groupWarnings`, plus `Unschedulable` for
+   * every group whose last calculated progress is unschedulable. `groupWarnings` leaves it out
+   * because the observation tree and the group editor already show the group's status. System
+   * groups are left out, as they are of `groupWarnings`.
+   */
+  lazy val overviewGroupWarnings: Map[Group.Id, NonEmptySet[GroupWarning]] =
+    val unschedulable: Map[Group.Id, NonEmptySet[GroupWarning]] =
+      groups.values
+        .filterNot(_.system)
+        .collect:
+          case g if g.progress.flatMap(_.value).exists(_.status === GroupStatus.Unschedulable) =>
+            g.id -> NonEmptySet.one[GroupWarning](GroupWarning.Unschedulable)
+        .toMap
+    groupWarnings |+| unschedulable
 
 object ProgramSummaries:
   // Suspended observations are set aside, like inactive ones, until resumed.
