@@ -82,6 +82,7 @@ object ObsSummaryTile
         obs:      Observation,
         targets:  List[TargetWithId],
         obsGroup: Option[Group],
+        groups:   GroupList,
         now:      Instant // used if there is no observation time
       )(using WorkerClient[IO, HorizonsMessage.Request]): IO[Expandable[ObsSummaryRow]] =
         val optObsTargets = ObservationTargets.fromTargets(targets)
@@ -96,7 +97,14 @@ object ObsSummaryTile
             val headTarget = regionsOrCoords.science.headOption.map(_._1)
             Expandable(
               ObsSummaryRow
-                .ObsRow(obs, headTarget, optObsTargets, regionsOrCoords.asterism, obsGroup),
+                .ObsRow(
+                  obs,
+                  headTarget,
+                  optObsTargets,
+                  regionsOrCoords.asterism,
+                  obsGroup,
+                  obs.groupStanding(groups)
+                ),
               if regionsOrCoords.science.size > 1 then
                 regionsOrCoords.science.map: (twid, rorcs) =>
                   Expandable(
@@ -137,7 +145,7 @@ object ObsSummaryTile
                                    .map(id => allTargets.get(id))
                                    .flattenOption
                                  val group   = obsGroup(obs.groupId, groups)
-                                 getObsRows(obs, targets, group, now)
+                                 getObsRows(obs, targets, group, groups, now)
         rowSelection = props.selectedObsIds.as(obsIds2RowSelection)
         tableState  <-
           useMemo(rowSelection.get, columnVisibility.get): (rowSelection, columnVisibility) =>

@@ -8,6 +8,7 @@ import cats.Order.given
 import cats.syntax.all.*
 import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
+import explore.Icons
 import explore.components.ui.ExploreStyles
 import explore.model.AppRouter
 import explore.model.Focused
@@ -19,10 +20,12 @@ import explore.model.syntax.all.*
 import explore.syntax.ui.*
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.core.enums.GroupStandingStatus
 import lucuma.core.math.validation.MathValidators
 import lucuma.core.model.Program
 import lucuma.core.syntax.display.*
 import lucuma.core.util.CalculatedValue
+import lucuma.core.util.CalculationState
 import lucuma.core.util.TimeSpan
 import lucuma.react.primereact.Tooltip
 import lucuma.react.primereact.tooltip.*
@@ -43,6 +46,7 @@ object ObsSummaryColumns:
   protected[observationtree] val ObservationIdColumnId = ColumnId("observation_id")
   protected[observationtree] val GroupColumnId         = ColumnId("group")
   protected[observationtree] val StateColumnId         = ColumnId("state")
+  protected[observationtree] val StandingColumnId      = ColumnId("group_standing")
   protected[observationtree] val ScienceBandColumnId   = ColumnId("science_band")
   protected[observationtree] val ExpanderColumnId      = ColumnId("expander")
   protected[observationtree] val TargetTypeColumnId    = ColumnId("target_type")
@@ -69,6 +73,7 @@ object ObsSummaryColumns:
       TargetColumnId        -> "Targets",
       GroupColumnId         -> "Group",
       StateColumnId         -> "State",
+      StandingColumnId      -> "Group Standing",
       ScienceBandColumnId   -> "Science Band",
       TooActivationColumnId -> "ToO Activation",
       RAColumnId            -> "RA",
@@ -157,6 +162,34 @@ object ObsSummaryColumns:
         )
       )
 
+    // Viable is quiet; a standing that rules the observation out is highlighted like the status of
+    // the group deciding it. While the standing is recalculated, the last one is dimmed and
+    // followed by a spinner.
+    def standingCell(standing: CalculatedValue[GroupStandingStatus]): VdomNode =
+      val label: VdomNode = standing.value match
+        case GroupStandingStatus.Viable        =>
+          <.span(ExploreStyles.ObsSummaryStandingViable, standing.value.shortName)
+        case GroupStandingStatus.Complete      =>
+          <.span(ExploreStyles.GroupStatusBadge |+| ExploreStyles.GroupStatusComplete)(
+            Icons.CircleCheck,
+            standing.value.shortName
+          )
+        case GroupStandingStatus.Unschedulable =>
+          <.span(ExploreStyles.GroupStatusBadge |+| ExploreStyles.GroupStatusUnschedulable)(
+            Icons.Ban,
+            standing.value.shortName
+          )
+
+      val updating: Option[VdomNode] =
+        standing
+          .staleTooltip:
+            if standing.state === CalculationState.Retry then "Retrying calculation"
+            else "Awaiting new data from server."
+          .map: tip =>
+            <.span(Icons.Spinner.withSpin(true))
+              .withTooltip(content = tip, position = Tooltip.Position.Left)
+      <.span(ExploreStyles.ObsSummaryStanding)(<.span(standing.staleClass)(label), updating)
+
     def groupLink(group: Group): VdomNode =
       val text = group.name.map(_.toString).getOrElse(group.id.toString)
       router.routingLink(
@@ -208,6 +241,10 @@ object ObsSummaryColumns:
         .withFilterMethod(FilterMethod.Select(_.foldMap(_.toString)))
         .withCell(_.value.map(_.toString).orEmpty)
         .sortable,
+      obsColumn(StandingColumnId, _.standing.map(_.map(_.status)))
+        .withFilterMethod(FilterMethod.Select(_.flatten.foldMap(_.value.shortName)))
+        .withCell(_.value.flatten.map(standingCell))
+        .sortableBy(_.flatten.map(_.value)),
       obsColumn(ScienceBandColumnId, _.obs.scienceBand)
         .withFilterMethod(FilterMethod.Select(_.flatten.foldMap(_.shortName)))
         .withCell:

@@ -14,6 +14,8 @@ import explore.syntax.ui.*
 import japgolly.scalajs.react.vdom.VdomNode
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.model.Target
+import lucuma.core.model.group.GroupStanding
+import lucuma.core.util.CalculatedValue
 import lucuma.schemas.model.TargetWithId
 
 // 24 October 2024 - scalafix failing to parse with fewer braces
@@ -33,7 +35,8 @@ enum ObsSummaryRow:
     targetWithId:   Option[TargetWithId],
     asterism:       Option[ObservationTargets],
     coordsOrRegion: Option[ErrorMsgOr[RegionOrCoordinatesAt]],
-    group:          Option[Group]
+    group:          Option[Group],
+    standing:       Option[CalculatedValue[GroupStanding]]
   ) extends ObsSummaryRow
 
   def fold[A](f: ExpandedTargetRow => A, g: ObsRow => A): A =

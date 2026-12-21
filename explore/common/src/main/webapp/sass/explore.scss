@@ -5421,6 +5421,18 @@ a.explore-upgrade-link {
   }
 }
 
+// A group standing, which the observations summary table shows quietly when viable.
+.observations-summary-standing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+
+  .observations-summary-standing-viable {
+    color: var(--gray-500);
+    font-size: var(--pl-mini-font-size);
+  }
+}
+
 // Observation Tab
 .observation-details-title {
   @include small-tile-title;
