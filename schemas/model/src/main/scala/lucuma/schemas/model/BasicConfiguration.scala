@@ -258,8 +258,13 @@ sealed trait BasicConfiguration extends Product with Serializable derives Eq:
     case _: BasicConfiguration.DaytimeCalibration                     =>
       Wavelength.Min
 
-  def guideProbe(trackType: Option[TrackType], altair: Option[AltairMode]): Option[GuideProbe] =
-    trackType.flatMap(probes.defaultGuideProbe(obsModeType, _, altair))
+  /** The default guide probe. GMOS nod & shuffle (`nodAndShuffle`) guides with the OIWFS only. */
+  def guideProbe(
+    trackType:     Option[TrackType],
+    altair:        Option[AltairMode],
+    nodAndShuffle: Boolean
+  ): Option[GuideProbe] =
+    trackType.flatMap(probes.defaultGuideProbe(obsModeType, _, altair, nodAndShuffle))
 
   def targetVisualization(
     scienceTargets: List[TargetWithId],

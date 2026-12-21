@@ -59,6 +59,12 @@ sealed abstract class ObservingMode(val instrument: Option[Instrument])
     with Serializable derives Eq {
   def isCustomized: Boolean
 
+  /** Whether the GMOS nod & shuffle option is on. Only some modes have the option. */
+  def isNodAndShuffle: Boolean = this match
+    case ObservingMode.GmosNorthLongSlit(nodAndShuffle = option) => option.isDefined
+    case ObservingMode.GmosSouthLongSlit(nodAndShuffle = option) => option.isDefined
+    case _                                                       => false
+
   def obsModeType: ObservingModeType = this match
     case _: ObservingMode.GmosNorthLongSlit  => ObservingModeType.GmosNorthLongSlit
     case _: ObservingMode.GmosSouthLongSlit  => ObservingModeType.GmosSouthLongSlit

@@ -37,7 +37,9 @@ class GuiderChoiceSuite extends FunSuite:
     ObservingModeType.GnirsImaging
   ).foreach: mode =>
     test(s"options for $mode list the Altair modes after the probes, then Unguided"):
-      assertEquals(GuiderChoice.options(mode), pwfsChoices ++ altairChoices :+ unguided)
+      assertEquals(GuiderChoice.options(mode, nodAndShuffle = false),
+                   pwfsChoices ++ altairChoices :+ unguided
+      )
 
   List(
     ObservingModeType.GmosNorthLongSlit,
@@ -45,24 +47,33 @@ class GuiderChoiceSuite extends FunSuite:
     ObservingModeType.Flamingos2LongSlit
   ).foreach: mode =>
     test(s"options for $mode have no Altair modes"):
-      val options: List[GuiderChoice] = GuiderChoice.options(mode)
+      val options: List[GuiderChoice] = GuiderChoice.options(mode, nodAndShuffle = false)
       assert(options.nonEmpty)
       assert(options.forall(!altairChoices.contains(_)))
 
   test("options for GMOS include the OIWFS"):
     assert(
       GuiderChoice
-        .options(ObservingModeType.GmosNorthLongSlit)
+        .options(ObservingModeType.GmosNorthLongSlit, nodAndShuffle = false)
         .contains(GuiderChoice.Probe(GuideProbe.GmosOIWFS))
     )
 
+  test("options with nod & shuffle on: the OIWFS, then Unguided"):
+    assertEquals(
+      GuiderChoice.options(ObservingModeType.GmosNorthLongSlit, nodAndShuffle = true),
+      List(GuiderChoice.Probe(GuideProbe.GmosOIWFS), unguided)
+    )
+
   test("options end with Unguided for a mode that guides"):
-    assertEquals(GuiderChoice.options(ObservingModeType.GmosNorthLongSlit).lastOption,
-                 unguided.some
+    assertEquals(
+      GuiderChoice.options(ObservingModeType.GmosNorthLongSlit, nodAndShuffle = false).lastOption,
+      unguided.some
     )
 
   test("options are empty for a mode that has no probe"):
-    assertEquals(GuiderChoice.options(ObservingModeType.ExchangeKeck), List.empty)
+    assertEquals(GuiderChoice.options(ObservingModeType.ExchangeKeck, nodAndShuffle = false),
+                 List.empty
+    )
 
   test("selecting Unguided drops Altair"):
     assertEquals(

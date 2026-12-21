@@ -59,6 +59,8 @@ final case class ObsConfiguration(
   maskDesign:          Option[MaskDesign],
   explicitGuideProbe:  Option[GuideProbe],
   altair:              Option[AltairConfiguration],
+  // Whether the GMOS nod & shuffle option is on, which limits the guide probes.
+  nodAndShuffle:       Boolean,
   // The average parallactic angle is required but the target is down over the science window.
   targetNotObservable: Boolean
 ) derives Eq:
@@ -117,11 +119,13 @@ final case class ObsConfiguration(
   def altairMode: Option[AltairMode] =
     altair.map(_.mode)
 
+  def defaultGuideProbe: Option[GuideProbe] =
+    configuration.flatMap(_.guideProbe(trackType, altairMode, nodAndShuffle))
+
   def guideProbe: Option[GuideProbe] =
-    val default: Option[GuideProbe] = configuration.flatMap(_.guideProbe(trackType, altairMode))
     explicitGuideProbe
-      .filter(p => obsModeType.exists(probes.isProbeAllowed(_, p, altairMode)))
-      .orElse(default)
+      .filter(p => obsModeType.exists(probes.isProbeAllowed(_, p, altairMode, nodAndShuffle)))
+      .orElse(defaultGuideProbe)
 
   def guidedAcqOffsets =
     acquisitionOffsets.flatMap(_.asAcqOffsets)
@@ -155,5 +159,6 @@ object ObsConfiguration:
       none,
       none,
       none,
+      false,
       false
     )
