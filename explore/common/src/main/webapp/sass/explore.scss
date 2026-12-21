@@ -3603,6 +3603,20 @@ img.partner-split-flag {
     }
   }
 
+  .explore-group-ancestor-standing {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+
+    &.explore-group-ancestor-standing-complete > svg {
+      color: var(--green-500);
+    }
+
+    &.explore-group-ancestor-standing-unschedulable > svg {
+      color: var(--red-500);
+    }
+  }
+
   .explore-group-next-window {
     display: flex;
     align-items: baseline;

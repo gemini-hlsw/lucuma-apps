@@ -14,6 +14,7 @@ import explore.model.GroupProgressDisplay.*
 import explore.model.Observation
 import explore.model.ObservationList
 import explore.model.syntax.all.*
+import explore.observationtree.GroupElementLink
 import explore.observationtree.GroupStatusBadge
 import explore.observationtree.MissMarker
 import explore.observationtree.WaiverMarker
@@ -51,8 +52,9 @@ object GroupProgressTitle
     )
 
 /**
- * A group's progress: what its status means, how many of its elements are complete, when the next
- * one may be observed, the violations that block it and the misses that don't, and its waivers.
+ * A group's progress: what its status means, whether an enclosing group makes it no longer needed
+ * or schedulable, how many of its elements are complete, when the next one may be observed, the
+ * violations that block it and the misses that don't, and its waivers.
  */
 case class GroupProgressBody(
   group:        Group,
@@ -156,6 +158,29 @@ object GroupProgressBody:
                 props.canEdit,
                 props.progress.isStale
               )
+          // Informational only: while the standing is being recalculated it's dimmed, never shown
+          // as disagreeing with the progress, which stays authoritative for the group itself.
+          val standing: Option[VdomNode]               =
+            props.group.standing.flatMap: cv =>
+              ancestorStanding(props.group, cv.value).map: a =>
+                <.div(
+                  ExploreStyles.GroupAncestorStanding,
+                  if a.complete then ExploreStyles.GroupAncestorStandingComplete
+                  else ExploreStyles.GroupAncestorStandingUnschedulable,
+                  cv.staleClass
+                )(
+                  if a.complete then Icons.CircleCheck else Icons.Ban,
+                  <.span(
+                    a.before,
+                    GroupElementLink(
+                      props.programId,
+                      a.groupId.asLeft,
+                      props.observations,
+                      props.groups
+                    ),
+                    a.after
+                  )
+                ).withOptionalTooltip(cv.staleTooltip)
           <.div(ExploreStyles.GroupProgressTile, props.progress.staleClass)(
             <.div(
               progress.explanation,
@@ -163,6 +188,7 @@ object GroupProgressBody:
                 case _: GroupProgress.Unschedulable => " See the violations below."
                 case _                              => ""
             ),
+            standing,
             countRow(progress, props.children),
             now.toOption.flatMap(nextWindow(progress, props.site, _)),
             violations,

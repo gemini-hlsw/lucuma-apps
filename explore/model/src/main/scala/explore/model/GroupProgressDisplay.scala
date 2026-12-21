@@ -6,6 +6,7 @@ package explore.model
 import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
 import explore.model.display.given
+import lucuma.core.enums.GroupStandingStatus
 import lucuma.core.enums.GroupStatus
 import lucuma.core.enums.ObservationQaState
 import lucuma.core.enums.ObserveClass
@@ -14,6 +15,7 @@ import lucuma.core.model.ObservingNight
 import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupConstraintWaiver
 import lucuma.core.model.group.GroupProgress
+import lucuma.core.model.group.GroupStanding
 import lucuma.core.model.group.GroupWindow
 import lucuma.core.syntax.display.*
 import lucuma.core.util.Timestamp
@@ -85,6 +87,41 @@ object GroupProgressDisplay:
   def missesText(n: Int): String =
     if n === 1 then "1 interval miss recorded, not blocking"
     else s"$n interval misses recorded, not blocking"
+
+  /**
+   * A group's standing when an enclosing group decides it, as text with that group shown between
+   * `before` and `after`, so that it can be a link.
+   *
+   * @param complete
+   *   whether the deciding group is complete, rather than unschedulable
+   */
+  case class AncestorStanding(
+    before:   String,
+    groupId:  Group.Id,
+    after:    String,
+    complete: Boolean
+  )
+
+  /**
+   * What `standing` says about `group` when a group enclosing it decides it, for example "No longer
+   * needed: parent group Pairs is complete." None when it's viable, or when the group decides it
+   * itself: its own progress already says so.
+   */
+  def ancestorStanding(group: Group, standing: GroupStanding): Option[AncestorStanding] =
+    standing.decidingGroup
+      .filterNot(_ === group.id)
+      .map: deciding =>
+        val kind     = if group.parentId.contains_(deciding) then "parent" else "enclosing"
+        val complete = standing.status === GroupStandingStatus.Complete
+        if complete then
+          AncestorStanding(s"No longer needed: $kind group ", deciding, " is complete.", true)
+        else
+          AncestorStanding(
+            s"No longer schedulable: $kind group ",
+            deciding,
+            " can't be completed.",
+            false
+          )
 
   /**
    * Whether a waiver only acknowledges a miss that the group's own settings already let pass: an

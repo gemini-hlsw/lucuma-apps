@@ -23,6 +23,7 @@ import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupConstraintWaiver
 import lucuma.core.model.group.GroupConstraints
 import lucuma.core.model.group.GroupProgress
+import lucuma.core.model.group.GroupStanding
 import lucuma.core.model.group.GroupWindow
 import lucuma.core.syntax.display.*
 import lucuma.core.util.CalculatedValue
@@ -334,3 +335,26 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
     )
     val children = List(completedObs(ObservationQaState.Pass.some).asLeft, dayCal.asLeft)
     assertEquals(countExplanation(ongoing(1), children), none)
+
+  test("a viable standing, or one the group decides itself, says nothing"):
+    val g = subgroup(ongoing(1))
+    assertEquals(ancestorStanding(g, GroupStanding.Viable), none)
+    assertEquals(ancestorStanding(g, GroupStanding.Complete(g.id)), none)
+
+  test("a complete parent makes the group no longer needed"):
+    assertEquals(
+      ancestorStanding(subgroup(ongoing(1)), GroupStanding.Complete(GroupId)),
+      AncestorStanding("No longer needed: parent group ", GroupId, " is complete.", true).some
+    )
+
+  test("an unschedulable group further up makes the group no longer schedulable"):
+    val grandparent = Group.Id.fromLong(99L).get
+    assertEquals(
+      ancestorStanding(subgroup(ongoing(1)), GroupStanding.Unschedulable(grandparent)),
+      AncestorStanding(
+        "No longer schedulable: enclosing group ",
+        grandparent,
+        " can't be completed.",
+        false
+      ).some
+    )
