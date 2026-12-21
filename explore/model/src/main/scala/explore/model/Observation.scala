@@ -48,6 +48,7 @@ import lucuma.core.model.ObservationWorkflow
 import lucuma.core.model.PosAngleConstraint
 import lucuma.core.model.SourceProfile
 import lucuma.core.model.Target
+import lucuma.core.model.group.GroupStanding
 import lucuma.core.model.sequence.gmos.GmosCcdMode
 import lucuma.core.model.sequence.gmos.binning.DefaultGmosNorthDetector
 import lucuma.core.model.sequence.gmos.binning.DefaultGmosSouthDetector
@@ -527,6 +528,18 @@ final case class Observation(
   lazy val isExecuted: Boolean             = isOngoing || isCompleted
   lazy val isUnobservedTelluric: Boolean   =
     calibrationRole.contains(CalibrationRole.Telluric) && !isExecuted
+
+  /**
+   * Whether the groups containing this observation still want it, as the ODB gives it in
+   * `Observation.groupStanding`: the standing of its group, or viable and ready outside any group.
+   * The ODB calculates the standings of a group tree from the top down, so a group's standing
+   * already accounts for every group enclosing it. That's always the observation's own group, even
+   * an observation calibration group, whose progress can decide its members' standing. Taking it
+   * from the cached group keeps it current, since the ODB reports a recalculated standing only for
+   * the group. `None` when the group, or its standing, isn't loaded.
+   */
+  def groupStanding(groups: GroupList): Option[CalculatedValue[GroupStanding]] =
+    groupId.fold(GroupStanding.Viable.asReady.some)(id => groups.get(id).flatMap(_.standing))
 
   inline def newConfigurationRequestApplies(config: Configuration): Boolean =
     (hasNotRequestedCode || hasDeniedValidationCode) &&

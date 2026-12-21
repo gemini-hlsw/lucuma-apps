@@ -191,6 +191,9 @@ object ExploreStyles:
   val GroupAncestorStandingComplete: Css      = Css("explore-group-ancestor-standing-complete")
   val GroupAncestorStandingUnschedulable: Css = Css("explore-group-ancestor-standing-unschedulable")
 
+  val ObsSummaryStanding: Css       = Css("observations-summary-standing")
+  val ObsSummaryStandingViable: Css = Css("observations-summary-standing-viable")
+
   val ScienceBandPopupMenu = Css("science-band-popup-menu")
 
   val GroupEditTile: Css        = Css("group-edit-tile")
