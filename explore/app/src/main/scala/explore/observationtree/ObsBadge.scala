@@ -178,11 +178,15 @@ object ObsBadge:
       case Some(CalibrationRole.DaytimeArc)         => "Daytime Arc"
       case Some(CalibrationRole.DaytimeCalibration) =>
         <.span(ThemeIcons.SunBright, s" ${obs.subtitle.fold("Daytime Calibration")(_.value)}")
-      case Some(CalibrationRole.DaytimeMaskImage)   =>
-        val instrument =
-          obs.basicConfiguration.flatMap(_.instrument).foldMap(i => s"${i.shortName} ")
-        <.span(ThemeIcons.SunBright, s" ${instrument}mask image")
+      case Some(CalibrationRole.DaytimeMaskImage)   => generatedDaytimeTitle(obs, "mask image")
+      // The only darks the ODB generates are those of nod & shuffle.
+      case Some(CalibrationRole.DaytimeDark)        => generatedDaytimeTitle(obs, "N&S dark")
       case _                                        => obs.title
+
+  private def generatedDaytimeTitle(obs: Observation, what: String): VdomNode =
+    val instrument: String =
+      obs.basicConfiguration.flatMap(_.instrument).foldMap(i => s"${i.shortName} ")
+    <.span(ThemeIcons.SunBright, s" $instrument$what")
 
   private def estimateView(obs: Observation): TagMod =
     val executionTime: CalculatedValue[Option[TimeSpan]] = obs.execution.digest.programTimeEstimate

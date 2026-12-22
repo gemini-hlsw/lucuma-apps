@@ -14,11 +14,13 @@ trait calibration:
       case CalibrationRole.DaytimeFlat        => false
       case CalibrationRole.DaytimePinhole     => false
       case CalibrationRole.DaytimeMaskImage   => false
+      case CalibrationRole.DaytimeDark        => false
       case _                                  => true
 
     def needsOffsets: Boolean = cr match
       case CalibrationRole.DaytimeArc | CalibrationRole.DaytimeFlat |
-          CalibrationRole.DaytimePinhole | CalibrationRole.DaytimeMaskImage =>
+          CalibrationRole.DaytimePinhole | CalibrationRole.DaytimeMaskImage |
+          CalibrationRole.DaytimeDark =>
         false
       case _ => true
 
