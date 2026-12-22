@@ -6,8 +6,12 @@ package explore.config.offsets
 import cats.data.NonEmptyList
 import cats.syntax.all.*
 import eu.timepit.refined.numeric.Positive
+import eu.timepit.refined.types.numeric.NonNegInt
+import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.StepGuideState
+import lucuma.core.geom.OffsetGenerator
+import lucuma.core.math.Angle
 import lucuma.core.math.Offset
 import lucuma.core.math.syntax.int.*
 import lucuma.core.model.sequence.TelescopeConfig
@@ -46,7 +50,7 @@ class SequenceOffsetsSuite extends munit.FunSuite:
       ImagingVariant.PreImaging(offsets(0), offsets(1), offsets(2), offsets(3), 1.refined)
     assertEquals(
       SequenceOffsets.fromVariant(variant, NonEmptyList.of(none)),
-      SequenceOffsets(offsets, Nil)
+      SequenceOffsets(offsets, Nil).some
     )
 
   test("a sky bracket variant visits its object and sky positions"):
@@ -59,5 +63,39 @@ class SequenceOffsetsSuite extends munit.FunSuite:
     )
     assertEquals(
       SequenceOffsets.fromVariant(variant, NonEmptyList.of(2.refined[Positive].some, none)),
-      SequenceOffsets(List(offset(1, 1), offset(9, 9)), List(offset(60, 0)))
+      SequenceOffsets(List(offset(1, 1), offset(9, 9)), List(offset(60, 0))).some
     )
+
+  test("a sequence over the limit is not computed"):
+    def interleaved(skyCount: NonNegInt): ImagingVariant                           =
+      val sky60 = TelescopeConfigGenerator.Enumerated(NonEmptyList.of(sky(60, 0))).some
+      ImagingVariant.Interleaved(
+        SkyBracket(none, skyCount, sky60).toPattern,
+        roundUp = false,
+        exposuresPerOffset = 1.refined
+      )
+    def positions(skyCount: NonNegInt, exposures: PosInt): Option[SequenceOffsets] =
+      SequenceOffsets.fromVariant(interleaved(skyCount), NonEmptyList.of(exposures.some))
+
+    // 400 exposures, each with 12 sky positions before and after: 10000 positions.
+    assert(positions(12.refined, 400.refined).isDefined)
+    assertEquals(positions(12.refined, 401.refined), none)
+    assertEquals(positions(NonNegInt.MaxValue, PosInt.MaxValue), none)
+
+  test("a generator with a fixed count over the limit is not computed"):
+    def positions(count: PosInt): Option[SequenceOffsets] =
+      val random  = TelescopeConfigGenerator
+        .FromOffsetGenerator(OffsetGenerator.Random(Angle.fromDoubleArcseconds(10)),
+                             1L.some,
+                             count.some
+        )
+        .some
+      val variant = ImagingVariant.Interleaved(
+        SkyBracket(random, 0.refined, none).toPattern,
+        roundUp = false,
+        exposuresPerOffset = 1.refined
+      )
+      SequenceOffsets.fromVariant(variant, NonEmptyList.of(1.refined[Positive].some))
+
+    assert(positions(10.refined).isDefined)
+    assertEquals(positions(PosInt.MaxValue), none)

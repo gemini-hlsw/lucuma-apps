@@ -21,10 +21,12 @@ import lucuma.ui.primereact.*
 /**
  * A button that opens a dialog with the science and the sky positions.
  *
+ * @param offsets
+ *   `None` when there are too many to show
  * @param note
  *   a caveat shown under the plots
  */
-final case class OffsetsButton(offsets: SequenceOffsets, note: Option[String])
+final case class OffsetsButton(offsets: Option[SequenceOffsets], note: Option[String])
     extends ReactFnProps(OffsetsButton)
 
 object OffsetsButton
@@ -42,10 +44,10 @@ object OffsetsButton
           Button(
             onClick = show.set(true),
             icon = Icons.LocationDot,
-            disabled = !props.offsets.hasOffsets,
-            tooltip =
-              if props.offsets.hasOffsets then "Show the offset positions"
-              else "There are no offsets",
+            disabled = !props.offsets.exists(_.hasOffsets),
+            tooltip = props.offsets.fold(
+              s"Too many positions to show, the limit is ${SequenceOffsets.MaxPositions}"
+            )(o => if o.hasOffsets then "Show the offset positions" else "There are no offsets"),
             tooltipOptions = TooltipOptions(position = Tooltip.Position.Top, showOnDisabled = true)
           ).mini.compact.withMods(
             testId       := "explore-imaging-offsets",
@@ -60,8 +62,8 @@ object OffsetsButton
             resizable = false
           )(
             <.div(ExploreStyles.SequenceOffsets)(
-              panel("Science", props.offsets.science),
-              panel("Sky", props.offsets.sky)
+              props.offsets.flatMap(o => panel("Science", o.science)),
+              props.offsets.flatMap(o => panel("Sky", o.sky))
             ),
             props.note.map[VdomNode](<.div(_))
           )

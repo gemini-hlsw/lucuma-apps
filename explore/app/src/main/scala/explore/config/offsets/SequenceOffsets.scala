@@ -31,6 +31,9 @@ object SequenceOffsets:
   /** Exposures assumed for a filter whose number of exposures is not known. */
   val NominalExposures: PosInt = 10.refined
 
+  /** The most positions the ODB allows in a sequence. */
+  val MaxPositions: Int = 10000
+
   private def patternGenerator(g: Option[TelescopeConfigGenerator]): PatternGenerator =
     g match
       case None                                                            => PatternGenerator.NoOffsets
@@ -39,8 +42,30 @@ object SequenceOffsets:
       case Some(TelescopeConfigGenerator.FromOffsetGenerator(og, seed, n)) =>
         PatternGenerator.Computed(og, seed.getOrElse(0L), n)
 
+  // An upper bound of the positions the expansion computes, as `stopBound` in the ODB.
+  private def positionBound(in: Expansion.Input[?]): BigInt =
+    def counts(ss: List[Segment]): BigInt = ss.foldMap(_.count.foldMap(n => BigInt(n.value)))
+
+    val stops: BigInt     = in.filters.foldMap: (_, n) =>
+      val objects = BigInt((n.value - 1) / in.exposuresPerOffset.value + 1)
+      in.pattern match
+        case Pattern.Repeating(_, segments)          =>
+          val perCycle = counts(segments.filter(_.isObject)).max(1)
+          ((objects - 1) / perCycle + 1) * counts(segments.toList)
+        case Pattern.SinglePass(_, before, _, after) =>
+          val sky = counts(before ++ after)
+          in.order match
+            case Expansion.FilterOrder.Grouped     => objects + sky
+            case Expansion.FilterOrder.Interleaved => objects * (sky + 1)
+    // A fixed count is generated in full, even when the sequence uses fewer.
+    val generated: BigInt = in.pattern.generators.foldMap:
+      case PatternGenerator.Computed(_, _, n) => n.foldMap(n => BigInt(n.value))
+      case _                                  => BigInt(0)
+    stops.max(generated)
+
   /**
-   * The positions the variant visits, computed as the ODB does.
+   * The positions the variant visits, computed as the ODB does. `None` when there may be more than
+   * [[MaxPositions]], as computing them could hang the browser.
    *
    * @param exposures
    *   the object exposures of each filter, `None` when unknown
@@ -48,7 +73,7 @@ object SequenceOffsets:
   def fromVariant(
     variant:   ImagingVariant,
     exposures: NonEmptyList[Option[PosInt]]
-  ): SequenceOffsets =
+  ): Option[SequenceOffsets] =
     def pattern(p: ImagingPattern): Option[Pattern] =
       Pattern.from(p.generators.map(patternGenerator), p.segments.toList).toOption
 
@@ -69,11 +94,11 @@ object SequenceOffsets:
           .toOption
           .map((_, Expansion.FilterOrder.Grouped, epo, false))
 
-    input.fold(Empty): (p, order, epo, roundUp) =>
+    input.fold(Empty.some): (p, order, epo, roundUp) =>
       val filters = exposures.zipWithIndex.map((n, i) => (i, n.getOrElse(NominalExposures)))
-      fromTelescopeConfigs(
-        Expansion.expand(Expansion.Input(p, order, filters, epo, roundUp)).map(_.telescopeConfig)
-      )
+      val in      = Expansion.Input(p, order, filters, epo, roundUp)
+      Option.when(positionBound(in) <= MaxPositions):
+        fromTelescopeConfigs(Expansion.expand(in).map(_.telescopeConfig))
 
   def fromTelescopeConfigs(configs: List[TelescopeConfig]): SequenceOffsets =
     val (sky, science) = configs.partition(_.purpose === OffsetPurpose.Sky)
