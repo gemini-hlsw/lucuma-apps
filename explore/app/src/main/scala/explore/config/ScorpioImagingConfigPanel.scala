@@ -14,6 +14,8 @@ import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
 import explore.common.Aligner
 import explore.components.ui.ExploreStyles
+import explore.config.offsets.OffsetsButton
+import explore.config.offsets.SequenceOffsets
 import explore.model.ScorpioBlockTimeline
 import explore.model.enums.WavelengthUnits
 import explore.model.inputCodecs
@@ -103,7 +105,18 @@ object ScorpioImagingConfigPanel
                 pattern = patternView,
                 roundUp = roundUpView,
                 exposuresPerOffset = none,
-                readonly = readonly
+                readonly = readonly,
+                // A click on the label would otherwise reach the button.
+                labelExtra = <.span(^.onClick ==> (_.preventDefaultCB))(
+                  OffsetsButton(
+                    SequenceOffsets.fromPattern(
+                      patternView.get,
+                      roundUpView.get,
+                      stepCountView.get
+                    ),
+                    none
+                  )
+                )
               )
             )
           ),

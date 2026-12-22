@@ -13,7 +13,6 @@ import explore.components.ui.ExploreStyles
 import explore.config.offsets.OffsetInput
 import explore.config.offsets.OffsetsButton
 import explore.config.offsets.SequenceOffsets
-import explore.config.offsets.TelescopeConfigGeneratorType
 import explore.model.display.given
 import explore.model.reusability.given
 import io.circe.syntax.*
