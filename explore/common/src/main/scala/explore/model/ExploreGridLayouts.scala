@@ -345,6 +345,7 @@ object ExploreGridLayouts:
         case Some(CalibrationRole.SpectroPhotometric) => SpecPhotoRemovedIds
         case Some(CalibrationRole.Telluric)           => TelluricRemovedIds
         case Some(CalibrationRole.DaytimeMaskImage)   => GeneratedDaytimeRemovedIds
+        case Some(CalibrationRole.DaytimeDark)        => GeneratedDaytimeRemovedIds
         case Some(calibrationRole)
             if calibrationRole.isPerObservation && calibrationRole.isOffSky =>
           GeneratedDaytimeRemovedIds

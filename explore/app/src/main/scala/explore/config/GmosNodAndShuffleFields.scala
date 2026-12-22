@@ -227,7 +227,7 @@ object GmosNodAndShuffleFields
           <.label(
             ^.id := "nod-and-shuffle-step",
             ExploreStyles.FormValue,
-            s"${seconds(option.stepTime)} s (2 × ${seconds(option.timePerPosition)} s × ${option.shuffleCycles})"
+            s"${seconds(option.stepTime)} s (${option.shuffleCycles} × ${seconds(option.timePerPosition)} s × 2)"
           ),
           props.adjustedFrom.map: asked =>
             React.Fragment(

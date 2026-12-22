@@ -72,12 +72,31 @@ import lucuma.schemas.ObservationDB.Types.ScorpioImagingInput
 import lucuma.schemas.ObservationDB.Types.ScorpioLongSlitInput
 import lucuma.schemas.ObservationDB.Types.VisitorInput
 import lucuma.schemas.model.CentralWavelength
+import lucuma.schemas.model.GmosNodAndShuffleOption
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.model.TelescopeConfigGenerator
 import lucuma.schemas.odb.input.*
 import lucuma.ui.display.given
 import monocle.Lens
+
+/**
+ * The nod & shuffle of a mode as a summary shows it: the cycles of a step and the time at each nod
+ * position of a cycle.
+ */
+case class NodAndShuffleSummary(cycles: PosInt, timePerPosition: TimeSpan) derives Order:
+  // Whole seconds are the rule, so decimals only show when there are any.
+  def format: String =
+    val seconds: BigDecimal = timePerPosition.toSeconds
+    val time: String        =
+      if seconds.isWhole then seconds.toBigInt.toString
+      else seconds.bigDecimal.stripTrailingZeros.toPlainString
+    s"N&S ${cycles}x${time}s"
+
+object NodAndShuffleSummary:
+  /** What a mode's summary line ends with: nothing when the mode does not nod and shuffle. */
+  def suffix(nodAndShuffle: Option[NodAndShuffleSummary]): String =
+    nodAndShuffle.fold("")(n => s" ${n.format}")
 
 // Observing mode with explicit values merged over defaults. Used for grouping observations by configuration.
 enum ObservingModeSummary derives Order:
@@ -89,7 +108,8 @@ enum ObservingModeSummary derives Order:
     centralWavelength: CentralWavelength,
     ampReadMode:       GmosAmpReadMode,
     roi:               GmosRoi,
-    exposureTimeMode:  ExposureTimeMode
+    exposureTimeMode:  ExposureTimeMode,
+    nodAndShuffle:     Option[NodAndShuffleSummary]
   )                                                        extends ObservingModeSummary
   // TODO: Update for acquisition customization?
   case GmosSouthLongSlit(
@@ -99,7 +119,8 @@ enum ObservingModeSummary derives Order:
     centralWavelength: CentralWavelength,
     ampReadMode:       GmosAmpReadMode,
     roi:               GmosRoi,
-    exposureTimeMode:  ExposureTimeMode
+    exposureTimeMode:  ExposureTimeMode,
+    nodAndShuffle:     Option[NodAndShuffleSummary]
   )                                                        extends ObservingModeSummary
   case GmosNorthMos(
     grating:           GmosNorthGrating,
@@ -127,7 +148,8 @@ enum ObservingModeSummary derives Order:
     filter:            Option[GmosSouthFilter],
     fpu:               GmosSouthIfuFpu,
     centralWavelength: CentralWavelength,
-    exposureTimeMode:  ExposureTimeMode
+    exposureTimeMode:  ExposureTimeMode,
+    nodAndShuffle:     Option[NodAndShuffleSummary]
   )                                                        extends ObservingModeSummary
   // TODO: Update for acquisition customization?
   case Flamingos2LongSlit(
@@ -216,12 +238,12 @@ enum ObservingModeSummary derives Order:
   )                                                        extends ObservingModeSummary
 
   def obsModeType: ObservingModeType = this match
-    case GmosNorthLongSlit(_, _, _, _, _, _, _)                 => ObservingModeType.GmosNorthLongSlit
-    case GmosSouthLongSlit(_, _, _, _, _, _, _)                 => ObservingModeType.GmosSouthLongSlit
+    case GmosNorthLongSlit(_, _, _, _, _, _, _, _)              => ObservingModeType.GmosNorthLongSlit
+    case GmosSouthLongSlit(_, _, _, _, _, _, _, _)              => ObservingModeType.GmosSouthLongSlit
     case GmosNorthMos(_, _, _, _, _)                            => ObservingModeType.GmosNorthMos
     case GmosSouthMos(_, _, _, _, _)                            => ObservingModeType.GmosSouthMos
     case GmosNorthIfu(_, _, _, _, _)                            => ObservingModeType.GmosNorthIfu
-    case GmosSouthIfu(_, _, _, _, _)                            => ObservingModeType.GmosSouthIfu
+    case GmosSouthIfu(_, _, _, _, _, _)                         => ObservingModeType.GmosSouthIfu
     case Flamingos2LongSlit(_, _, _, _)                         => ObservingModeType.Flamingos2LongSlit
     case Flamingos2Mos(_, _, _, _)                              => ObservingModeType.Flamingos2Mos
     case Flamingos2Imaging(_, _)                                => ObservingModeType.Flamingos2Imaging
@@ -240,7 +262,7 @@ enum ObservingModeSummary derives Order:
     case DaytimeCalibration(_)                                  => ObservingModeType.DaytimeCalibration
 
   def toInput: ObservingModeInput = this match
-    case GmosNorthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, etm) =>
+    case GmosNorthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, etm, _) =>
       ObservingModeInput.GmosNorthLongSlit(
         GmosNorthLongSlitInput(
           grating = grating.assign,
@@ -252,7 +274,7 @@ enum ObservingModeSummary derives Order:
           exposureTimeMode = etm.toInput.assign
         )
       )
-    case GmosSouthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, etm) =>
+    case GmosSouthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, etm, _) =>
       ObservingModeInput.GmosSouthLongSlit(
         GmosSouthLongSlitInput(
           grating = grating.assign,
@@ -264,7 +286,7 @@ enum ObservingModeSummary derives Order:
           exposureTimeMode = etm.toInput.assign
         )
       )
-    case GmosNorthMos(grating, filter, slitWidth, centralWavelength, etm)                  =>
+    case GmosNorthMos(grating, filter, slitWidth, centralWavelength, etm)                     =>
       ObservingModeInput.GmosNorthMos(
         GmosNorthMosInput(
           grating = grating.assign,
@@ -274,7 +296,7 @@ enum ObservingModeSummary derives Order:
           exposureTimeMode = etm.toInput.assign
         )
       )
-    case GmosSouthMos(grating, filter, slitWidth, centralWavelength, etm)                  =>
+    case GmosSouthMos(grating, filter, slitWidth, centralWavelength, etm)                     =>
       ObservingModeInput.GmosSouthMos(
         GmosSouthMosInput(
           grating = grating.assign,
@@ -284,7 +306,7 @@ enum ObservingModeSummary derives Order:
           exposureTimeMode = etm.toInput.assign
         )
       )
-    case GmosNorthIfu(grating, filter, fpu, centralWavelength, etm)                        =>
+    case GmosNorthIfu(grating, filter, fpu, centralWavelength, etm)                           =>
       ObservingModeInput.GmosNorthIfu(
         GmosNorthIfuInput(
           grating = grating.assign,
@@ -294,7 +316,7 @@ enum ObservingModeSummary derives Order:
           exposureTimeMode = etm.toInput.assign
         )
       )
-    case GmosSouthIfu(grating, filter, fpu, centralWavelength, etm)                        =>
+    case GmosSouthIfu(grating, filter, fpu, centralWavelength, etm, _)                        =>
       ObservingModeInput.GmosSouthIfu(
         GmosSouthIfuInput(
           grating = grating.assign,
@@ -304,7 +326,7 @@ enum ObservingModeSummary derives Order:
           exposureTimeMode = etm.toInput.assign
         )
       )
-    case Flamingos2LongSlit(disperser, filter, fpu, etm)                                   =>
+    case Flamingos2LongSlit(disperser, filter, fpu, etm)                                      =>
       ObservingModeInput.Flamingos2LongSlit(
         Flamingos2LongSlitInput(
           disperser = disperser.assign,
@@ -313,7 +335,7 @@ enum ObservingModeSummary derives Order:
           exposureTimeMode = etm.toInput.assign
         )
       )
-    case Flamingos2Mos(disperser, filter, slitWidth, etm)                                  =>
+    case Flamingos2Mos(disperser, filter, slitWidth, etm)                                     =>
       ObservingModeInput.Flamingos2Mos(
         Flamingos2MosInput(
           disperser = disperser.assign,
@@ -322,7 +344,7 @@ enum ObservingModeSummary derives Order:
           exposureTimeMode = etm.toInput.assign
         )
       )
-    case GmosNorthImaging(variant, filters, ampReadMode, roi)                              =>
+    case GmosNorthImaging(variant, filters, ampReadMode, roi)                                 =>
       ObservingModeInput.GmosNorthImaging(
         GmosNorthImagingInput(
           variant = variant.toInput.assign,
@@ -331,7 +353,7 @@ enum ObservingModeSummary derives Order:
           explicitRoi = roi.assign
         )
       )
-    case GmosSouthImaging(variant, filters, ampReadMode, roi)                              =>
+    case GmosSouthImaging(variant, filters, ampReadMode, roi)                                 =>
       ObservingModeInput.GmosSouthImaging(
         GmosSouthImagingInput(
           // no etm yet
@@ -341,14 +363,14 @@ enum ObservingModeSummary derives Order:
           explicitRoi = roi.assign
         )
       )
-    case Flamingos2Imaging(variant, filters)                                               =>
+    case Flamingos2Imaging(variant, filters)                                                  =>
       ObservingModeInput.Flamingos2Imaging(
         Flamingos2ImagingInput(
           variant = variant.toInput.assign,
           filters = filters.toList.map(_.toInput).assign
         )
       )
-    case GnirsImaging(variant, filters, camera)                                            =>
+    case GnirsImaging(variant, filters, camera)                                               =>
       ObservingModeInput.GnirsImaging(
         GnirsImagingInput(
           variant = variant.toInput.assign,
@@ -356,11 +378,11 @@ enum ObservingModeSummary derives Order:
           camera = camera.assign
         )
       )
-    case Igrins2LongSlit(etm)                                                              =>
+    case Igrins2LongSlit(etm)                                                                 =>
       ObservingModeInput.Igrins2LongSlit(
         Igrins2LongSlitInput(exposureTimeMode = etm.toInput.assign)
       )
-    case GnirsSpectroscopy(filter, fpu, prism, grating, camera, centralWavelength, etm)    =>
+    case GnirsSpectroscopy(filter, fpu, prism, grating, camera, centralWavelength, etm)       =>
       val centralWavelengths = List(
         GnirsCentralWavelengthConfigInput(
           centralWavelength = centralWavelength.value.toInput,
@@ -390,7 +412,7 @@ enum ObservingModeSummary derives Order:
               centralWavelengths = centralWavelengths
             )
           )
-    case GhostIfu(resolutionMode, stepCount, red, blue)                                    =>
+    case GhostIfu(resolutionMode, stepCount, red, blue)                                       =>
       ObservingModeInput.GhostIfu(
         GhostIfuInput(
           stepCount = stepCount.assign,
@@ -399,7 +421,7 @@ enum ObservingModeSummary derives Order:
           blue = blue.toInput.assign
         )
       )
-    case ScorpioLongSlit(fpu, g, r, i, z, repeats)                                         =>
+    case ScorpioLongSlit(fpu, g, r, i, z, repeats)                                            =>
       ObservingModeInput.ScorpioLongSlit(
         ScorpioLongSlitInput(
           fpu = fpu.assign,
@@ -410,7 +432,7 @@ enum ObservingModeSummary derives Order:
           repeats = repeats.assign
         )
       )
-    case ScorpioImaging(stepCount, g, r, i, z, offsets, skyCount, skyOffsets)              =>
+    case ScorpioImaging(stepCount, g, r, i, z, offsets, skyCount, skyOffsets)                 =>
       ObservingModeInput.ScorpioImaging(
         ScorpioImagingInput(
           stepCount = stepCount.assign,
@@ -440,21 +462,21 @@ enum ObservingModeSummary derives Order:
           totalRequestTime = totalRequestTime.map(_.toInput).orUnassign
         )
       )
-    case KeckExchange(keckInstrument)                                                      =>
+    case KeckExchange(keckInstrument)                                                         =>
       ObservingModeInput.Exchange(
         ExchangeInput(
           keckInstrument = keckInstrument.assign,
           totalRequestTime = TimeSpan.Zero.toInput.assign
         )
       )
-    case SubaruExchange(subaruInstrument)                                                  =>
+    case SubaruExchange(subaruInstrument)                                                     =>
       ObservingModeInput.Exchange(
         ExchangeInput(
           subaruInstrument = subaruInstrument.assign,
           totalRequestTime = TimeSpan.Zero.toInput.assign
         )
       )
-    case DaytimeCalibration(instrument)                                                    =>
+    case DaytimeCalibration(instrument)                                                       =>
       ObservingModeInput.DaytimeCalibration(DaytimeCalibrationInput(instrument = instrument.assign))
 
   // For the dropdown for selecting an existing configuration. The line breaks will be a single space in the dropdown,
@@ -489,35 +511,35 @@ enum ObservingModeSummary derives Order:
       s"$filter (${(etm.formatImaging :: extras.toList.flatten).mkString(", ")})"
 
     this match
-      case GmosNorthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, etm) =>
+      case GmosNorthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, etm, ns) =>
         val cwvStr    = formatAt(centralWavelength.value)
         val filterStr = filter.fold("None")(_.shortName)
-        s"GMOS-N Longslit\n${grating.shortName} $cwvStr $filterStr  ${fpu.shortName} ${ampReadMode.shortName} ${roi.shortName} (${etm.formatSpec})"
-      case GmosSouthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, etm) =>
+        s"GMOS-N Longslit\n${grating.shortName} $cwvStr $filterStr  ${fpu.shortName} ${ampReadMode.shortName} ${roi.shortName}${NodAndShuffleSummary.suffix(ns)} (${etm.formatSpec})"
+      case GmosSouthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, etm, ns) =>
         val cwvStr    = formatAt(centralWavelength.value)
         val filterStr = filter.fold("None")(_.shortName)
-        s"GMOS-S Longslit\n${grating.shortName} $cwvStr $filterStr  ${fpu.shortName} ${ampReadMode.shortName} ${roi.shortName} (${etm.formatSpec})"
-      case GmosNorthMos(grating, filter, slitWidth, centralWavelength, etm)                  =>
+        s"GMOS-S Longslit\n${grating.shortName} $cwvStr $filterStr  ${fpu.shortName} ${ampReadMode.shortName} ${roi.shortName}${NodAndShuffleSummary.suffix(ns)} (${etm.formatSpec})"
+      case GmosNorthMos(grating, filter, slitWidth, centralWavelength, etm)                      =>
         val cwvStr    = formatAt(centralWavelength.value)
         val filterStr = filter.fold("None")(_.shortName)
         s"GMOS-N MOS\n${grating.shortName} $cwvStr $filterStr  ${slitWidth.shortName} (${etm.formatSpec})"
-      case GmosSouthMos(grating, filter, slitWidth, centralWavelength, etm)                  =>
+      case GmosSouthMos(grating, filter, slitWidth, centralWavelength, etm)                      =>
         val cwvStr    = formatAt(centralWavelength.value)
         val filterStr = filter.fold("None")(_.shortName)
         s"GMOS-S MOS\n${grating.shortName} $cwvStr $filterStr  ${slitWidth.shortName} (${etm.formatSpec})"
-      case GmosNorthIfu(grating, filter, fpu, centralWavelength, etm)                        =>
+      case GmosNorthIfu(grating, filter, fpu, centralWavelength, etm)                            =>
         val cwvStr    = formatAt(centralWavelength.value)
         val filterStr = filter.fold("None")(_.shortName)
         s"GMOS-N IFU\n${grating.shortName} $cwvStr $filterStr  ${fpu.shortName} (${etm.formatSpec})"
-      case GmosSouthIfu(grating, filter, fpu, centralWavelength, etm)                        =>
+      case GmosSouthIfu(grating, filter, fpu, centralWavelength, etm, ns)                        =>
         val cwvStr    = formatAt(centralWavelength.value)
         val filterStr = filter.fold("None")(_.shortName)
-        s"GMOS-S IFU\n${grating.shortName} $cwvStr $filterStr  ${fpu.shortName} (${etm.formatSpec})"
-      case Flamingos2LongSlit(grating, filter, fpu, etm)                                     =>
+        s"GMOS-S IFU\n${grating.shortName} $cwvStr $filterStr  ${fpu.shortName}${NodAndShuffleSummary.suffix(ns)} (${etm.formatSpec})"
+      case Flamingos2LongSlit(grating, filter, fpu, etm)                                         =>
         s"Flamingos2 Longslit\n${grating.shortName} ${filter.shortName} ${fpu.shortName} (${etm.formatSpec})"
-      case Flamingos2Mos(grating, filter, slitWidth, etm)                                    =>
+      case Flamingos2Mos(grating, filter, slitWidth, etm)                                        =>
         s"Flamingos2 MOS\n${grating.shortName} ${filter.shortName} ${slitWidth.shortName} (${etm.formatSpec})"
-      case Flamingos2Imaging(variant, filters)                                               =>
+      case Flamingos2Imaging(variant, filters)                                                   =>
         val filterStr =
           filters
             .map(i =>
@@ -531,7 +553,7 @@ enum ObservingModeSummary derives Order:
             .toList
             .mkString("\n")
         s"Flamingos2 Imaging ${variant.variantType.name}\n$filterStr"
-      case GnirsImaging(variant, filters, camera)                                            =>
+      case GnirsImaging(variant, filters, camera)                                                =>
         val filterStr =
           filters
             .map(i =>
@@ -545,22 +567,22 @@ enum ObservingModeSummary derives Order:
             .toList
             .mkString("\n")
         s"GNIRS Imaging ${camera.shortName} ${variant.variantType.name}\n$filterStr"
-      case GmosNorthImaging(variant, filters, ampReadMode, roi)                              =>
+      case GmosNorthImaging(variant, filters, ampReadMode, roi)                                  =>
         val filterStr =
           filters
             .map(i => s"${i.filter.shortName} (${i.exposureTimeMode.formatImaging})")
             .toList
             .mkString("\n")
         s"GMOS-N Imaging ${variant.variantType.name}\n$filterStr\n${ampReadMode.shortName} ${roi.shortName}"
-      case GmosSouthImaging(variant, filters, ampReadMode, roi)                              =>
+      case GmosSouthImaging(variant, filters, ampReadMode, roi)                                  =>
         val filterStr = filters
           .map(i => s"${i.filter.shortName} (${i.exposureTimeMode.formatImaging})")
           .toList
           .mkString("\n")
         s"GMOS-S Imaging ${variant.variantType.name}\n$filterStr\n${ampReadMode.shortName} ${roi.shortName}"
-      case Igrins2LongSlit(etm)                                                              =>
+      case Igrins2LongSlit(etm)                                                                  =>
         s"IGRINS-2 Longslit (${etm.formatSpec})"
-      case GnirsSpectroscopy(_, fpu, prism, grating, camera, centralWavelength, etm)         =>
+      case GnirsSpectroscopy(_, fpu, prism, grating, camera, centralWavelength, etm)             =>
         val prismSummary: String      = prism match
           case GnirsPrism.Mirror => ""
           case p                 => s" ${p.shortName}"
@@ -570,7 +592,7 @@ enum ObservingModeSummary derives Order:
           case GnirsFpu.Spectroscopy.Slit(s) => s"${s.shortName} slit"
           case GnirsFpu.Spectroscopy.Ifu(i)  => i.shortName
         s"GNIRS Spectroscopy\n${camera.shortName} ${grating.longName} @ $wavelengthSummary$prismSummary $fpuSummary (${etm.formatSpec})"
-      case GhostIfu(resolutionMode, steps, red, blue)                                        =>
+      case GhostIfu(resolutionMode, steps, red, blue)                                            =>
         extension (detector: ObservingMode.GhostIfu.GhostDetector)
           def summary: String =
             val tAndC        = detector.timeAndCount
@@ -578,21 +600,21 @@ enum ObservingModeSummary derives Order:
               s"(${tAndC.count} x ${tAndC.time.toSeconds.toInt}s/step ${formatAt(tAndC.at)})"
             s"${detector.readMode.shortName} ${detector.binning.shortName} $tAndCSummary"
         s"GHOST IFU ${resolutionMode.shortName}\n${steps.value} steps\nBlue: ${blue.summary}\nRed: ${red.summary}"
-      case ScorpioLongSlit(fpu, g, r, i, z, repeats)                                         =>
+      case ScorpioLongSlit(fpu, g, r, i, z, repeats)                                             =>
         s"SCORPIO Longslit ${fpu.shortName}\n${repeats.value} repeats\ng: ${g.formatSpec}\nr: ${r.formatSpec}\ni: ${i.formatSpec}\nz: ${z.formatSpec}"
-      case ScorpioImaging(stepCount = stepCount, g = g, r = r, i = i, z = z)                 =>
+      case ScorpioImaging(stepCount = stepCount, g = g, r = r, i = i, z = z)                     =>
         s"SCORPIO Imaging\n${stepCount.value} steps\ng: ${g.formatSpec}\nr: ${r.formatSpec}\ni: ${i.formatSpec}\nz: ${z.formatSpec}"
-      case Visitor(VisitorObservingModeType.VisitorNorth, _, _, _, Some(name), _)            =>
+      case Visitor(VisitorObservingModeType.VisitorNorth, _, _, _, Some(name), _)                =>
         s"Gemini North Visitor: ${name.value}"
-      case Visitor(VisitorObservingModeType.VisitorSouth, _, _, _, Some(name), _)            =>
+      case Visitor(VisitorObservingModeType.VisitorSouth, _, _, _, Some(name), _)                =>
         s"Gemini South Visitor: ${name.value}"
-      case Visitor(mode, _, _, _, _, _)                                                      =>
+      case Visitor(mode, _, _, _, _, _)                                                          =>
         mode.shortName
-      case KeckExchange(keckInstrument)                                                      =>
+      case KeckExchange(keckInstrument)                                                          =>
         s"Keck Exchange: ${keckInstrument.longName}"
-      case SubaruExchange(subaruInstrument)                                                  =>
+      case SubaruExchange(subaruInstrument)                                                      =>
         s"Subaru Exchange: ${subaruInstrument.longName}"
-      case DaytimeCalibration(instrument)                                                    =>
+      case DaytimeCalibration(instrument)                                                        =>
         s"${instrument.shortName}"
 
 object ObservingModeSummary:
@@ -612,6 +634,11 @@ object ObservingModeSummary:
   ): NonEmptyList[I] =
     filters.map(i => lens.modify(_.withMininumAt)(i))
 
+  private def nodAndShuffleSummary(
+    option: Option[GmosNodAndShuffleOption]
+  ): Option[NodAndShuffleSummary] =
+    option.map(o => NodAndShuffleSummary(o.shuffleCycles, o.timePerPosition))
+
   def fromObservingMode(observingMode: ObservingMode): ObservingModeSummary =
     observingMode match
       case n: ObservingMode.GmosNorthLongSlit  =>
@@ -622,7 +649,8 @@ object ObservingModeSummary:
           n.centralWavelength,
           n.ampReadMode,
           n.roi,
-          n.exposureTimeMode
+          n.exposureTimeMode,
+          nodAndShuffleSummary(n.nodAndShuffle)
         )
       case s: ObservingMode.GmosSouthLongSlit  =>
         GmosSouthLongSlit(
@@ -632,7 +660,8 @@ object ObservingModeSummary:
           s.centralWavelength,
           s.ampReadMode,
           s.roi,
-          s.exposureTimeMode
+          s.exposureTimeMode,
+          nodAndShuffleSummary(s.nodAndShuffle)
         )
       case n: ObservingMode.GmosNorthMos       =>
         GmosNorthMos(
@@ -664,7 +693,8 @@ object ObservingModeSummary:
           m.filter,
           m.fpu,
           m.centralWavelength,
-          m.exposureTimeMode
+          m.exposureTimeMode,
+          nodAndShuffleSummary(m.nodAndShuffle)
         )
       case f: ObservingMode.Flamingos2LongSlit =>
         Flamingos2LongSlit(f.disperser, f.filter, f.fpu, f.exposureTimeMode)
@@ -750,49 +780,49 @@ object ObservingModeSummary:
   // and/or observe/web/client-model/src/main/scala/observe/ui/model/ObsSummary.scala?
   // I believe this is used by the ObsBadge and only the ObsBadge
   given Display[ObservingModeSummary] = Display.byShortName:
-    case GmosNorthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, _) =>
+    case GmosNorthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, _, ns) =>
       val cwvStr    = "%.1fnm".format(centralWavelength.value.toNanometers)
       val filterStr = filter.fold("None")(_.shortName)
-      s"GMOS-N Longslit ${grating.shortName} @ $cwvStr $filterStr  ${fpu.shortName} ${ampReadMode.shortName} ${roi.shortName}"
-    case GmosSouthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, _) =>
+      s"GMOS-N Longslit ${grating.shortName} @ $cwvStr $filterStr  ${fpu.shortName} ${ampReadMode.shortName} ${roi.shortName}${NodAndShuffleSummary.suffix(ns)}"
+    case GmosSouthLongSlit(grating, filter, fpu, centralWavelength, ampReadMode, roi, _, ns) =>
       val cwvStr    = "%.1fnm".format(centralWavelength.value.toNanometers)
       val filterStr = filter.fold("None")(_.shortName)
-      s"GMOS-S Longslit ${grating.shortName} @ $cwvStr $filterStr  ${fpu.shortName} ${ampReadMode.shortName} ${roi.shortName}"
-    case GmosNorthMos(grating, filter, slitWidth, centralWavelength, _)                  =>
+      s"GMOS-S Longslit ${grating.shortName} @ $cwvStr $filterStr  ${fpu.shortName} ${ampReadMode.shortName} ${roi.shortName}${NodAndShuffleSummary.suffix(ns)}"
+    case GmosNorthMos(grating, filter, slitWidth, centralWavelength, _)                      =>
       val cwvStr    = "%.1fnm".format(centralWavelength.value.toNanometers)
       val filterStr = filter.fold("None")(_.shortName)
       s"GMOS-N MOS ${grating.shortName} @ $cwvStr $filterStr  ${slitWidth.shortName}"
-    case GmosSouthMos(grating, filter, slitWidth, centralWavelength, _)                  =>
+    case GmosSouthMos(grating, filter, slitWidth, centralWavelength, _)                      =>
       val cwvStr    = "%.1fnm".format(centralWavelength.value.toNanometers)
       val filterStr = filter.fold("None")(_.shortName)
       s"GMOS-S MOS ${grating.shortName} @ $cwvStr $filterStr  ${slitWidth.shortName}"
-    case GmosNorthIfu(grating, filter, fpu, centralWavelength, _)                        =>
+    case GmosNorthIfu(grating, filter, fpu, centralWavelength, _)                            =>
       val cwvStr    = "%.1fnm".format(centralWavelength.value.toNanometers)
       val filterStr = filter.fold("None")(_.shortName)
       s"GMOS-N IFU ${grating.shortName} @ $cwvStr $filterStr  ${fpu.shortName}"
-    case GmosSouthIfu(grating, filter, fpu, centralWavelength, _)                        =>
+    case GmosSouthIfu(grating, filter, fpu, centralWavelength, _, ns)                        =>
       val cwvStr    = "%.1fnm".format(centralWavelength.value.toNanometers)
       val filterStr = filter.fold("None")(_.shortName)
-      s"GMOS-S IFU ${grating.shortName} @ $cwvStr $filterStr  ${fpu.shortName}"
-    case Flamingos2LongSlit(grating, filter, fpu, _)                                     =>
+      s"GMOS-S IFU ${grating.shortName} @ $cwvStr $filterStr  ${fpu.shortName}${NodAndShuffleSummary.suffix(ns)}"
+    case Flamingos2LongSlit(grating, filter, fpu, _)                                         =>
       s"Flamingos2 Longslit ${grating.shortName} ${filter.shortName} ${fpu.shortName}"
-    case Flamingos2Mos(grating, filter, slitWidth, _)                                    =>
+    case Flamingos2Mos(grating, filter, slitWidth, _)                                        =>
       s"Flamingos2 MOS ${grating.shortName} ${filter.shortName} ${slitWidth.shortName}"
-    case GmosNorthImaging(variant, filters, ampReadMode, roi)                            =>
+    case GmosNorthImaging(variant, filters, ampReadMode, roi)                                =>
       val filterStr = filters.map(_.filter.shortName).toList.mkString(", ")
       s"GMOS-N Imaging ${variant.variantType.name} $filterStr ${ampReadMode.shortName} ${roi.shortName}"
-    case GmosSouthImaging(variant, filters, ampReadMode, roi)                            =>
+    case GmosSouthImaging(variant, filters, ampReadMode, roi)                                =>
       val filterStr = filters.map(_.filter.shortName).toList.mkString(", ")
       s"GMOS-S Imaging ${variant.variantType.name} $filterStr ${ampReadMode.shortName} ${roi.shortName}"
-    case Flamingos2Imaging(variant, filters)                                             =>
+    case Flamingos2Imaging(variant, filters)                                                 =>
       val filterStr = filters.map(_.filter.shortName).toList.mkString(", ")
       s"Flamingos2 Imaging ${variant.variantType.name} $filterStr"
-    case GnirsImaging(variant, filters, camera)                                          =>
+    case GnirsImaging(variant, filters, camera)                                              =>
       val filterStr = filters.map(_.filter.shortName).toList.mkString(", ")
       s"GNIRS Imaging ${camera.shortName} ${variant.variantType.name} $filterStr"
-    case Igrins2LongSlit(_)                                                              =>
+    case Igrins2LongSlit(_)                                                                  =>
       s"IGRINS-2 Longslit"
-    case GnirsSpectroscopy(_, fpu, prism, grating, camera, centralWavelength, _)         =>
+    case GnirsSpectroscopy(_, fpu, prism, grating, camera, centralWavelength, _)             =>
       val prismSummary: String      = prism match
         case GnirsPrism.Mirror => ""
         case p                 => s" ${p.shortName}"
@@ -802,23 +832,23 @@ object ObservingModeSummary:
         case GnirsFpu.Spectroscopy.Slit(s) => s"${s.shortName} slit"
         case GnirsFpu.Spectroscopy.Ifu(i)  => i.shortName
       s"GNIRS Spec ${camera.shortName} ${grating.longName} @ $wavelengthSummary$prismSummary $fpuSummary"
-    case GhostIfu(resolutionMode, _, _, _)                                               =>
+    case GhostIfu(resolutionMode, _, _, _)                                                   =>
       s"GHOST IFU ${resolutionMode.shortName}"
-    case ScorpioLongSlit(fpu = fpu)                                                      =>
+    case ScorpioLongSlit(fpu = fpu)                                                          =>
       s"SCORPIO Longslit ${fpu.shortName}"
-    case _: ScorpioImaging                                                               =>
+    case _: ScorpioImaging                                                                   =>
       "SCORPIO Imaging"
-    case Visitor(VisitorObservingModeType.VisitorNorth, _, _, _, Some(name), _)          =>
+    case Visitor(VisitorObservingModeType.VisitorNorth, _, _, _, Some(name), _)              =>
       s"Gemini North Visitor: ${name.value}"
-    case Visitor(VisitorObservingModeType.VisitorSouth, _, _, _, Some(name), _)          =>
+    case Visitor(VisitorObservingModeType.VisitorSouth, _, _, _, Some(name), _)              =>
       s"Gemini South Visitor: ${name.value}"
-    case Visitor(mode, _, _, _, _, _)                                                    =>
+    case Visitor(mode, _, _, _, _, _)                                                        =>
       mode.shortName
-    case KeckExchange(keckInstrument)                                                    =>
+    case KeckExchange(keckInstrument)                                                        =>
       s"Keck Exchange: ${keckInstrument.longName}"
-    case SubaruExchange(subaruInstrument)                                                =>
+    case SubaruExchange(subaruInstrument)                                                    =>
       s"Subaru Exchange: ${subaruInstrument.longName}"
-    case DaytimeCalibration(instrument)                                                  =>
+    case DaytimeCalibration(instrument)                                                      =>
       s"${instrument.shortName}"
 
   object GmosNorthImaging:
