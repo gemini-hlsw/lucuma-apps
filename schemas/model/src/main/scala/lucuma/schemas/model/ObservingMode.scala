@@ -63,6 +63,7 @@ sealed abstract class ObservingMode(val instrument: Option[Instrument])
   def isNodAndShuffle: Boolean = this match
     case ObservingMode.GmosNorthLongSlit(nodAndShuffle = option) => option.isDefined
     case ObservingMode.GmosSouthLongSlit(nodAndShuffle = option) => option.isDefined
+    case ObservingMode.GmosSouthIfu(nodAndShuffle = option)      => option.isDefined
     case _                                                       => false
 
   def obsModeType: ObservingModeType = this match
@@ -1101,6 +1102,7 @@ object ObservingMode:
     defaultTelescopeConfigs:   NonEmptyList[TelescopeConfigSpec],
     explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfigSpec]],
     exposureTimeMode:          ExposureTimeMode,
+    nodAndShuffle:             Option[GmosNodAndShuffleOption],
     acquisition:               GmosSouthIfu.Acquisition
   ) extends ObservingMode(Instrument.GmosSouth.some) derives Eq:
     val ifuAnalysis: GmosIfuAnalysis                        =
@@ -1136,6 +1138,7 @@ object ObservingMode:
         explicitRoi.exists(_ =!= defaultRoi) ||
         explicitWavelengthDithers.exists(_ =!= defaultWavelengthDithers) ||
         telescopeConfigPresets.isCustomized(explicitTelescopeConfigs, defaultTelescopeConfigs) ||
+        nodAndShuffle.exists(_.isCustomized(GmosNodAndShufflePreset.ForIfu)) ||
         acquisition.isCustomized
 
     def revertCustomizations: GmosSouthIfu =
@@ -1152,6 +1155,7 @@ object ObservingMode:
         explicitRoi = None,
         explicitWavelengthDithers = None,
         explicitTelescopeConfigs = None,
+        nodAndShuffle = nodAndShuffle.map(_.revertCustomizations(GmosNodAndShufflePreset.ForIfu)),
         acquisition = acquisition.revertCustomizations
       )
       // A preset is a choice, not a customization, so it survives the revert as long as it is
@@ -1240,6 +1244,8 @@ object ObservingMode:
       Focus[GmosSouthIfu](_.explicitTelescopeConfigs)
     val exposureTimeMode: Lens[GmosSouthIfu, ExposureTimeMode]                                  =
       Focus[GmosSouthIfu](_.exposureTimeMode)
+    val nodAndShuffle: Lens[GmosSouthIfu, Option[GmosNodAndShuffleOption]]                      =
+      Focus[GmosSouthIfu](_.nodAndShuffle)
     val acquisition: Lens[GmosSouthIfu, GmosSouthIfu.Acquisition]                               =
       Focus[GmosSouthIfu](_.acquisition)
 

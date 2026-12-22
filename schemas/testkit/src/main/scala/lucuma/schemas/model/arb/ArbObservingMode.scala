@@ -685,6 +685,7 @@ trait ArbObservingMode {
         defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfigSpec]]
         explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfigSpec]]]
         exposureTimeMode          <- arbitrary[ExposureTimeMode]
+        nodAndShuffle             <- arbitrary[Option[GmosNodAndShuffleOption]]
         acquisition               <- arbitrary[ObservingMode.GmosSouthIfu.Acquisition]
       yield ObservingMode.GmosSouthIfu(
         initialGrating,
@@ -712,6 +713,7 @@ trait ArbObservingMode {
         defaultTelescopeConfigs,
         explicitTelescopeConfigs,
         exposureTimeMode,
+        nodAndShuffle,
         acquisition
       )
     )
