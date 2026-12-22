@@ -99,3 +99,16 @@ class SequenceOffsetsSuite extends munit.FunSuite:
 
     assert(positions(10.refined).isDefined)
     assertEquals(positions(PosInt.MaxValue), none)
+
+  test("a pattern takes one position per step"):
+    val positions = NonEmptyList.of(obj(1, 1), obj(2, 2), obj(3, 3))
+    val pattern   =
+      SkyBracket(TelescopeConfigGenerator.Enumerated(positions).some, 0.refined, none).toPattern
+    assertEquals(
+      SequenceOffsets.fromPattern(pattern, roundUp = false, 2.refined),
+      SequenceOffsets(List(offset(1, 1), offset(2, 2)), Nil).some
+    )
+    assertEquals(
+      SequenceOffsets.fromPattern(pattern, roundUp = false, 4.refined),
+      SequenceOffsets(List(offset(1, 1), offset(2, 2), offset(3, 3)), Nil).some
+    )

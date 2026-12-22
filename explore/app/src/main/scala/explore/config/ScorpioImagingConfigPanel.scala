@@ -14,9 +14,12 @@ import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
 import explore.common.Aligner
 import explore.components.ui.ExploreStyles
+import explore.config.offsets.OffsetsButton
+import explore.config.offsets.SequenceOffsets
 import explore.model.ScorpioBlockTimeline
 import explore.model.enums.WavelengthUnits
 import explore.model.inputCodecs
+import explore.model.reusability.given
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.CalibrationRole
@@ -25,10 +28,12 @@ import lucuma.react.common.ReactFnComponent
 import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
 import lucuma.schemas.ObservationDB.Types.*
+import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.odb.input.*
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
+import lucuma.ui.reusability.given
 import lucuma.ui.syntax.all.given
 
 import scala.util.chaining.*
@@ -44,7 +49,15 @@ final case class ScorpioImagingConfigPanel(
 
 object ScorpioImagingConfigPanel
     extends ReactFnComponent[ScorpioImagingConfigPanel](props =>
-      for editState <- useStateView(ConfigEditState.View)
+      for
+        editState <- useStateView(ConfigEditState.View)
+        // The expansion is too slow to run on each render when there are many steps.
+        offsets   <- useMemo(
+                       (props.observingMode.get.pattern,
+                        props.observingMode.get.roundUp,
+                        props.observingMode.get.stepCount
+                       )
+                     )(SequenceOffsets.fromPattern(_, _, _))
       yield
         val readonly: Boolean = !props.permissions.isFullEdit
 
@@ -68,21 +81,13 @@ object ScorpioImagingConfigPanel
           )
           .view(_.toInput.assign)
 
-        // Offsets, sky count and sky offsets go together so the sky offsets follow the count.
-        val offsetsView: View[ObservingMode.ScorpioImaging] = props.observingMode
-          .viewMod(m =>
-            _.copy(
-              offsets = m.offsets.map(_.toInput).orUnassign,
-              skyCount = m.skyCount.assign,
-              skyOffsets = m.skyOffsets.map(_.toInput).orUnassign
-            )
-          )
-          .withModPatch(
-            ImagingOffsetsEditor.skyOffsetModifier(
-              ObservingMode.ScorpioImaging.skyCount,
-              ObservingMode.ScorpioImaging.skyOffsets
-            )
-          )
+        val patternView: View[ImagingPattern] = props.observingMode
+          .zoom(ObservingMode.ScorpioImaging.pattern, ScorpioImagingInput.pattern.modify)
+          .view(_.toInput.assign)
+
+        val roundUpView: View[Boolean] = props.observingMode
+          .zoom(ObservingMode.ScorpioImaging.roundUp, ScorpioImagingInput.roundUp.modify)
+          .view(_.assign)
 
         React.Fragment(
           <.div(ExploreStyles.ScorpioUpperGrid)(
@@ -106,12 +111,15 @@ object ScorpioImagingConfigPanel
               )
             ),
             <.div(LucumaPrimeStyles.FormColumnCompact)(
-              ImagingOffsetsEditor(
-                offsets = offsetsView.zoom(ObservingMode.ScorpioImaging.offsets),
-                skyCount = offsetsView.zoom(ObservingMode.ScorpioImaging.skyCount),
-                skyOffsets = offsetsView.zoom(ObservingMode.ScorpioImaging.skyOffsets),
+              ImagingPatternEditor(
+                pattern = patternView,
+                roundUp = roundUpView,
                 exposuresPerOffset = none,
-                readonly = readonly
+                readonly = readonly,
+                // A click on the label would otherwise reach the button.
+                labelExtra = <.span(^.onClick ==> (_.preventDefaultCB))(
+                  OffsetsButton(offsets.value, none)
+                )
               )
             )
           ),

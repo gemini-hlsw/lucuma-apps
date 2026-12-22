@@ -509,9 +509,16 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             r $ExposureTimeModeSubquery
             i $ExposureTimeModeSubquery
             z $ExposureTimeModeSubquery
-            offsets $TelescopeConfigGeneratorSubquery
-            skyCount
-            skyOffsets $TelescopeConfigGeneratorSubquery
+            pattern {
+              generators $TelescopeConfigGeneratorSubquery
+              segments {
+                generator
+                purpose
+                count
+                guiding
+              }
+            }
+            roundUp
           }
           visitor @include(if: $$includeVisitor) {
             mode

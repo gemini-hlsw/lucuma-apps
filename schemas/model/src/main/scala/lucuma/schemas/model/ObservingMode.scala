@@ -8,7 +8,6 @@ import cats.data.NonEmptyList
 import cats.derived.*
 import cats.syntax.all.*
 import eu.timepit.refined.cats.given
-import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import eu.timepit.refined.types.string.NonEmptyString
 import io.circe.Decoder
@@ -1774,36 +1773,33 @@ object ObservingMode:
       )
 
   case class ScorpioImaging(
-    stepCount:  PosInt,
-    g:          ExposureTimeMode,
-    r:          ExposureTimeMode,
-    i:          ExposureTimeMode,
-    z:          ExposureTimeMode,
-    offsets:    Option[TelescopeConfigGenerator],
-    skyCount:   NonNegInt,
-    skyOffsets: Option[TelescopeConfigGenerator]
+    stepCount: PosInt,
+    g:         ExposureTimeMode,
+    r:         ExposureTimeMode,
+    i:         ExposureTimeMode,
+    z:         ExposureTimeMode,
+    pattern:   ImagingPattern,
+    roundUp:   Boolean
   ) extends ObservingMode(Instrument.Scorpio.some) derives Eq:
     def isCustomized: Boolean = false
 
   object ScorpioImaging:
     given Decoder[ScorpioImaging] = deriveDecoder
 
-    val stepCount: Lens[ScorpioImaging, PosInt]                            =
+    val stepCount: Lens[ScorpioImaging, PosInt]       =
       Focus[ScorpioImaging](_.stepCount)
-    val g: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.g)
-    val r: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.r)
-    val i: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.i)
-    val z: Lens[ScorpioImaging, ExposureTimeMode]                          = Focus[ScorpioImaging](_.z)
-    val gr: Lens[ScorpioImaging, ExposureTimeMode]                         =
+    val g: Lens[ScorpioImaging, ExposureTimeMode]     = Focus[ScorpioImaging](_.g)
+    val r: Lens[ScorpioImaging, ExposureTimeMode]     = Focus[ScorpioImaging](_.r)
+    val i: Lens[ScorpioImaging, ExposureTimeMode]     = Focus[ScorpioImaging](_.i)
+    val z: Lens[ScorpioImaging, ExposureTimeMode]     = Focus[ScorpioImaging](_.z)
+    val gr: Lens[ScorpioImaging, ExposureTimeMode]    =
       Lens[ScorpioImaging, ExposureTimeMode](_.g)(etm => _.copy(g = etm, r = etm))
-    val iz: Lens[ScorpioImaging, ExposureTimeMode]                         =
+    val iz: Lens[ScorpioImaging, ExposureTimeMode]    =
       Lens[ScorpioImaging, ExposureTimeMode](_.i)(etm => _.copy(i = etm, z = etm))
-    val offsets: Lens[ScorpioImaging, Option[TelescopeConfigGenerator]]    =
-      Focus[ScorpioImaging](_.offsets)
-    val skyCount: Lens[ScorpioImaging, NonNegInt]                          =
-      Focus[ScorpioImaging](_.skyCount)
-    val skyOffsets: Lens[ScorpioImaging, Option[TelescopeConfigGenerator]] =
-      Focus[ScorpioImaging](_.skyOffsets)
+    val pattern: Lens[ScorpioImaging, ImagingPattern] =
+      Focus[ScorpioImaging](_.pattern)
+    val roundUp: Lens[ScorpioImaging, Boolean]        =
+      Focus[ScorpioImaging](_.roundUp)
 
   object ScorpioLongSlit:
     given Decoder[ScorpioLongSlit] = deriveDecoder

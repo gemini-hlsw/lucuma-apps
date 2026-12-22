@@ -63,6 +63,32 @@ object SequenceOffsets:
       case _                                  => BigInt(0)
     stops.max(generated)
 
+  private def toPattern(p: ImagingPattern): Option[Pattern] =
+    Pattern.from(p.generators.map(patternGenerator), p.segments.toList).toOption
+
+  private def expand(
+    pattern: Pattern,
+    order:   Expansion.FilterOrder,
+    filters: NonEmptyList[(Int, PosInt)],
+    epo:     PosInt,
+    roundUp: Boolean
+  ): Option[SequenceOffsets] =
+    val in = Expansion.Input(pattern, order, filters, epo, roundUp)
+    Option.when(positionBound(in) <= MaxPositions):
+      fromTelescopeConfigs(Expansion.expand(in).map(_.telescopeConfig))
+
+  /**
+   * The positions of a mode that takes one offset per step, such as Scorpio imaging. `None` when
+   * there may be more than [[MaxPositions]].
+   */
+  def fromPattern(
+    pattern: ImagingPattern,
+    roundUp: Boolean,
+    steps:   PosInt
+  ): Option[SequenceOffsets] =
+    toPattern(pattern).fold(Empty.some):
+      expand(_, Expansion.FilterOrder.Grouped, NonEmptyList.one(0 -> steps), 1.refined, roundUp)
+
   /**
    * The positions the variant visits, computed as the ODB does. `None` when there may be more than
    * [[MaxPositions]], as computing them could hang the browser.
@@ -74,14 +100,11 @@ object SequenceOffsets:
     variant:   ImagingVariant,
     exposures: NonEmptyList[Option[PosInt]]
   ): Option[SequenceOffsets] =
-    def pattern(p: ImagingPattern): Option[Pattern] =
-      Pattern.from(p.generators.map(patternGenerator), p.segments.toList).toOption
-
     val input: Option[(Pattern, Expansion.FilterOrder, PosInt, Boolean)] = variant match
       case ImagingVariant.Grouped(_, p, roundUp, epo)     =>
-        pattern(p).map((_, Expansion.FilterOrder.Grouped, epo, roundUp))
+        toPattern(p).map((_, Expansion.FilterOrder.Grouped, epo, roundUp))
       case ImagingVariant.Interleaved(p, roundUp, epo)    =>
-        pattern(p).map((_, Expansion.FilterOrder.Interleaved, epo, roundUp))
+        toPattern(p).map((_, Expansion.FilterOrder.Interleaved, epo, roundUp))
       case ImagingVariant.PreImaging(o1, o2, o3, o4, epo) =>
         val positions = NonEmptyList
           .of(o1, o2, o3, o4)
@@ -95,10 +118,12 @@ object SequenceOffsets:
           .map((_, Expansion.FilterOrder.Grouped, epo, false))
 
     input.fold(Empty.some): (p, order, epo, roundUp) =>
-      val filters = exposures.zipWithIndex.map((n, i) => (i, n.getOrElse(NominalExposures)))
-      val in      = Expansion.Input(p, order, filters, epo, roundUp)
-      Option.when(positionBound(in) <= MaxPositions):
-        fromTelescopeConfigs(Expansion.expand(in).map(_.telescopeConfig))
+      expand(p,
+             order,
+             exposures.zipWithIndex.map((n, i) => (i, n.getOrElse(NominalExposures))),
+             epo,
+             roundUp
+      )
 
   def fromTelescopeConfigs(configs: List[TelescopeConfig]): SequenceOffsets =
     val (sky, science) = configs.partition(_.purpose === OffsetPurpose.Sky)
