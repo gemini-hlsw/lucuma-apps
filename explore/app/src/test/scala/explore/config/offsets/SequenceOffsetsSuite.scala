@@ -1,0 +1,101 @@
+// Copyright (c) 2016-2026 Association of Universities for Research in Astronomy, Inc. (AURA)
+// For license information see LICENSE or https://opensource.org/licenses/BSD-3-Clause
+
+package explore.config.offsets
+
+import cats.data.NonEmptyList
+import cats.syntax.all.*
+import eu.timepit.refined.numeric.Positive
+import eu.timepit.refined.types.numeric.NonNegInt
+import eu.timepit.refined.types.numeric.PosInt
+import lucuma.core.enums.OffsetPurpose
+import lucuma.core.enums.StepGuideState
+import lucuma.core.geom.OffsetGenerator
+import lucuma.core.math.Angle
+import lucuma.core.math.Offset
+import lucuma.core.math.syntax.int.*
+import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.refined.*
+import lucuma.schemas.model.ImagingPattern.SkyBracket
+import lucuma.schemas.model.ImagingVariant
+import lucuma.schemas.model.TelescopeConfigGenerator
+
+class SequenceOffsetsSuite extends munit.FunSuite:
+  private def offset(p: Int, q: Int): Offset = Offset(p.arcsec.p, q.arcsec.q)
+
+  private def obj(p: Int, q: Int): TelescopeConfig =
+    TelescopeConfig(offset(p, q), StepGuideState.Enabled, OffsetPurpose.Object)
+
+  private def sky(p: Int, q: Int): TelescopeConfig =
+    TelescopeConfig(offset(p, q), StepGuideState.Disabled, OffsetPurpose.Sky)
+
+  test("science and sky are split, each position once, in visiting order"):
+    val configs =
+      List(sky(60, 0), obj(1, 1), obj(1, 1), obj(2, 2), sky(60, 0), sky(70, 0), obj(1, 1))
+    assertEquals(
+      SequenceOffsets.fromTelescopeConfigs(configs),
+      SequenceOffsets(
+        science = List(offset(1, 1), offset(2, 2)),
+        sky = List(offset(60, 0), offset(70, 0))
+      )
+    )
+
+  test("a sequence at the base position has no offsets"):
+    assert(!SequenceOffsets.fromTelescopeConfigs(List(obj(0, 0), obj(0, 0))).hasOffsets)
+    assert(SequenceOffsets.fromTelescopeConfigs(List(obj(0, 0), sky(60, 0))).hasOffsets)
+
+  test("pre-imaging visits its four offsets, with no sky"):
+    val offsets = List(offset(0, 0), offset(5, 0), offset(5, 5), offset(0, 5))
+    val variant =
+      ImagingVariant.PreImaging(offsets(0), offsets(1), offsets(2), offsets(3), 1.refined)
+    assertEquals(
+      SequenceOffsets.fromVariant(variant, NonEmptyList.of(none)),
+      SequenceOffsets(offsets, Nil).some
+    )
+
+  test("a sky bracket variant visits its object and sky positions"):
+    val generator = (c: TelescopeConfig) =>
+      TelescopeConfigGenerator.Enumerated(NonEmptyList.of(c, c.copy(offset = offset(9, 9)))).some
+    val variant   = ImagingVariant.Interleaved(
+      SkyBracket(generator(obj(1, 1)), 1.refined, generator(sky(60, 0))).toPattern,
+      roundUp = false,
+      exposuresPerOffset = 1.refined
+    )
+    assertEquals(
+      SequenceOffsets.fromVariant(variant, NonEmptyList.of(2.refined[Positive].some, none)),
+      SequenceOffsets(List(offset(1, 1), offset(9, 9)), List(offset(60, 0))).some
+    )
+
+  test("a sequence over the limit is not computed"):
+    def interleaved(skyCount: NonNegInt): ImagingVariant                           =
+      val sky60 = TelescopeConfigGenerator.Enumerated(NonEmptyList.of(sky(60, 0))).some
+      ImagingVariant.Interleaved(
+        SkyBracket(none, skyCount, sky60).toPattern,
+        roundUp = false,
+        exposuresPerOffset = 1.refined
+      )
+    def positions(skyCount: NonNegInt, exposures: PosInt): Option[SequenceOffsets] =
+      SequenceOffsets.fromVariant(interleaved(skyCount), NonEmptyList.of(exposures.some))
+
+    // 400 exposures, each with 12 sky positions before and after: 10000 positions.
+    assert(positions(12.refined, 400.refined).isDefined)
+    assertEquals(positions(12.refined, 401.refined), none)
+    assertEquals(positions(NonNegInt.MaxValue, PosInt.MaxValue), none)
+
+  test("a generator with a fixed count over the limit is not computed"):
+    def positions(count: PosInt): Option[SequenceOffsets] =
+      val random  = TelescopeConfigGenerator
+        .FromOffsetGenerator(OffsetGenerator.Random(Angle.fromDoubleArcseconds(10)),
+                             1L.some,
+                             count.some
+        )
+        .some
+      val variant = ImagingVariant.Interleaved(
+        SkyBracket(random, 0.refined, none).toPattern,
+        roundUp = false,
+        exposuresPerOffset = 1.refined
+      )
+      SequenceOffsets.fromVariant(variant, NonEmptyList.of(1.refined[Positive].some))
+
+    assert(positions(10.refined).isDefined)
+    assertEquals(positions(PosInt.MaxValue), none)

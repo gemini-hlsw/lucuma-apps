@@ -106,7 +106,12 @@ object Flamingos2ImagingConfigPanel
                 )
             ),
             <.div(LucumaPrimeStyles.FormColumnCompact)(
-              ImagingVariantEditor(variantView, props.readonly, preImagingCheckbox = true)
+              ImagingVariantEditor(
+                variantView,
+                filtersView.get.map(_.exposureTimeMode),
+                props.readonly,
+                preImagingCheckbox = true
+              )
             ).when(props.calibrationRole.needsOffsets)
           ),
           <.div(ExploreStyles.ImagingLowerGrid)(

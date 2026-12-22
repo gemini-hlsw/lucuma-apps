@@ -163,7 +163,12 @@ object GmosImagingConfigPanel {
             MosPreImagingCheckbox(variantView, props.readonly),
             <.div(ExploreStyles.ImagingUpperGrid)(
               <.div(LucumaPrimeStyles.FormColumnCompact)(
-                ImagingVariantEditor(variantView, props.readonly, preImagingCheckbox = true)
+                ImagingVariantEditor(
+                  variantView,
+                  filtersView.get.map(filtersEtmLens.get),
+                  props.readonly,
+                  preImagingCheckbox = true
+                )
               ),
               <.div(LucumaPrimeStyles.FormColumnCompact)(
                 CustomizableEnumSelectOptional(
