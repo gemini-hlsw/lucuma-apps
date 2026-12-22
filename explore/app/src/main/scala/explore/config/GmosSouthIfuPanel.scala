@@ -5,6 +5,7 @@ package explore.config
 
 import cats.data.NonEmptyList
 import cats.effect.IO
+import cats.syntax.all.*
 import clue.data.syntax.*
 import crystal.react.View
 import explore.common.Aligner
@@ -28,6 +29,7 @@ import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
 import lucuma.schemas.ObservationDB.Types.*
 import lucuma.schemas.model.CentralWavelength
+import lucuma.schemas.model.GmosNodAndShuffleOption
 import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.odb.input.*
 import lucuma.ui.optics.*
@@ -45,7 +47,7 @@ case class GmosSouthIfuPanel(
   units:           WavelengthUnits,
   isStaff:         Boolean
 ) extends ReactFnProps[GmosSouthIfuPanel](GmosSouthIfuPanel.component)
-    with GmosSpectroscopyPanelProps[GmosSouthGrating, GmosSouthFilter, GmosSouthIfuFpu]:
+    with GmosNodAndShufflePanelProps[GmosSouthGrating, GmosSouthFilter, GmosSouthIfuFpu]:
 
   private val Mode = ObservingMode.GmosSouthIfu
 
@@ -74,11 +76,22 @@ case class GmosSouthIfuPanel(
        .getOrElse(Mode.defaultAmpGain.get(observingMode.get))
     )
 
-  // The ODB does not accept the nod & shuffle apertures yet.
+  // Nod & shuffle has IFU units of its own.
   def excludedFpus: Set[GmosSouthIfuFpu] =
-    Enumerated[GmosSouthIfuFpu].all.filter(_.isNodAndShuffle).toSet
-  def fpuLabel: String                   = "IFU"
-  def fpuHelpId: Option[Help.Id]         = Some("configuration/gmos/ifu.md".refined)
+    Enumerated[GmosSouthIfuFpu].all.filter(_.isNodAndShuffle =!= nodAndShuffle.isDefined).toSet
+
+  def nodAndShuffle: Option[Aligner[GmosNodAndShuffleOption, GmosNodAndShuffleConfigInput]] =
+    val option: Aligner[Option[GmosNodAndShuffleOption], GmosNodAndShuffleConfigInput] =
+      observingMode.zoom(
+        Mode.nodAndShuffle,
+        forceAssign(GmosSouthIfuInput.nodAndShuffle.modify)(GmosNodAndShuffleConfigInput())
+      )
+    option.toOption
+
+  override def nodAndShufflePresets: NonEmptyList[GmosNodAndShufflePreset] =
+    GmosNodAndShufflePreset.ForIfu
+  def fpuLabel: String                                                     = "IFU"
+  def fpuHelpId: Option[Help.Id]                                           = Some("configuration/gmos/ifu.md".refined)
 
   def revertCustomizations: Callback = observingMode.view(_.toInput).mod(_.revertCustomizations)
 
@@ -132,10 +145,27 @@ case class GmosSouthIfuPanel(
       .zoom(Mode.explicitWavelengthDithers, GmosSouthIfuInput.explicitWavelengthDithers.modify)
       .view(_.map(_.map(_.toInput).toList).orUnassign)
 
-  def exposureTimeModeView: View[ExposureTimeMode] =
+  def exposureAndNodAndShuffle: View[(ExposureTimeMode, Option[GmosNodAndShuffleOption])] =
     observingMode
-      .zoom(Mode.exposureTimeMode, GmosSouthIfuInput.exposureTimeMode.modify)
-      .view(_.toInput.assign)
+      .zoom(
+        mode => (mode.exposureTimeMode, mode.nodAndShuffle),
+        edit =>
+          mode =>
+            val (exposureTimeMode: ExposureTimeMode, option: Option[GmosNodAndShuffleOption]) =
+              edit((mode.exposureTimeMode, mode.nodAndShuffle))
+            mode.copy(exposureTimeMode = exposureTimeMode, nodAndShuffle = option)
+        ,
+        (edit: GmosSouthIfuInput => GmosSouthIfuInput) => edit
+      )
+      .viewMod: (exposureTimeMode, option) =>
+        GmosSouthIfuInput.exposureTimeMode
+          .replace(exposureTimeMode.toInput.assign)
+          .andThen:
+            // Only a time and count mode changes the option, so only then is it sent.
+            option
+              .filter(_ => GmosNodAndShuffleOption.StepTime.getOption(exposureTimeMode).isDefined)
+              .fold(identity[GmosSouthIfuInput]): nodAndShuffle =>
+                GmosSouthIfuInput.nodAndShuffle.replace(nodAndShuffle.toInput.assign)
 
   // The IFU has its own sky bundle 60" away, so it does not nod: the positions are a plain list.
   // The presets depend on the FPU (one slit vs two slits).

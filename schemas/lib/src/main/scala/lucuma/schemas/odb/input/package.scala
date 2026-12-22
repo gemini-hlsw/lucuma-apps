@@ -678,6 +678,7 @@ extension (o: ObservingMode.GmosSouthIfu)
     explicitRoi = o.explicitRoi.orUnassign,
     explicitWavelengthDithers = o.explicitWavelengthDithers.map(_.toList.map(_.toInput)).orUnassign,
     explicitTelescopeConfigs = o.explicitTelescopeConfigs.map(_.toList.map(_.toInput)).orUnassign,
+    nodAndShuffle = o.nodAndShuffle.map(_.toInput).orUnassign,
     acquisition = o.acquisition.toInput.assign
   )
 

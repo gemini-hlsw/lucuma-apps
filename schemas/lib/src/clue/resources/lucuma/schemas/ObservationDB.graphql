@@ -2870,6 +2870,12 @@ input GmosSouthIfuInput {
   """
   explicitTelescopeConfigs: [TelescopeConfigInput!]
 
+  """
+  The nod & shuffle option.  It is turned off by assigning a null value, or
+  ignored by skipping it altogether.
+  """
+  nodAndShuffle: GmosNodAndShuffleConfigInput
+
   """Parameters that override acquisition defaults."""
   acquisition: GmosSouthIfuAcquisitionInput
 }
@@ -13026,6 +13032,9 @@ type GmosSouthIfu {
   """
   initialCentralWavelength: Wavelength!
 
+  """The nod & shuffle option, null when the mode does not nod and shuffle."""
+  nodAndShuffle: GmosNodAndShuffleConfig
+
   """Parameters that override acquisition defaults."""
   acquisition: GmosSouthIfuAcquisition!
 }
@@ -19751,6 +19760,9 @@ enum CalibrationRole {
 
   """CalibrationRole DaytimeMaskImage"""
   DAYTIME_MASK_IMAGE
+
+  """CalibrationRole DaytimeDark"""
+  DAYTIME_DARK
 }
 
 """Target description"""
@@ -19976,7 +19988,8 @@ type TargetEnvironment {
   The default guide probe for the observing mode and asterism track type. Null
   when the observation has no observing mode or targets, when the mode does not
   support guiding, or when the observation is a day calibration (twilights
-  included), which is not guided.
+  included), which is not guided.  GMOS nod & shuffle guides with the GMOS
+  OIWFS only, so it has no default for a nonsidereal target.
   """
   defaultGuideProbe: GuideProbe
 

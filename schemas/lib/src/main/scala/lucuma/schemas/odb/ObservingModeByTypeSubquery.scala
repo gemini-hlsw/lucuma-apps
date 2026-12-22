@@ -214,6 +214,7 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
             defaultTelescopeConfigs $TelescopeConfigSpecSubquery
             explicitTelescopeConfigs $TelescopeConfigSpecSubquery
             exposureTimeMode $ExposureTimeModeSubquery
+            nodAndShuffle $GmosNodAndShuffleConfigSubquery
             acquisition {
               defaultFilter
               explicitFilter
