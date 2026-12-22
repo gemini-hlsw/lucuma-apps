@@ -4,10 +4,16 @@
 package explore.model
 
 import cats.Order.given
+import cats.data.NonEmptyList
+import cats.data.NonEmptySet
 import cats.syntax.all.*
 import crystal.Pot
+import eu.timepit.refined.types.numeric.NonNegInt
+import eu.timepit.refined.types.numeric.NonNegShort
+import eu.timepit.refined.types.numeric.PosInt
 import explore.model.arb.ArbExecution.given
 import explore.model.arb.ArbObservation.given
+import explore.model.enums.GroupWarning
 import explore.model.syntax.all.*
 import lucuma.core.enums.CalibrationRole
 import lucuma.core.enums.ObservationWorkflowState
@@ -17,7 +23,11 @@ import lucuma.core.enums.TooActivation
 import lucuma.core.model.ObservationWorkflow
 import lucuma.core.model.Target
 import lucuma.core.model.arb.ArbObservationWorkflow.given
+import lucuma.core.model.group.GroupConstraintViolation
+import lucuma.core.model.group.GroupConstraints
+import lucuma.core.model.group.GroupProgress
 import lucuma.core.util.CalculatedValue
+import lucuma.core.util.CalculationState
 import lucuma.core.util.arb.ArbCalculatedValue.given
 import lucuma.core.util.arb.ArbEnumerated.given
 import lucuma.core.util.arb.ArbGid.given
@@ -249,3 +259,43 @@ class ProgramSummariesSuite extends ScalaCheckSuite:
       assertEquals(science.displayDisposition(Set(twid.id)), TargetDisposition.Calibration)
       assertEquals(science.displayDisposition(Set.empty), TargetDisposition.Science)
       assertEquals(blind.displayDisposition(Set(twid.id)), TargetDisposition.BlindOffset)
+
+  private def groupWith(id: Long, progress: GroupProgress, system: Boolean = false): Group =
+    Group(
+      Group.Id.fromLong(id).get,
+      none,
+      GroupConstraints.Default,
+      system,
+      Nil,
+      none,
+      NonNegShort.unsafeFrom(0),
+      none,
+      CalculatedValue(CalculationState.Ready, progress.some).some,
+      none,
+      Nil
+    )
+
+  private val unschedulable: GroupProgress =
+    GroupProgress.Unschedulable(
+      NonNegInt.unsafeFrom(0),
+      PosInt.unsafeFrom(2),
+      NonEmptyList.one(GroupConstraintViolation.Unwaivable.InsufficientElements)
+    )
+
+  private def withGroups(gs: Group*): ProgramSummaries =
+    emptyPS.copy(groups = SortedMap.from(gs.map(g => g.id -> g)))
+
+  test("overviewGroupWarnings: an unschedulable group is listed only in the overview"):
+    val group = groupWith(1, unschedulable)
+    val ps    = withGroups(group)
+    assertEquals(
+      ps.overviewGroupWarnings,
+      Map(group.id -> NonEmptySet.one[GroupWarning](GroupWarning.Unschedulable))
+    )
+    assertEquals(ps.groupWarnings, Map.empty)
+
+  test("overviewGroupWarnings: groups that can complete, and system groups, aren't listed"):
+    val ongoing =
+      groupWith(1, GroupProgress.Ongoing(NonNegInt.unsafeFrom(1), PosInt.unsafeFrom(2), none))
+    val system  = groupWith(2, unschedulable, system = true)
+    assertEquals(withGroups(ongoing, system).overviewGroupWarnings, Map.empty)

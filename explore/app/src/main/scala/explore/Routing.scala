@@ -76,7 +76,7 @@ object Routing:
                     programSummaries.model.get.targets,
                     programSummaries.model.get.targetObservations,
                     programSummaries.model.get.groups,
-                    programSummaries.model.get.groupWarnings,
+                    programSummaries.model.get.overviewGroupWarnings,
                     detailsUndoSetter,
                     userPrefs.zoom(UserPreferences.globalPreferences),
                     userPrefs.get.overviewTabLayout,
