@@ -10,8 +10,8 @@ import lucuma.core.model.Attribution
 import lucuma.core.model.group.GroupConstraintWaiver
 import lucuma.core.model.group.GroupProgress
 import lucuma.core.util.Timestamp
+import lucuma.core.util.time.format.formatTimestamp
 
-import GroupProgressDisplay.formatTimestamp
 import GroupProgressDisplay.isAcknowledgement
 
 /**

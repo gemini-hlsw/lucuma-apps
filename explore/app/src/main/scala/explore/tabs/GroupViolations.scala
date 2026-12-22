@@ -18,6 +18,7 @@ import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupConstraintViolation.Waivable
+import lucuma.core.model.group.GroupViolationView
 import lucuma.react.common.*
 import lucuma.react.primereact.Button
 import lucuma.react.primereact.Dialog
@@ -49,7 +50,7 @@ object GroupViolations:
 
   private case class Row(
     list:        Props,
-    view:        ViolationView,
+    view:        GroupViolationView,
     acknowledge: Boolean,
     onWaive:     Waivable => Callback
   ) extends ReactFnProps(Row.component)
@@ -91,7 +92,7 @@ object GroupViolations:
   /** The Waive dialog, in its acknowledge form for a permitted miss. */
   private case class WaiveDialog(
     list:        Props,
-    view:        ViolationView,
+    view:        GroupViolationView,
     waivable:    Waivable,
     acknowledge: Boolean,
     onClose:     Callback
@@ -179,7 +180,7 @@ object GroupViolations:
         )
 
   private val component = ScalaFnComponent[Props]: props =>
-    for waiving <- useStateView(none[(ViolationView, Waivable, Boolean)])
+    for waiving <- useStateView(none[(GroupViolationView, Waivable, Boolean)])
     yield
       def rows(
         violations:  List[GroupConstraintViolation],

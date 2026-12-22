@@ -10,14 +10,10 @@ import eu.timepit.refined.types.numeric.NonNegShort
 import eu.timepit.refined.types.numeric.PosInt
 import explore.model.GroupProgressDisplay.*
 import explore.model.arb.ArbObservation.given
-import explore.model.display.given
 import lucuma.core.enums.CalibrationRole
-import lucuma.core.enums.GroupStatus
 import lucuma.core.enums.ObservationQaState
 import lucuma.core.enums.ObservationWorkflowState
-import lucuma.core.enums.Site
 import lucuma.core.model.Attribution
-import lucuma.core.model.ObservingNight
 import lucuma.core.model.User
 import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupConstraintWaiver
@@ -25,7 +21,6 @@ import lucuma.core.model.group.GroupConstraints
 import lucuma.core.model.group.GroupProgress
 import lucuma.core.model.group.GroupStanding
 import lucuma.core.model.group.GroupWindow
-import lucuma.core.syntax.display.*
 import lucuma.core.util.CalculatedValue
 import lucuma.core.util.CalculationState
 import lucuma.core.util.Timestamp
@@ -34,7 +29,6 @@ import org.scalacheck.Arbitrary.arbitrary
 
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 
 class GroupProgressDisplaySuite extends munit.FunSuite:
 
@@ -68,29 +62,6 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
     GroupProgress.Complete(ThreeDone,
                            Three,
                            waived = List(minimumIntervalWaiver, maximumIntervalWaiver, orderWaiver)
-    )
-
-  private def night(site: Site, end: String): ObservingNight =
-    ObservingNight.fromSiteAndLocalDate(site, LocalDate.parse(end))
-
-  test("a night shows its site and both dates"):
-    assertEquals(formatNight(night(Site.GN, "2026-11-21")), "Gemini North, night of 2026 Nov 20–21")
-    assertEquals(formatNight(night(Site.GS, "2026-03-05")), "Gemini South, night of 2026 Mar 4–5")
-
-  test("a night across two months names both months"):
-    assertEquals(formatNight(night(Site.GS, "2026-12-01")),
-                 "Gemini South, night of 2026 Nov 30–Dec 1"
-    )
-
-  test("a night across two years names both years"):
-    assertEquals(formatNight(night(Site.GN, "2027-01-01")),
-                 "Gemini North, night of 2026 Dec 31–2027 Jan 1"
-    )
-
-  test("the status labels"):
-    assertEquals(
-      GroupStatus.values.toList.map(_.shortName),
-      List("Empty", "Not started", "In progress", "Complete", "Can't complete")
     )
 
   test("an empty group has no count"):
@@ -172,23 +143,6 @@ class GroupProgressDisplaySuite extends munit.FunSuite:
 
   private def interval(start: Timestamp, end: Timestamp): TimestampInterval =
     TimestampInterval.between(start, end)
-
-  test("a duration shows its two largest units"):
-    assertEquals(formatDuration(Duration.ofSeconds(30)), "< 1 min")
-    assertEquals(formatDuration(Duration.ofMinutes(45)), "45 min")
-    assertEquals(formatDuration(Duration.ofHours(5)), "5 h")
-    assertEquals(formatDuration(Duration.ofMinutes(200)), "3 h 20 min")
-    assertEquals(formatDuration(Duration.ofHours(195).plusMinutes(10)), "8 d 3 h")
-
-  test("site time zone abbreviations"):
-    assertEquals(zoneAbbreviation(Site.GN, Instant.parse("2026-07-01T00:00:00Z")), "HST")
-    assertEquals(zoneAbbreviation(Site.GS, Instant.parse("2026-07-01T00:00:00Z")), "CLT")
-    assertEquals(zoneAbbreviation(Site.GS, Instant.parse("2026-01-15T00:00:00Z")), "CLST")
-
-  test("a time shows in UTC and in the site's time"):
-    val t = at("2026-11-22T06:30:00Z")
-    assertEquals(formatTimestamp(t, Site.GN.some), "2026 Nov 22 06:30 UTC (Nov 21 20:30 HST)")
-    assertEquals(formatTimestamp(t, none), "2026 Nov 22 06:30 UTC")
 
   test("a target window that hasn't ended"):
     val window = interval(hours(2), hours(5))

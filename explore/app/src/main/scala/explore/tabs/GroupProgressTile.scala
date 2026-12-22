@@ -28,6 +28,8 @@ import lucuma.core.model.group.GroupConstraintViolation
 import lucuma.core.model.group.GroupProgress
 import lucuma.core.util.CalculatedValue
 import lucuma.core.util.Timestamp
+import lucuma.core.util.time.format.formatDuration
+import lucuma.core.util.time.format.formatTimestamp
 import lucuma.react.common.*
 import lucuma.react.floatingui.syntax.*
 import lucuma.react.primereact.ProgressBar
@@ -144,9 +146,7 @@ object GroupProgressBody:
       yield props.progress.value
         .map: progress =>
           val elements                                 = GroupPanel.Elements(props.programId, props.observations, props.groups)
-          val blocking: List[GroupConstraintViolation] = progress match
-            case p: GroupProgress.Unschedulable => p.violations.toList
-            case _                              => Nil
+          val blocking: List[GroupConstraintViolation] = progress.blockingViolations
           val violations: VdomNode                     =
             if blocking.isEmpty && progress.permitted.isEmpty then EmptyVdom
             else
