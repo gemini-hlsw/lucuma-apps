@@ -169,6 +169,7 @@ object reusability:
   given Reusability[ExposureTimeMode]                                  = Reusability.byEq
   given [A]: Reusability[Offset.Component[A]]                          = Reusability.byEq
   given Reusability[ImagingVariant]                                    = Reusability.byEq
+  given Reusability[ImagingPattern]                                    = Reusability.byEq
   given Reusability[OffsetGenerator]                                   = Reusability.byEq
 
   given reuseGmosNorthImagingFilter: Reusability[ObservingMode.GmosNorthImaging.ImagingFilter] =

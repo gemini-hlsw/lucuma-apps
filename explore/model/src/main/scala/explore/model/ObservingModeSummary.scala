@@ -867,9 +867,18 @@ object ObservingModeSummary:
   object ScorpioImaging:
     private given Order[ExposureTimeMode] = Order.derived
 
-    // The pattern has no Order, so it is left out, as in GMOS imaging.
+    // The pattern has no Order: its segments stand for it, leaving out the generators.
     given Order[ScorpioImaging] =
-      Order.by(x => (x.stepCount, x.g, x.r, x.i, x.z, x.roundUp))
+      Order.by(x =>
+        (x.stepCount,
+         x.g,
+         x.r,
+         x.i,
+         x.z,
+         x.roundUp,
+         x.pattern.segments.toList.map(s => (s.purpose, s.count))
+        )
+      )
 
   object Visitor:
     given Order[Visitor] =

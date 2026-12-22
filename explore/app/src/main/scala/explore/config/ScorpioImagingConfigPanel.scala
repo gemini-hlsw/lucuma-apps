@@ -19,6 +19,7 @@ import explore.config.offsets.SequenceOffsets
 import explore.model.ScorpioBlockTimeline
 import explore.model.enums.WavelengthUnits
 import explore.model.inputCodecs
+import explore.model.reusability.given
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.CalibrationRole
@@ -32,6 +33,7 @@ import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.odb.input.*
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
+import lucuma.ui.reusability.given
 import lucuma.ui.syntax.all.given
 
 import scala.util.chaining.*
@@ -47,7 +49,15 @@ final case class ScorpioImagingConfigPanel(
 
 object ScorpioImagingConfigPanel
     extends ReactFnComponent[ScorpioImagingConfigPanel](props =>
-      for editState <- useStateView(ConfigEditState.View)
+      for
+        editState <- useStateView(ConfigEditState.View)
+        // The expansion is too slow to run on each render when there are many steps.
+        offsets   <- useMemo(
+                       (props.observingMode.get.pattern,
+                        props.observingMode.get.roundUp,
+                        props.observingMode.get.stepCount
+                       )
+                     )(SequenceOffsets.fromPattern(_, _, _))
       yield
         val readonly: Boolean = !props.permissions.isFullEdit
 
@@ -108,14 +118,7 @@ object ScorpioImagingConfigPanel
                 readonly = readonly,
                 // A click on the label would otherwise reach the button.
                 labelExtra = <.span(^.onClick ==> (_.preventDefaultCB))(
-                  OffsetsButton(
-                    SequenceOffsets.fromPattern(
-                      patternView.get,
-                      roundUpView.get,
-                      stepCountView.get
-                    ),
-                    none
-                  )
+                  OffsetsButton(offsets.value, none)
                 )
               )
             )
