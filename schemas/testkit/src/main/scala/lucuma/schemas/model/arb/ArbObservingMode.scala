@@ -7,7 +7,6 @@ import cats.data.NonEmptyList
 import cats.laws.discipline.arbitrary.*
 import cats.syntax.all.*
 import eu.timepit.refined.scalacheck.all.given
-import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import eu.timepit.refined.types.string.NonEmptyString
 import lucuma.core.enums.*
@@ -58,9 +57,9 @@ import lucuma.schemas.model.CentralWavelength
 import lucuma.schemas.model.DaytimeCalibrationSet
 import lucuma.schemas.model.DaytimeCalibrationSetup
 import lucuma.schemas.model.GmosNodAndShuffleOption
+import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.ObservingMode
-import lucuma.schemas.model.TelescopeConfigGenerator
 import org.scalacheck.Arbitrary
 import org.scalacheck.Arbitrary.arbitrary
 import org.scalacheck.Cogen
@@ -94,7 +93,6 @@ trait ArbObservingMode {
   import ArbExposureTimeMode.given
   import ArbGid.given
   import ArbImagingVariant.given
-  import ArbTelescopeConfigGenerator.given
   import ArbFlamingos2AcquisitionMode.given
   import ArbGnirsAcquisitionMode.given
   import ArbOffset.given
@@ -1545,15 +1543,14 @@ trait ArbObservingMode {
 
   given Arbitrary[ObservingMode.ScorpioImaging] = Arbitrary[ObservingMode.ScorpioImaging](
     for {
-      stepCount  <- arbitrary[PosInt]
-      g          <- arbitrary[ExposureTimeMode]
-      r          <- arbitrary[ExposureTimeMode]
-      i          <- arbitrary[ExposureTimeMode]
-      z          <- arbitrary[ExposureTimeMode]
-      offsets    <- arbitrary[Option[TelescopeConfigGenerator]]
-      skyCount   <- arbitrary[NonNegInt]
-      skyOffsets <- arbitrary[Option[TelescopeConfigGenerator]]
-    } yield ObservingMode.ScorpioImaging(stepCount, g, r, i, z, offsets, skyCount, skyOffsets)
+      stepCount <- arbitrary[PosInt]
+      g         <- arbitrary[ExposureTimeMode]
+      r         <- arbitrary[ExposureTimeMode]
+      i         <- arbitrary[ExposureTimeMode]
+      z         <- arbitrary[ExposureTimeMode]
+      pattern   <- arbitrary[ImagingPattern]
+      roundUp   <- arbitrary[Boolean]
+    } yield ObservingMode.ScorpioImaging(stepCount, g, r, i, z, pattern, roundUp)
   )
 
   given Cogen[ObservingMode.ScorpioImaging] =
@@ -1563,11 +1560,10 @@ trait ArbObservingMode {
        ExposureTimeMode,
        ExposureTimeMode,
        ExposureTimeMode,
-       Option[TelescopeConfigGenerator],
-       NonNegInt,
-       Option[TelescopeConfigGenerator]
+       ImagingPattern,
+       Boolean
       )
-    ].contramap(o => (o.stepCount, o.g, o.r, o.i, o.z, o.offsets, o.skyCount, o.skyOffsets))
+    ].contramap(o => (o.stepCount, o.g, o.r, o.i, o.z, o.pattern, o.roundUp))
 
   given Arbitrary[ObservingMode.Igrins2LongSlit] = Arbitrary[ObservingMode.Igrins2LongSlit](
     for {

@@ -977,9 +977,8 @@ extension (o: ObservingMode.ScorpioImaging)
     r = o.r.toInput.assign,
     i = o.i.toInput.assign,
     z = o.z.toInput.assign,
-    offsets = o.offsets.map(_.toInput).orUnassign,
-    skyCount = o.skyCount.assign,
-    skyOffsets = o.skyOffsets.map(_.toInput).orUnassign
+    pattern = o.pattern.toInput.assign,
+    roundUp = o.roundUp.assign
   )
 
 extension (svc: ObservingMode.Igrins2LongSlit.Svc)

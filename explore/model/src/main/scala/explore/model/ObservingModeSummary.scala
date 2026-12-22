@@ -8,7 +8,6 @@ import cats.derived.*
 import cats.kernel.Order
 import clue.data.syntax.*
 import eu.timepit.refined.cats.*
-import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import eu.timepit.refined.types.string.NonEmptyString
 import lucuma.core.enums.Flamingos2CustomSlitWidth
@@ -73,9 +72,9 @@ import lucuma.schemas.ObservationDB.Types.ScorpioLongSlitInput
 import lucuma.schemas.ObservationDB.Types.VisitorInput
 import lucuma.schemas.model.CentralWavelength
 import lucuma.schemas.model.GmosNodAndShuffleOption
+import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.ObservingMode
-import lucuma.schemas.model.TelescopeConfigGenerator
 import lucuma.schemas.odb.input.*
 import lucuma.ui.display.given
 import monocle.Lens
@@ -210,14 +209,13 @@ enum ObservingModeSummary derives Order:
     repeats: PosInt
   )                                                        extends ObservingModeSummary
   case ScorpioImaging(
-    stepCount:  PosInt,
-    g:          ExposureTimeMode,
-    r:          ExposureTimeMode,
-    i:          ExposureTimeMode,
-    z:          ExposureTimeMode,
-    offsets:    Option[TelescopeConfigGenerator],
-    skyCount:   NonNegInt,
-    skyOffsets: Option[TelescopeConfigGenerator]
+    stepCount: PosInt,
+    g:         ExposureTimeMode,
+    r:         ExposureTimeMode,
+    i:         ExposureTimeMode,
+    z:         ExposureTimeMode,
+    pattern:   ImagingPattern,
+    roundUp:   Boolean
   )                                                        extends ObservingModeSummary
   case Visitor(
     mode:               VisitorObservingModeType,
@@ -432,7 +430,7 @@ enum ObservingModeSummary derives Order:
           repeats = repeats.assign
         )
       )
-    case ScorpioImaging(stepCount, g, r, i, z, offsets, skyCount, skyOffsets)                 =>
+    case ScorpioImaging(stepCount, g, r, i, z, pattern, roundUp)                              =>
       ObservingModeInput.ScorpioImaging(
         ScorpioImagingInput(
           stepCount = stepCount.assign,
@@ -440,9 +438,8 @@ enum ObservingModeSummary derives Order:
           r = r.toInput.assign,
           i = i.toInput.assign,
           z = z.toInput.assign,
-          offsets = offsets.map(_.toInput).orUnassign,
-          skyCount = skyCount.assign,
-          skyOffsets = skyOffsets.map(_.toInput).orUnassign
+          pattern = pattern.toInput.assign,
+          roundUp = roundUp.assign
         )
       )
     case Visitor(mode,
@@ -759,7 +756,7 @@ object ObservingModeSummary:
       case s: ObservingMode.ScorpioLongSlit    =>
         ScorpioLongSlit(s.fpu, s.g, s.r, s.i, s.z, s.repeats)
       case s: ObservingMode.ScorpioImaging     =>
-        ScorpioImaging(s.stepCount, s.g, s.r, s.i, s.z, s.offsets, s.skyCount, s.skyOffsets)
+        ScorpioImaging(s.stepCount, s.g, s.r, s.i, s.z, s.pattern, s.roundUp)
       case v: ObservingMode.Visitor            =>
         Visitor(
           v.mode,
@@ -870,9 +867,9 @@ object ObservingModeSummary:
   object ScorpioImaging:
     private given Order[ExposureTimeMode] = Order.derived
 
-    // Offsets have no Order, so they are left out, as in GMOS imaging.
+    // The pattern has no Order, so it is left out, as in GMOS imaging.
     given Order[ScorpioImaging] =
-      Order.by(x => (x.stepCount, x.g, x.r, x.i, x.z, x.skyCount))
+      Order.by(x => (x.stepCount, x.g, x.r, x.i, x.z, x.roundUp))
 
   object Visitor:
     given Order[Visitor] =

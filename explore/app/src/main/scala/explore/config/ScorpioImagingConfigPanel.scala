@@ -25,6 +25,7 @@ import lucuma.react.common.ReactFnComponent
 import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
 import lucuma.schemas.ObservationDB.Types.*
+import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.odb.input.*
 import lucuma.ui.primereact.*
@@ -68,21 +69,13 @@ object ScorpioImagingConfigPanel
           )
           .view(_.toInput.assign)
 
-        // Offsets, sky count and sky offsets go together so the sky offsets follow the count.
-        val offsetsView: View[ObservingMode.ScorpioImaging] = props.observingMode
-          .viewMod(m =>
-            _.copy(
-              offsets = m.offsets.map(_.toInput).orUnassign,
-              skyCount = m.skyCount.assign,
-              skyOffsets = m.skyOffsets.map(_.toInput).orUnassign
-            )
-          )
-          .withModPatch(
-            ImagingOffsetsEditor.skyOffsetModifier(
-              ObservingMode.ScorpioImaging.skyCount,
-              ObservingMode.ScorpioImaging.skyOffsets
-            )
-          )
+        val patternView: View[ImagingPattern] = props.observingMode
+          .zoom(ObservingMode.ScorpioImaging.pattern, ScorpioImagingInput.pattern.modify)
+          .view(_.toInput.assign)
+
+        val roundUpView: View[Boolean] = props.observingMode
+          .zoom(ObservingMode.ScorpioImaging.roundUp, ScorpioImagingInput.roundUp.modify)
+          .view(_.assign)
 
         React.Fragment(
           <.div(ExploreStyles.ScorpioUpperGrid)(
@@ -106,10 +99,9 @@ object ScorpioImagingConfigPanel
               )
             ),
             <.div(LucumaPrimeStyles.FormColumnCompact)(
-              ImagingOffsetsEditor(
-                offsets = offsetsView.zoom(ObservingMode.ScorpioImaging.offsets),
-                skyCount = offsetsView.zoom(ObservingMode.ScorpioImaging.skyCount),
-                skyOffsets = offsetsView.zoom(ObservingMode.ScorpioImaging.skyOffsets),
+              ImagingPatternEditor(
+                pattern = patternView,
+                roundUp = roundUpView,
                 exposuresPerOffset = none,
                 readonly = readonly
               )

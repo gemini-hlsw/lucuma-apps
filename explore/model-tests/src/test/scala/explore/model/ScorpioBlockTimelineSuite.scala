@@ -6,7 +6,6 @@ package explore.model
 import cats.data.NonEmptyList
 import cats.data.NonEmptyMap
 import cats.syntax.all.*
-import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import explore.model.ScorpioBlockTimeline.*
 import lucuma.core.enums.ScorpioFilter
@@ -14,6 +13,7 @@ import lucuma.core.math.SignalToNoise
 import lucuma.core.math.Wavelength
 import lucuma.core.model.ExposureTimeMode
 import lucuma.core.util.TimeSpan
+import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ObservingMode
 import munit.FunSuite
 
@@ -106,9 +106,8 @@ class ScorpioBlockTimelineSuite extends FunSuite:
         tc,
         tc,
         tc,
-        none,
-        NonNegInt.unsafeFrom(0),
-        none
+        ImagingPattern.Default,
+        false
       )
     assertEquals(ScorpioBlockTimeline.fromMode(mode).map(_.steps.length), 3.some)
     val sn: ExposureTimeMode               =
