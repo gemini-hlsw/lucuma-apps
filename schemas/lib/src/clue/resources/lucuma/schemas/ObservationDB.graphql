@@ -10755,7 +10755,7 @@ type GnirsImagingAcquisition {
   explicitAcquisitionType: GnirsAcquisitionType
 
   """
-  An explicitly specified acquisition filter. When null, the filter is determined automatically from the acquisition mode and the first science filter at sequence-generation time.
+  An explicitly specified acquisition filter. When null, the filter is determined automatically from the acquisition mode and the first science filter (K, if that is PAH) at sequence-generation time.
   """
   explicitFilter: GnirsFilter
 
