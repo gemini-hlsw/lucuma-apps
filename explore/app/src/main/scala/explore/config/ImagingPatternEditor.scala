@@ -3,31 +3,48 @@
 
 package explore.config
 
+import cats.syntax.all.*
 import crystal.react.View
+import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
+import eu.timepit.refined.types.string.NonEmptyString
+import explore.Icons
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
+import explore.config.offsets.SegmentRow
+import explore.config.offsets.SegmentRows
+import explore.config.offsets.TelescopeConfigEditorStyles
+import explore.config.offsets.TelescopeConfigGeneratorEditor
 import explore.config.offsets.TelescopeConfigGeneratorType
+import explore.model.inputCodecs
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.*
 import lucuma.core.model.sequence.imaging.Segment
+import lucuma.core.util.Display
 import lucuma.react.common.*
+import lucuma.react.fa.FontAwesomeIcon
+import lucuma.react.primereact.Button
+import lucuma.react.primereact.PrimeStyles
+import lucuma.react.primereact.ToggleButton
 import lucuma.refined.*
 import lucuma.schemas.model.ImagingPattern
-import lucuma.schemas.model.ImagingPattern.SkyBracket
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
+import lucuma.ui.sequence.SequenceIcons
+import lucuma.ui.sequence.SequenceStyles
+import lucuma.ui.utils.*
 
 import scala.util.Random
 
 /**
- * Edits an imaging offset pattern as a sky bracket, or summarizes it when it is a custom pattern.
+ * Edits an imaging offset pattern as one row per segment, or summarizes it when two segments share
+ * a generator. See ADR-0014.
  *
  * @param exposuresPerOffset
  *   `None` for modes where the exposures at each offset come from elsewhere
  * @param labelExtra
- *   shown after the offsets label, such as the offsets plot button
+ *   shown after the title, such as the offsets plot button
  */
 final case class ImagingPatternEditor(
   pattern:            View[ImagingPattern],
@@ -39,27 +56,17 @@ final case class ImagingPatternEditor(
 
 object ImagingPatternEditor
     extends ReactFnComponent[ImagingPatternEditor](props =>
-      // 53 bits, the most a JSON number keeps in the browser.
-      for seeds <- useMemo(())(_ => (Random.nextLong(1L << 53), Random.nextLong(1L << 53)))
+      for open <- useState(none[Int])
       yield
-        val (objectSeed, skySeed) = seeds.value
+        given Display[OffsetPurpose] = Display.byShortName:
+          case OffsetPurpose.Object => "Object"
+          case OffsetPurpose.Sky    => "Sky"
 
-        val skyOffsetModifier: (SkyBracket, SkyBracket) => SkyBracket =
-          (oldBracket, newBracket) =>
-            val updated: SkyBracket =
-              ImagingOffsetsEditor
-                .skyOffsetModifier(SkyBracket.skyCount, SkyBracket.skyOffsets)(oldBracket,
-                                                                               newBracket
-                )
-            // A client seed keeps the positions through edits, and both sky copies take the same.
-            SkyBracket.skyOffsets
-              .modify(_.map(_.seeded(skySeed)))
-              .andThen(SkyBracket.offsets.modify(_.map(_.seeded(objectSeed))))(updated)
+        given Display[StepGuideState] = Display.byShortName:
+          case StepGuideState.Enabled  => "Guided"
+          case StepGuideState.Disabled => "Not guided"
 
         def segmentSummary(pattern: ImagingPattern, segment: Segment): String =
-          val purpose: String   = segment.purpose match
-            case OffsetPurpose.Object => "Object"
-            case OffsetPurpose.Sky    => "Sky"
           val count: String     = segment.count.fold("all")(n => s"× $n")
           val generator: String =
             TelescopeConfigGeneratorType
@@ -67,50 +74,215 @@ object ImagingPatternEditor
                 pattern.generators.lift(segment.generatorIdx).flatten
               )
               .shortName
-          val guiding: String   = segment.guiding.fold("guiding per offset"):
-            case StepGuideState.Enabled  => "guided"
-            case StepGuideState.Disabled => "not guided"
-          s"$purpose $count · $generator (#${segment.generatorIdx}) · $guiding"
+          val guiding: String   =
+            segment.guiding.fold("guiding per offset")(Display[StepGuideState].shortName)
+          s"${Display[OffsetPurpose].shortName(segment.purpose)} $count · $generator " +
+            s"(#${segment.generatorIdx}) · $guiding"
 
-        val offsetsInputs: VdomNode =
-          props.pattern
-            .zoom(ImagingPattern.skyBracket)
-            .toOptionView
-            .map(_.withModPatch(skyOffsetModifier))
-            .fold[VdomNode](
-              React.Fragment(
-                // A click on the label would otherwise reach the button in labelExtra.
-                <.label(
-                  ^.onClick ==> (_.preventDefaultCB),
-                  "Offsets",
-                  HelpIcon("configuration/imaging/offsets.md".refined),
-                  props.labelExtra
-                ),
-                <.div(
-                  props.pattern.get.segments.toList
-                    .map(s => <.div(segmentSummary(props.pattern.get, s)))
-                    .toTagMod,
-                  <.div("Custom offset pattern. It can be edited through the API.")
-                ),
-                props.exposuresPerOffset.map[VdomNode]:
-                  ImagingOffsetsEditor.exposuresPerOffsetInput(
-                    "exposures-per-offset".refined,
-                    _,
-                    props.readonly
+        def rowsEditor(rowsView: View[SegmentRows.Rows]): VdomNode =
+          val rows: SegmentRows.Rows = rowsView.get
+
+          // Seeded before the edit too, so a copy of a row gets the seed of its original.
+          def edit(f: SegmentRows.Rows => SegmentRows.Rows): Callback =
+            val seed = SegmentRows.seeded(Random.nextLong(SegmentRows.SeedBound))
+            rowsView.mod(seed.andThen(f).andThen(seed))
+
+          def id(i: Int, suffix: String): NonEmptyString =
+            NonEmptyString.unsafeFrom(s"offset-segment-$i-$suffix")
+
+          def iconButton(
+            icon:    FontAwesomeIcon,
+            tooltip: String,
+            enabled: Boolean,
+            onClick: Callback
+          ) =
+            Button(
+              icon = icon,
+              tooltip = tooltip,
+              disabled = props.readonly || !enabled,
+              text = true,
+              onClick = onClick
+            ).mini.compact
+
+          def row(rowView: View[SegmentRow], i: Int): TagMod =
+            val r: SegmentRow            = rowView.get
+            val isOpen: Boolean          = open.value.contains(i) && r.generator.isDefined
+            val purposeLocked: Boolean   = SegmentRows.purposeLocked(rows, i)
+            val closeAfter: Callback     = open.setState(none)
+            val purposeLockedWhy: String =
+              if rows.exists(_.isAll) then
+                "Give the segment that takes all the positions a count to change this."
+              else "A pattern needs an object segment."
+
+            // Each cell is wrapped: a form field placed in the grid itself goes to the form's
+            // own column.
+            TagMod(
+              <.div(
+                Button(
+                  label = s"${i + 1}",
+                  icon = if isOpen then Icons.ChevronDown else Icons.ChevronRight,
+                  tooltip = "Segment settings",
+                  disabled = r.generator.isEmpty,
+                  text = true,
+                  onClick = open.setState(Option.unless(isOpen)(i))
+                ).mini.compact
+              ),
+              <.div((^.title := purposeLockedWhy).when(purposeLocked && !props.readonly))(
+                EnumDropdown[OffsetPurpose](
+                  id = id(i, "purpose"),
+                  value = r.purpose,
+                  disabled = props.readonly || purposeLocked,
+                  clazz = LucumaPrimeStyles.FormField,
+                  onChange = p => edit(SegmentRows.setPurpose(i, p))
+                )
+              ),
+              <.div(
+                EnumDropdown[TelescopeConfigGeneratorType](
+                  id = id(i, "type"),
+                  value = TelescopeConfigGeneratorType.fromTelescopeConfigGenerator(r.generator),
+                  // A sky segment without offsets can only come from the API, and is shown as is.
+                  exclude =
+                    if r.isObject || r.generator.isEmpty then Set.empty
+                    else Set(TelescopeConfigGeneratorType.NoOffsets),
+                  disabled = props.readonly,
+                  clazz = LucumaPrimeStyles.FormField,
+                  onChange = t => edit(SegmentRows.setType(i, t)) >> open.setState(t.init.as(i))
+                )
+              ),
+              <.div(
+                if SegmentRows.soleObject(rows, i) then
+                  FormInputTextView(
+                    id = id(i, "count"),
+                    value = rowView.zoom(SegmentRow.count),
+                    codec = inputCodecs.ExposureCount,
+                    placeholder = "all",
+                    disabled = props.readonly
                   )
+                else
+                  FormInputTextView(
+                    id = id(i, "count"),
+                    value = rowView.zoom(SegmentRow.fixedCount),
+                    codec = inputCodecs.PositiveInt,
+                    disabled = props.readonly
+                  )
+              ),
+              <.div(
+                if r.isExplicit then <.span(^.title := "Guiding is set on each offset", "—")
+                else
+                  ToggleButton(
+                    onIcon = SequenceIcons.Crosshairs.addClass(SequenceStyles.StepGuided),
+                    offIcon =
+                      SequenceIcons.Crosshairs.addClass(TelescopeConfigEditorStyles.Unguided),
+                    onLabel = "",
+                    offLabel = "",
+                    tooltip = Display[StepGuideState].shortName(r.guideState),
+                    disabled = props.readonly,
+                    text = true,
+                    clazz = PrimeStyles.ButtonIconOnly |+| TelescopeConfigEditorStyles.ToggleButton,
+                    checked = r.guideState === StepGuideState.Enabled,
+                    onChange = b =>
+                      rowView
+                        .zoom(SegmentRow.guiding)
+                        .set((if b then StepGuideState.Enabled else StepGuideState.Disabled).some)
+                  ).mini.compact
+              ),
+              <.div(
+                iconButton(
+                  Icons.ChevronDoubleUp,
+                  "Move up",
+                  i > 0,
+                  edit(SegmentRows.move(i, -1)) >> closeAfter
+                ),
+                iconButton(
+                  Icons.ChevronDoubleDown,
+                  "Move down",
+                  i < rows.length - 1,
+                  edit(SegmentRows.move(i, 1)) >> closeAfter
+                ),
+                iconButton(
+                  Icons.Clone,
+                  "Duplicate segment",
+                  SegmentRows.canDuplicate(rows, i),
+                  edit(SegmentRows.duplicate(i)) >> closeAfter
+                ),
+                iconButton(
+                  Icons.Trash,
+                  "Remove segment",
+                  SegmentRows.canDelete(rows, i),
+                  edit(SegmentRows.delete(i)) >> closeAfter
+                )
+              ),
+              Option.when(isOpen):
+                <.div(ExploreStyles.OffsetSegmentSettings)(
+                  TelescopeConfigGeneratorEditor(
+                    id = id(i, "generator"),
+                    label = EmptyVdom,
+                    value = rowView.zoom(SegmentRow.generator),
+                    showCenter = true,
+                    readonly = props.readonly,
+                    typeSelector = false
+                  )
+                )
+            )
+
+          <.div(ExploreStyles.OffsetSegments)(
+            <.span(),
+            <.span("Purpose"),
+            <.span("Positions from"),
+            <.span("Count"),
+            <.span("Guide"),
+            <.span(),
+            rowsView.toNelOfViews.toList.zipWithIndex.map(row).toTagMod,
+            <.div(ExploreStyles.OffsetSegmentsFooter)(
+              Button(
+                label = "Add segment",
+                icon = Icons.New,
+                disabled = props.readonly,
+                text = true,
+                onClick = edit(SegmentRows.add) >> open.setState(rows.length.some)
+              ).mini.compact,
+              <.span(
+                rows.toList
+                  .indexWhere(_.isAll)
+                  .some
+                  .filter(_ >= 0)
+                  .fold("Repeats in cycles until every filter has its exposures."): i =>
+                    s"Segment ${i + 1} has no count: it takes every object position and the " +
+                      "pattern runs once."
               )
-            ): bracket =>
-              ImagingOffsetsEditor(
-                offsets = bracket.zoom(SkyBracket.offsets),
-                skyCount = bracket.zoom(SkyBracket.skyCount),
-                skyOffsets = bracket.zoom(SkyBracket.skyOffsets),
-                exposuresPerOffset = props.exposuresPerOffset,
-                readonly = props.readonly,
-                labelExtra = props.labelExtra
-              )
+            )
+          )
 
         React.Fragment(
-          offsetsInputs,
+          // A click on the label would otherwise reach the button in labelExtra.
+          <.label(
+            ExploreStyles.ImagingPreImagingOffsetsLabel,
+            ^.onClick ==> (_.preventDefaultCB),
+            "Offset Pattern",
+            HelpIcon("configuration/imaging/offsets.md".refined),
+            props.labelExtra
+          ),
+          props.pattern
+            .zoom(SegmentRows.rows)
+            .toOptionView
+            .fold[VdomNode](
+              <.div(ExploreStyles.ImagingPreImagingOffsetsLabel)(
+                props.pattern.get.segments.toList
+                  .map(s => <.div(segmentSummary(props.pattern.get, s)))
+                  .toTagMod,
+                <.div(
+                  "Segments of this offset pattern share a generator. " +
+                    "It can only be edited through the API."
+                )
+              )
+            )(rowsEditor),
+          props.exposuresPerOffset.map[VdomNode]:
+            ImagingPatternEditor.exposuresPerOffsetInput(
+              "exposures-per-offset".refined,
+              _,
+              props.readonly
+            )
+          ,
           <.div(ExploreStyles.ImagingPreImagingOffsetsLabel)(
             CheckboxView(
               id = "round-up".refined,
@@ -120,4 +292,20 @@ object ImagingPatternEditor
             )
           )
         )
+    ):
+  def exposuresPerOffsetInput(
+    id:                 NonEmptyString,
+    exposuresPerOffset: View[PosInt],
+    readonly:           Boolean
+  ): VdomElement =
+    FormInputTextView(
+      id = id,
+      label = React.Fragment(
+        "Exposures per Offset",
+        HelpIcon("configuration/imaging/exposures-per-offset.md".refined)
+      ),
+      value = exposuresPerOffset,
+      codec = inputCodecs.PositiveInt,
+      placeholder = "1",
+      disabled = readonly
     )

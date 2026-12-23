@@ -22,12 +22,13 @@ import lucuma.ui.primereact.given
 import monocle.Lens
 
 final case class TelescopeConfigGeneratorEditor(
-  id:          NonEmptyString,
-  label:       VdomNode,
-  value:       View[Option[TelescopeConfigGenerator]],
-  showCenter:  Boolean,
-  readonly:    Boolean,
-  maxExplicit: Int = Int.MaxValue
+  id:           NonEmptyString,
+  label:        VdomNode,
+  value:        View[Option[TelescopeConfigGenerator]],
+  showCenter:   Boolean,
+  readonly:     Boolean,
+  maxExplicit:  Int = Int.MaxValue,
+  typeSelector: Boolean = true
 ) extends ReactFnProps(TelescopeConfigGeneratorEditor)
 
 object TelescopeConfigGeneratorEditor
@@ -59,13 +60,15 @@ object TelescopeConfigGeneratorEditor
         NonEmptyString.unsafeFrom(s"${props.id.value}-$suffix")
 
       React.Fragment(
-        FormEnumDropdown[TelescopeConfigGeneratorType](
-          id = fieldId("grid-type"),
-          label = props.label,
-          value = TelescopeConfigGeneratorType.fromTelescopeConfigGenerator(props.value.get),
-          onChange = gt => props.value.set(gt.init),
-          disabled = props.readonly
-        ),
+        Option.when(props.typeSelector):
+          FormEnumDropdown[TelescopeConfigGeneratorType](
+            id = fieldId("grid-type"),
+            label = props.label,
+            value = TelescopeConfigGeneratorType.fromTelescopeConfigGenerator(props.value.get),
+            onChange = gt => props.value.set(gt.init),
+            disabled = props.readonly
+          )
+        ,
         <.div(ExploreStyles.TelescopeConfigGeneratorOffsets)(
           explicitOpt.map: explicit =>
             TelescopeConfigsEditor(

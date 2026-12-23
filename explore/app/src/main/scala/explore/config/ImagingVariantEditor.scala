@@ -167,7 +167,7 @@ object ImagingVariantEditor
                 readonly = props.readonly,
                 inputClass = LucumaPrimeStyles.FormField
               ),
-              ImagingOffsetsEditor.exposuresPerOffsetInput(
+              ImagingPatternEditor.exposuresPerOffsetInput(
                 "preImaging-exposures-per-offset".refined,
                 preImaging.zoom(ImagingVariant.PreImaging.exposuresPerOffset),
                 props.readonly

@@ -5994,6 +5994,39 @@ span.explore-offsets-count {
   }
 }
 
+// One row per offset segment, spanning the parent form's label and field columns.
+.explore-offset-segments {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr) 4.5em auto auto;
+  gap: 0.25em 0.5em;
+  align-items: center;
+
+  .p-dropdown {
+    width: 100%;
+  }
+}
+
+.explore-offset-segment-settings {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: [label] auto [field] 1fr;
+  column-gap: 1em;
+  padding-bottom: 0.5em;
+}
+
+.explore-offset-segments-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+
+  .p-button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
 .explore-telescope-config-generator-offsets {
   grid-column: 1 / span 2;
   align-items: center;

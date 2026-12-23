@@ -63,7 +63,7 @@ object SequenceOffsets:
       case _                                  => BigInt(0)
     stops.max(generated)
 
-  private def toPattern(p: ImagingPattern): Option[Pattern] =
+  private[offsets] def toPattern(p: ImagingPattern): Option[Pattern] =
     Pattern.from(p.generators.map(patternGenerator), p.segments.toList).toOption
 
   private def expand(
