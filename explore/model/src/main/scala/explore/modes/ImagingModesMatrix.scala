@@ -58,7 +58,7 @@ case class ImagingModeRow(
       case ItcInstrumentConfig.GmosNorthImaging(filter, _, _) => Set(filter.filterType)
       case ItcInstrumentConfig.GmosSouthImaging(filter, _, _) => Set(filter.filterType)
       case ItcInstrumentConfig.GnirsImaging(filter = f)       => Set(f.filterType)
-      case ItcInstrumentConfig.Flamingos2Imaging(filter, _)   => Set(filter.filterType)
+      case ItcInstrumentConfig.Flamingos2Imaging(filter = f)  => Set(f.filterType)
       case _                                                  => visitorFilters.flatMap(_._2).toSet
 
   // Visitor rows list only the filters of the selected widths; unknown filters are always listed

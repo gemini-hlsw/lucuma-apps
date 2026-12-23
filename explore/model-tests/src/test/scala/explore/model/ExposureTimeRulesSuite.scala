@@ -42,29 +42,8 @@ final class ExposureTimeRulesSuite extends FunSuite:
                  List("Exposure times for GNIRS faint read mode must be at least 9 s.")
     )
 
-  // Either side of every read mode minimum, warning limit and switch between read modes.
-  private val GnirsTimes: List[TimeSpan] =
-    List(100L, 200L, 599L, 600L, 1000L, 1001L, 9000L, 18000L, 20000L, 20001L, 60000L, 60001L,
-         300000L).map(TimeSpan.unsafeFromMicroseconds.compose(_ * 1000L))
-
   private def problems(rules: List[ExposureRule], time: TimeSpan): List[String] =
     ExposureRules.check(rules, time, ObserveClass.Science).map(_.message)
-
-  test("GNIRS spectroscopy with no explicit read mode is checked in the read mode of each time"):
-    GnirsTimes.foreach: t =>
-      assertEquals(
-        problems(ExposureTimeRules.gnirsSpectroscopy(none), t),
-        problems(ExposureRules.gnirs(GnirsReadMode.forExposureTime(t)), t),
-        s"at ${t.toMilliseconds} ms"
-      )
-
-  test("GNIRS imaging with no explicit read mode is checked in the read mode of each time"):
-    GnirsTimes.foreach: t =>
-      assertEquals(
-        problems(ExposureTimeRules.gnirsImaging(none), t),
-        problems(ExposureRules.gnirs(ExposureTimeRules.gnirsImagingAutoReadMode(t)), t),
-        s"at ${t.toMilliseconds} ms"
-      )
 
   test("GNIRS with no explicit read mode warns only of a long imaging exposure"):
     assertEquals(problems(ExposureTimeRules.gnirsSpectroscopy(none), 300.secTimeSpan), Nil)

@@ -165,9 +165,10 @@ final case class ConfigSelection private (configs: List[InstrumentConfigAndItcRe
         val filters = configs.collect:
           case InstrumentConfigAndItcResult(ItcInstrumentConfig.GmosSouthImaging(f, _, _), _) => f
         NonEmptyList.fromList(filters).map(BasicConfiguration.GmosSouthImaging.apply)
-      case ItcInstrumentConfig.Flamingos2Imaging(_, _)                              =>
+      case ItcInstrumentConfig.Flamingos2Imaging(filter = _)                        =>
         val filters = configs.collect:
-          case InstrumentConfigAndItcResult(ItcInstrumentConfig.Flamingos2Imaging(f, _), _) => f
+          case InstrumentConfigAndItcResult(ItcInstrumentConfig.Flamingos2Imaging(filter = f), _) =>
+            f
         NonEmptyList.fromList(filters).map(BasicConfiguration.Flamingos2Imaging.apply)
       case ItcInstrumentConfig.GnirsImaging(camera = camera)                        =>
         // Only rows sharing the head's camera and Altair mode can be combined into one

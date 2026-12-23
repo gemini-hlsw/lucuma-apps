@@ -17,10 +17,8 @@ import explore.model.itc.ItcTargetProblem
 import explore.modes.InstrumentOverrides
 import explore.modes.ItcInstrumentConfig
 import explore.optics.ModelOptics.*
-import lucuma.core.enums.Flamingos2ReadMode
 import lucuma.core.enums.GhostResolutionMode
 import lucuma.core.enums.GmosRoi
-import lucuma.core.enums.GnirsReadMode
 import lucuma.core.enums.GnirsWellDepth
 import lucuma.core.math.RadialVelocity
 import lucuma.core.math.Wavelength
@@ -111,11 +109,6 @@ trait syntax:
                 .leftNec
             )
 
-      // The ITC only uses the read mode in time-and-count mode; in S/N mode it is ignored.
-      def gnirsReadModeFor(etm: ExposureTimeMode): GnirsReadMode = etm match
-        case ExposureTimeMode.TimeAndCountMode(t, _, _) => GnirsReadMode.forExposureTime(t)
-        case _                                          => GnirsReadMode.Bright
-
       row match
         case ItcInstrumentConfig
               .GmosNorthSpectroscopy(grating, fpu, filter, etm, modeOverrides, customSlitWidth) =>
@@ -171,8 +164,8 @@ trait syntax:
                   )
                   .rightNec
             .getOrElse(ItcQueryProblem.MissingWavelength.leftNec)
-        case ItcInstrumentConfig
-              .Flamingos2Spectroscopy(disperser, filter, fpu, rm, etm, customSlitWidth) =>
+        case f2 @ ItcInstrumentConfig
+              .Flamingos2Spectroscopy(disperser, filter, fpu, _, etm, customSlitWidth) =>
           val itcFpu: Option[Flamingos2FpuMask] =
             fpu
               .map(Flamingos2FpuMask.builtin)
@@ -181,27 +174,29 @@ trait syntax:
               )
           itcFpu
             .map: mask =>
-              InstrumentMode.Flamingos2Spectroscopy(etm, disperser, filter, rm, mask).rightNec
+              InstrumentMode
+                .Flamingos2Spectroscopy(etm, disperser, filter, f2.readMode, mask)
+                .rightNec
             .getOrElse(ItcQueryProblem.UnsupportedMode.leftNec)
-        case ItcInstrumentConfig.GmosNorthImaging(filter, etm, ccd)                =>
+        case ItcInstrumentConfig.GmosNorthImaging(filter, etm, ccd)                           =>
           InstrumentMode.GmosNorthImaging(etm, filter, ccd).rightNec
-        case ItcInstrumentConfig.GmosSouthImaging(filter, etm, ccd)                =>
+        case ItcInstrumentConfig.GmosSouthImaging(filter, etm, ccd)                           =>
           InstrumentMode.GmosSouthImaging(etm, filter, ccd).rightNec
-        case ItcInstrumentConfig.Flamingos2Imaging(filter, etm)                    =>
-          InstrumentMode.Flamingos2Imaging(etm, filter, Flamingos2ReadMode.Bright).rightNec
-        case ItcInstrumentConfig.GnirsImaging(filter, camera, etm, coadds, altair) =>
+        case f2 @ ItcInstrumentConfig.Flamingos2Imaging(filter, etm, _)                       =>
+          InstrumentMode.Flamingos2Imaging(etm, filter, f2.readMode).rightNec
+        case gnirs @ ItcInstrumentConfig.GnirsImaging(filter, camera, etm, coadds, altair, _) =>
           InstrumentMode
             .GnirsImaging(
               etm,
               filter,
               camera,
-              gnirsReadModeFor(etm),
+              gnirs.readMode,
               GnirsWellDepth.forCamera(camera),
               coadds = coadds,
               altair = altair
             )
             .rightNec
-        case ItcInstrumentConfig
+        case gnirs @ ItcInstrumentConfig
               .GnirsSpectroscopy(grating, fpu, filter, prism, camera, etm, modeOverrides, altair) =>
           // ITC supports the spectroscopy FPUs (long slit and IFU); the other FPUs
           // (acquisition mirror, pupil viewer, pinholes) are not calculable.
@@ -219,7 +214,7 @@ trait syntax:
                       prism,
                       grating,
                       camera,
-                      gnirsReadModeFor(etm),
+                      gnirs.readMode,
                       GnirsWellDepth.forCamera(camera),
                       overrides.coadds,
                       altair = altair
@@ -227,11 +222,11 @@ trait syntax:
                     .rightNec
                 .getOrElse(ItcQueryProblem.UnsupportedMode.leftNec)
             .getOrElse(ItcQueryProblem.MissingWavelength.leftNec)
-        case ItcInstrumentConfig.Igrins2Spectroscopy(etm)                          =>
+        case ItcInstrumentConfig.Igrins2Spectroscopy(etm)                                     =>
           InstrumentMode.Igrins2Spectroscopy(etm).rightNec
-        case g: ItcInstrumentConfig.GhostIfu                                       =>
+        case g: ItcInstrumentConfig.GhostIfu                                                  =>
           validateGhostMode(g, targetCount)
-        case _                                                                     =>
+        case _                                                                                =>
           ItcQueryProblem.UnsupportedMode.leftNec
 
     // Rows in the modes tables take the requirements time as is, so it may break a rule the

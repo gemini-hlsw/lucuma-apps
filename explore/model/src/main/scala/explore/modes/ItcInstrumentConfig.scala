@@ -29,6 +29,7 @@ import lucuma.core.model.sequence.gnirs.GnirsFpu
 import lucuma.core.util.Display
 import lucuma.core.util.Enumerated
 import lucuma.core.util.NewType
+import lucuma.core.util.TimeSpan
 import lucuma.itc.AltairParameters
 import lucuma.refined.*
 import lucuma.schemas.model.CentralWavelength
@@ -102,6 +103,21 @@ sealed trait ItcInstrumentConfig derives Eq:
       altairMode === other.altairMode
 
 object ItcInstrumentConfig:
+
+  /**
+   * The read mode to give the ITC, the same the ODB gives it for its own calculation so that both
+   * report the same S/N: in time and count mode the explicit one or else the one `auto` picks for
+   * the exposure time. In signal to noise mode the ITC selects the read mode itself and `ignored`
+   * only fills the input.
+   */
+  private def itcReadMode[R](
+    exposureTimeMode: ExposureTimeMode,
+    explicitReadMode: Option[R],
+    ignored:          R
+  )(auto: TimeSpan => R): R =
+    ExposureTimeMode.timeAndCount
+      .getOption(exposureTimeMode)
+      .fold(ignored)(timeAndCount => explicitReadMode.getOrElse(auto(timeAndCount.time)))
 
   /**
    * The default GMOS imaging ccd mode, as calculated by the ODB: the spatial binning (capped at 2)
@@ -280,7 +296,7 @@ object ItcInstrumentConfig:
     grating:          Flamingos2Disperser,
     filter:           Flamingos2Filter,
     fpu:              Option[Flamingos2Fpu],
-    readMode:         Flamingos2ReadMode,
+    explicitReadMode: Option[Flamingos2ReadMode],
     exposureTimeMode: ExposureTimeMode,
     customSlitWidth:  Option[Flamingos2CustomSlitWidth] = None // for MOS
   ) extends ItcInstrumentConfig derives Eq {
@@ -295,6 +311,11 @@ object ItcInstrumentConfig:
     val hasFilter                        = true
     val mode                             = ScienceMode.Spectroscopy
 
+    def readMode: Flamingos2ReadMode =
+      itcReadMode(exposureTimeMode, explicitReadMode, Flamingos2ReadMode.Bright)(
+        Flamingos2ReadMode.auto(ScienceMode.Spectroscopy, _)
+      )
+
     def setSingleExposureTimeMode(etm: ExposureTimeMode): ItcInstrumentConfig =
       copy(exposureTimeMode = etm)
 
@@ -303,7 +324,8 @@ object ItcInstrumentConfig:
 
   case class Flamingos2Imaging(
     filter:           Flamingos2Filter,
-    exposureTimeMode: ExposureTimeMode
+    exposureTimeMode: ExposureTimeMode,
+    explicitReadMode: Option[Flamingos2ReadMode] = None
   ) extends ItcInstrumentConfig derives Eq {
     type Grating  = Unit
     type Filter   = Flamingos2Filter
@@ -318,6 +340,11 @@ object ItcInstrumentConfig:
     val mode                             = ScienceMode.Imaging
     val grating: Grating                 = ()
     val fpu: FPU                         = ()
+
+    def readMode: Flamingos2ReadMode =
+      itcReadMode(exposureTimeMode, explicitReadMode, Flamingos2ReadMode.Bright)(
+        Flamingos2ReadMode.auto(ScienceMode.Imaging, _)
+      )
 
     def setSingleExposureTimeMode(etm: ExposureTimeMode): ItcInstrumentConfig =
       copy(exposureTimeMode = etm)
@@ -487,6 +514,14 @@ object ItcInstrumentConfig:
     val hasFilter                        = true
     val mode                             = ScienceMode.Spectroscopy
 
+    def readMode: GnirsReadMode =
+      itcReadMode(exposureTimeMode,
+                  modeOverrides.flatMap(_.explicitReadMode),
+                  GnirsReadMode.Bright
+      )(
+        GnirsReadMode.auto(ScienceMode.Spectroscopy, _)
+      )
+
     // IFU rows are labeled with the IFU resolution ("LR IFU" / "HR IFU"); slit
     // rows with the camera ("SC" / "LC").
     private val ifuOrCameraStr: String = fpu match
@@ -516,7 +551,8 @@ object ItcInstrumentConfig:
     camera:           GnirsCamera,
     exposureTimeMode: ExposureTimeMode,
     coadds:           PosInt,
-    altair:           Option[AltairParameters]
+    altair:           Option[AltairParameters],
+    explicitReadMode: Option[GnirsReadMode] = None
   ) extends ItcInstrumentConfig derives Eq {
     type Grating  = Unit
     type Filter   = GnirsFilter
@@ -534,6 +570,11 @@ object ItcInstrumentConfig:
 
     override def instrumentLabel: String =
       s"${instrument.longName} ${camera.focalLengthLabel}"
+
+    def readMode: GnirsReadMode =
+      itcReadMode(exposureTimeMode, explicitReadMode, GnirsReadMode.Bright)(
+        GnirsReadMode.auto(ScienceMode.Imaging, _)
+      )
 
     def setSingleExposureTimeMode(etm: ExposureTimeMode): ItcInstrumentConfig =
       copy(exposureTimeMode = etm)

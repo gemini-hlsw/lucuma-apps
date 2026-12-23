@@ -29,7 +29,7 @@ import queries.schemas.itc.syntax.*
 import workers.*
 
 object ITCRequests:
-  val cacheVersion: CacheVersion = CacheVersion(47)
+  val cacheVersion: CacheVersion = CacheVersion(48)
 
   val itcErrorToQueryProblems: Error => ItcQueryProblem =
     case Error.SourceTooBright(halfWell)  => ItcQueryProblem.SourceTooBright(halfWell)
@@ -135,7 +135,7 @@ object ITCRequests:
             ItcRequestParams(constraints, asterism, customSedTimestamps, m)
           case m @ ItcInstrumentConfig.GmosSouthImaging(_, _, _)                 =>
             ItcRequestParams(constraints, asterism, customSedTimestamps, m)
-          case m @ ItcInstrumentConfig.Flamingos2Imaging(_, _)                   =>
+          case m @ ItcInstrumentConfig.Flamingos2Imaging(_, _, _)                =>
             ItcRequestParams(constraints, asterism, customSedTimestamps, m)
           case m @ ItcInstrumentConfig.Igrins2Spectroscopy(_)                    =>
             ItcRequestParams(constraints, asterism, customSedTimestamps, m)
@@ -143,7 +143,7 @@ object ITCRequests:
             ItcRequestParams(constraints, asterism, customSedTimestamps, m)
           case m @ ItcInstrumentConfig.GnirsSpectroscopy(_, _, _, _, _, _, _, _) =>
             ItcRequestParams(constraints, asterism, customSedTimestamps, m)
-          case m @ ItcInstrumentConfig.GnirsImaging(_, _, _, _, _)               =>
+          case m @ ItcInstrumentConfig.GnirsImaging(_, _, _, _, _, _)            =>
             ItcRequestParams(constraints, asterism, customSedTimestamps, m)
 
     // NOTE: callback is called once per mode. So, if you have more than one mode
