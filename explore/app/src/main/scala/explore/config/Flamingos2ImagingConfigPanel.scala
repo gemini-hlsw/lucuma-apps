@@ -12,6 +12,7 @@ import crystal.react.hooks.*
 import explore.common.Aligner
 import explore.components.*
 import explore.components.ui.ExploreStyles
+import explore.config.offsets.ImagingOffsetPresets
 import explore.model.ExposureTimeRules
 import explore.model.Observation
 import explore.model.display.given
@@ -110,7 +111,11 @@ object Flamingos2ImagingConfigPanel
                 variantView,
                 filtersView.get.map(_.exposureTimeMode),
                 props.readonly,
-                preImagingCheckbox = true
+                preImagingCheckbox = true,
+                presets = ImagingOffsetPresets[Flamingos2ImagingOffsetPreset](
+                  variantView,
+                  props.readonly
+                )
               )
             ).when(props.calibrationRole.needsOffsets)
           ),

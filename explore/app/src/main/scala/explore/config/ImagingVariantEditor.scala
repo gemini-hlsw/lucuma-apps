@@ -39,12 +39,15 @@ import scala.scalajs.LinkingInfo
  *   one per filter, for the number of exposures in the offsets plot
  * @param preImagingCheckbox
  *   whether pre-imaging is toggled by [[MosPreImagingCheckbox]] instead of the variant dropdown
+ * @param presets
+ *   shown before the offsets, for the modes with offset presets
  */
 final case class ImagingVariantEditor(
   variant:            View[ImagingVariant],
   exposureTimeModes:  NonEmptyList[ExposureTimeMode],
   readonly:           Boolean,
-  preImagingCheckbox: Boolean
+  preImagingCheckbox: Boolean,
+  presets:            VdomNode = EmptyVdom
 ) extends ReactFnProps(ImagingVariantEditor)
 
 object ImagingVariantEditor
@@ -120,6 +123,7 @@ object ImagingVariantEditor
                 clazz = LucumaPrimeStyles.FormField,
                 disabled = props.readonly
               ),
+              props.presets,
               ImagingPatternEditor(
                 grouped.zoom(ImagingVariant.Grouped.pattern),
                 grouped.zoom(ImagingVariant.Grouped.roundUp),
@@ -130,13 +134,16 @@ object ImagingVariantEditor
               )
             ),
           interleavedView.map[VdomNode]: interleaved =>
-            ImagingPatternEditor(
-              interleaved.zoom(ImagingVariant.Interleaved.pattern),
-              interleaved.zoom(ImagingVariant.Interleaved.roundUp),
-              interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset).some,
-              props.readonly,
-              offsetsButton,
-              offsets.value._3.some
+            React.Fragment(
+              props.presets,
+              ImagingPatternEditor(
+                interleaved.zoom(ImagingVariant.Interleaved.pattern),
+                interleaved.zoom(ImagingVariant.Interleaved.roundUp),
+                interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset).some,
+                props.readonly,
+                offsetsButton,
+                offsets.value._3.some
+              )
             ),
           preImagingView.map[VdomNode]: preImaging =>
             React.Fragment(
