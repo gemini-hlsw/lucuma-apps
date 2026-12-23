@@ -96,6 +96,7 @@ object ExploreStyles:
   val GroupBadgeLeft: Css                = Css("group-badge-left")
   val GroupBadgeRight: Css               = Css("group-badge-right")
   val GroupBadgeTitle: Css               = Css("group-badge-title")
+  val GroupBadgeCount: Css               = Css("group-badge-count")
   val GroupBadgeStatus: Css              = Css("explore-group-badge-status")
   val GroupBadgeTooltip: Css             = Css("explore-group-badge-tooltip")
   val GroupBadgeTooltipDetail: Css       = Css("explore-group-badge-tooltip-detail")

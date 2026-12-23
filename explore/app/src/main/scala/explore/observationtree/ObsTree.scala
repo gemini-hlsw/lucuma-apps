@@ -93,7 +93,8 @@ case class ObsTree(
   attachments:           AttachmentList,
   addingObservation:     View[AddingObservation],
   readonly:              Boolean,
-  isStaffOrAdmin:        Boolean
+  isStaffOrAdmin:        Boolean,
+  showGroupProgress:     Boolean
 ) extends ReactFnProps(ObsTree.component)
     with ObsGroupHelper:
   private val selectedObsIdSet: Option[ObsIdSet] =
@@ -584,8 +585,15 @@ object ObsTree:
         end renderObsCard
 
         def renderGroup(group: Group, inSystemTree: Boolean): VdomNode =
+          // Before progress is expected, a group shows how many elements it has instead.
           val progress: Option[CalculatedValue[GroupProgress]] =
-            if group.system then none else group.progress.flatMap(_.sequence)
+            if group.system || !props.showGroupProgress then none
+            else group.progress.flatMap(_.sequence)
+
+          val elements: Option[Int] =
+            Option.unless(group.system || props.showGroupProgress)(
+              props.groupsChildren.get(group.id.some).orEmpty.count(props.isVisibleInTree)
+            )
 
           val firstViolation: Option[String] =
             progress
@@ -615,7 +623,8 @@ object ObsTree:
                 isEmpty = props.groupIsEmpty(group.id),
                 readonly = props.readonly || group.system,
                 progress = progress,
-                firstViolation = firstViolation
+                firstViolation = firstViolation,
+                elements = elements
               )
             )
 

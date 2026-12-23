@@ -29,9 +29,13 @@ import lucuma.ui.primereact.*
  * effect and misses that don't block it, with its warnings and actions on the right.
  *
  * @param progress
- *   the group's calculated progress, or None for a system group or one not calculated yet
+ *   the group's calculated progress, or None for a system group, one not calculated yet, or one
+ *   whose progress isn't expected yet
  * @param firstViolation
  *   the message of the first violation, for an unschedulable group
+ * @param elements
+ *   how many elements the group has, shown after its kind in place of its progress, or None when
+ *   its progress is shown
  */
 case class GroupBadge(
   group:          Group,
@@ -44,7 +48,8 @@ case class GroupBadge(
   isEmpty:        Boolean,
   readonly:       Boolean,
   progress:       Option[CalculatedValue[GroupProgress]] = none,
-  firstViolation: Option[String] = none
+  firstViolation: Option[String] = none,
+  elements:       Option[Int] = none
 ) extends ReactFnProps(GroupBadge.component):
   val isDisabled: Boolean = readonly || group.system
 
@@ -136,7 +141,10 @@ object GroupBadge:
     )(
       <.div(ExploreStyles.GroupBadgeLeft)(
         <.div(ExploreStyles.GroupBadgeTitle)(
-          if group.system then "" else if group.isAnd then "AND" else "OR",
+          <.span(
+            if group.system then "" else if group.isAnd then "AND" else "OR",
+            props.elements.map(n => <.span(ExploreStyles.GroupBadgeCount, group.elementCount(n)))
+          ),
           group.name.map(n => <.em(n.value))
         ).withTooltip(content = group.id.show, position = Tooltip.Position.Right),
         status

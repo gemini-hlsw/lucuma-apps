@@ -289,7 +289,8 @@ object ObsTabContents extends TwoPanels:
               props.programSummaries.get.attachments,
               addingObservation,
               props.readonly,
-              props.vault.isStaffOrAdmin
+              props.vault.isStaffOrAdmin,
+              props.programSummaries.get.showsGroupProgress
             )
           } else
             <.div(ExploreStyles.TreeToolbar)(

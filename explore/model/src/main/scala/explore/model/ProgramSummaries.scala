@@ -58,6 +58,17 @@ case class ProgramSummaries(
   lazy val programIsReadonly: Boolean             = proposalIsSubmitted || proposalIsNotAccepted
   lazy val programType: Option[ProgramType]       = optProgramDetails.map(_.programType)
 
+  /**
+   * Whether the program's groups show their progress, which is only expected once the program can
+   * be observed: for a science program once its proposal is accepted, and always for calibration,
+   * commissioning, engineering and monitoring programs, which have no proposal. Otherwise each
+   * group shows how many elements it has instead.
+   */
+  lazy val showsGroupProgress: Boolean =
+    optProgramDetails.exists(d =>
+      ProgramSummaries.showsGroupProgress(d.programType, d.proposalStatus)
+    )
+
   lazy val proposalId: Option[ProposalReference] =
     optProgramDetails.flatMap(_.proposal.flatMap(_.reference))
 
@@ -413,6 +424,15 @@ case class ProgramSummaries(
     groupWarnings |+| unschedulable
 
 object ProgramSummaries:
+  /** Whether groups show their progress in a program of this type and proposal status. */
+  def showsGroupProgress(programType: ProgramType, proposalStatus: ProposalStatus): Boolean =
+    programType match
+      case ProgramType.Science => proposalStatus === ProposalStatus.Accepted
+      case ProgramType.Calibration | ProgramType.Commissioning | ProgramType.Engineering |
+          ProgramType.Monitoring =>
+        true
+      case _                   => false
+
   // Suspended observations are set aside, like inactive ones, until resumed.
   private val nonSchedulableStates: Set[ObservationWorkflowState] =
     Set(
