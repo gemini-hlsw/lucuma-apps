@@ -3,6 +3,8 @@
 
 package explore.config.offsets
 
+import cats.Eval
+import cats.syntax.all.*
 import crystal.react.hooks.*
 import explore.Icons
 import explore.components.ui.ExploreStyles
@@ -22,49 +24,102 @@ import lucuma.ui.primereact.*
  * A button that opens a dialog with the science and the sky positions.
  *
  * @param offsets
- *   `None` when there are too many to show
+ *   the positions of the whole pattern, `None` when there are too many to show
  * @param note
  *   a caveat shown under the plots
+ * @param segments
+ *   the positions of each segment. They are costly, so they are only computed for an open dialog.
+ * @param segment
+ *   the number of the segment to show instead of the whole pattern
+ * @param enabled
+ *   whether the segment has positions to show, as its positions are not known yet
  */
-final case class OffsetsButton(offsets: Option[SequenceOffsets], note: Option[String])
-    extends ReactFnProps(OffsetsButton)
+final case class OffsetsButton(
+  offsets:  Option[SequenceOffsets],
+  note:     Option[String],
+  segments: Eval[List[Option[SequenceOffsets]]] = Eval.now(Nil),
+  segment:  Option[Int] = None,
+  enabled:  Boolean = true
+) extends ReactFnProps(OffsetsButton):
+  val what: String = segment.fold("the offset positions")(n => s"the positions of segment $n")
+
+  val hasOffsets: Boolean = segment.fold(offsets.exists(_.hasOffsets))(_ => enabled)
+
+  def shown: Option[SequenceOffsets] =
+    segment.fold(offsets)(n => segments.value.lift(n - 1).flatten)
 
 object OffsetsButton
     extends ReactFnComponent[OffsetsButton](props =>
       for show <- useStateView(false)
       yield
-        def panel(name: String, positions: List[Offset]): Option[VdomNode] =
-          Option.when(positions.nonEmpty):
+        val tooMany: String =
+          s"Too many positions to show, the limit is ${SequenceOffsets.MaxPositions}"
+
+        def panel(
+          name:      String,
+          shown:     SequenceOffsets,
+          positions: SequenceOffsets => List[Offset]
+        ): Option[VdomNode] =
+          Option.when(positions(shown).nonEmpty):
+            val segments: List[(Option[SequenceOffsets], Int)] =
+              if props.segment.isEmpty then props.segments.value.zipWithIndex else Nil
+            // A position that several segments visit takes the colour of the first one.
+            val groups: Map[Offset, Int]                       =
+              if segments.sizeIs > 1 then
+                segments.reverse.flatMap((s, i) => s.foldMap(positions).tupleRight(i)).toMap
+              else Map.empty
             <.div(
-              <.h4(s"$name (${positions.length})"),
-              OffsetGridDisplay(positions, id = s"explore-imaging-offsets-${name.toLowerCase}")
+              <.h4(s"$name (${positions(shown).length})"),
+              OffsetGridDisplay(
+                positions(shown),
+                id = s"explore-imaging-offsets-${name.toLowerCase}",
+                groups = groups
+              ),
+              <.div(OffsetGridStyles.Legend)(
+                segments
+                  .filter((s, _) => groups.nonEmpty && s.exists(positions(_).nonEmpty))
+                  .toTagMod(using
+                    (_, i) => <.span(<.span(OffsetGridStyles.group(i)), s"Segment ${i + 1}")
+                  )
+              )
             )
 
         React.Fragment(
           Button(
             onClick = show.set(true),
             icon = Icons.LocationDot,
-            disabled = !props.offsets.exists(_.hasOffsets),
-            tooltip = props.offsets.fold(
-              s"Too many positions to show, the limit is ${SequenceOffsets.MaxPositions}"
-            )(o => if o.hasOffsets then "Show the offset positions" else "There are no offsets"),
+            disabled = !props.hasOffsets,
+            text = props.segment.isDefined,
+            severity =
+              if props.segment.isDefined then Button.Severity.Secondary
+              else Button.Severity.Primary,
+            tooltip =
+              if props.hasOffsets then s"Show ${props.what}"
+              else if props.segment.isEmpty && props.offsets.isEmpty then tooMany
+              else "There are no offsets",
             tooltipOptions = TooltipOptions(position = Tooltip.Position.Top, showOnDisabled = true)
           ).mini.compact.withMods(
-            testId       := "explore-imaging-offsets",
-            ^.aria.label := "Show the offset positions"
+            testId       := props.segment.fold("explore-imaging-offsets")(_ =>
+              "explore-imaging-segment-offsets"
+            ),
+            ^.aria.label := s"Show ${props.what}"
           ),
           Dialog(
             visible = show.get,
             onHide = show.set(false),
-            header = "Offsets",
+            header = props.segment.fold("Offsets")(n => s"Offsets of segment $n"),
             position = DialogPosition.Top,
             modal = true,
             resizable = false
           )(
-            <.div(ExploreStyles.SequenceOffsets)(
-              props.offsets.flatMap(o => panel("Science", o.science)),
-              props.offsets.flatMap(o => panel("Sky", o.sky))
-            ),
+            // The dialog's content is built even while it is closed.
+            if show.get then
+              props.shown.fold[VdomNode](<.div(tooMany)): o =>
+                <.div(ExploreStyles.SequenceOffsets)(
+                  panel("Science", o, _.science),
+                  panel("Sky", o, _.sky)
+                )
+            else EmptyVdom,
             props.note.map[VdomNode](<.div(_))
           )
         )

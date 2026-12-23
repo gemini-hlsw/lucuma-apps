@@ -11,6 +11,7 @@ import explore.model.display.given
 import explore.model.inputCodecs
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.core.enums.StepGuideState
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.*
 import lucuma.core.model.sequence.TelescopeConfig
@@ -21,13 +22,19 @@ import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
 import monocle.Lens
 
+/**
+ * @param explicitGuiding
+ *   the guide state of an offset added to an explicit list
+ */
 final case class TelescopeConfigGeneratorEditor(
-  id:          NonEmptyString,
-  label:       VdomNode,
-  value:       View[Option[TelescopeConfigGenerator]],
-  showCenter:  Boolean,
-  readonly:    Boolean,
-  maxExplicit: Int = Int.MaxValue
+  id:              NonEmptyString,
+  label:           VdomNode,
+  value:           View[Option[TelescopeConfigGenerator]],
+  showCenter:      Boolean,
+  readonly:        Boolean,
+  maxExplicit:     Int = Int.MaxValue,
+  typeSelector:    Boolean = true,
+  explicitGuiding: StepGuideState = StepGuideState.Enabled
 ) extends ReactFnProps(TelescopeConfigGeneratorEditor)
 
 object TelescopeConfigGeneratorEditor
@@ -59,20 +66,23 @@ object TelescopeConfigGeneratorEditor
         NonEmptyString.unsafeFrom(s"${props.id.value}-$suffix")
 
       React.Fragment(
-        FormEnumDropdown[TelescopeConfigGeneratorType](
-          id = fieldId("grid-type"),
-          label = props.label,
-          value = TelescopeConfigGeneratorType.fromTelescopeConfigGenerator(props.value.get),
-          onChange = gt => props.value.set(gt.init),
-          disabled = props.readonly
-        ),
+        Option.when(props.typeSelector):
+          FormEnumDropdown[TelescopeConfigGeneratorType](
+            id = fieldId("grid-type"),
+            label = props.label,
+            value = TelescopeConfigGeneratorType.fromTelescopeConfigGenerator(props.value.get),
+            onChange = gt => props.value.set(gt.init),
+            disabled = props.readonly
+          )
+        ,
         <.div(ExploreStyles.TelescopeConfigGeneratorOffsets)(
           explicitOpt.map: explicit =>
             TelescopeConfigsEditor(
               telescopeConfigs = explicit.zoom(TelescopeConfigGeneratorEditor.positions),
               maxOffsets = props.maxExplicit,
               readonly = props.readonly,
-              idPrefix = props.id.value
+              idPrefix = props.id.value,
+              newConfig = TelescopeConfigSpec.Default.copy(guiding = props.explicitGuiding)
             ),
           randomOpt.map { random =>
             React.Fragment(

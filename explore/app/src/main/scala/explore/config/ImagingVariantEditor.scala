@@ -3,6 +3,7 @@
 
 package explore.config
 
+import cats.Eval
 import cats.data.NonEmptyList
 import cats.syntax.all.*
 import crystal.react.View
@@ -54,7 +55,10 @@ object ImagingVariantEditor
                      val exposures: NonEmptyList[Option[PosInt]] =
                        props.exposureTimeModes
                          .map(ExposureTimeMode.timeAndCount.getOption(_).map(_.count))
-                     (SequenceOffsets.fromVariant(variant, exposures), exposures.exists(_.isEmpty))
+                     (SequenceOffsets.fromVariant(variant, exposures),
+                      exposures.exists(_.isEmpty),
+                      Eval.later(SequenceOffsets.segmentsFromVariant(variant, exposures))
+                     )
       yield
         val groupedView: Option[View[ImagingVariant.Grouped]]         =
           props.variant.zoom(ImagingVariant.grouped).toOptionView
@@ -74,6 +78,8 @@ object ImagingVariantEditor
               Option.when(offsets.value._2):
                 s"Filters in signal to noise mode are drawn with ${SequenceOffsets.NominalExposures} " +
                   "exposures. The real number comes from the ITC."
+              ,
+              segments = offsets.value._3
             )
           )
 
@@ -119,7 +125,8 @@ object ImagingVariantEditor
                 grouped.zoom(ImagingVariant.Grouped.roundUp),
                 grouped.zoom(ImagingVariant.Grouped.exposuresPerOffset).some,
                 props.readonly,
-                offsetsButton
+                offsetsButton,
+                offsets.value._3.some
               )
             ),
           interleavedView.map[VdomNode]: interleaved =>
@@ -128,7 +135,8 @@ object ImagingVariantEditor
               interleaved.zoom(ImagingVariant.Interleaved.roundUp),
               interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset).some,
               props.readonly,
-              offsetsButton
+              offsetsButton,
+              offsets.value._3.some
             ),
           preImagingView.map[VdomNode]: preImaging =>
             React.Fragment(
@@ -167,7 +175,7 @@ object ImagingVariantEditor
                 readonly = props.readonly,
                 inputClass = LucumaPrimeStyles.FormField
               ),
-              ImagingOffsetsEditor.exposuresPerOffsetInput(
+              ImagingPatternEditor.exposuresPerOffsetInput(
                 "preImaging-exposures-per-offset".refined,
                 preImaging.zoom(ImagingVariant.PreImaging.exposuresPerOffset),
                 props.readonly

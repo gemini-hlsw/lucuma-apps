@@ -2438,6 +2438,11 @@ svg.fa-check.explore-success-icon {
     border-bottom: 1px solid var(--site-border-color);
   }
 
+  // A panel with only two columns gives the spare one to the column that holds the offsets.
+  .explore-imaging-upper-grid:has(> :nth-child(2):last-child) > :has(.explore-offset-segments) {
+    grid-column: span 2;
+  }
+
   .explore-igrins2-upper-grid,
   .explore-scorpio-upper-grid {
     display: grid;
@@ -2916,6 +2921,11 @@ svg.fa-check.explore-success-icon {
         'col2' auto
         'col3' auto
         / auto;
+    }
+
+    // The selector is the wide one again, a weaker one would lose to it.
+    .explore-imaging-upper-grid:has(> :nth-child(2):last-child) > :has(.explore-offset-segments) {
+      grid-column: auto;
     }
 
     .explore-igrins2-upper-grid {
@@ -5999,6 +6009,97 @@ span.explore-offsets-count {
   }
 }
 
+// One row per offset segment, spanning the parent form's label and field columns.
+// The title is as wide as the list, so the plot button after it ends where the rows do.
+.explore-offset-pattern-title,
+.explore-offset-segments {
+  justify-self: stretch;
+  max-width: 44em;
+}
+
+.explore-offset-segments {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr) 3em auto auto;
+  gap: 0.25em;
+  align-items: center;
+
+  .p-dropdown {
+    width: 100%;
+
+    .p-dropdown-trigger {
+      width: 1.4rem;
+    }
+
+    .p-dropdown-label {
+      padding-right: 0;
+    }
+  }
+}
+
+// The panel is narrow, so the row buttons are kept small. The form column in the selector is
+// there to outweigh the button size rules.
+.pl-form-column .explore-offset-segments .p-button {
+  padding-inline: 0.1em;
+  width: auto;
+  min-width: 0;
+  color: var(--text-color);
+
+  &:disabled {
+    opacity: 0.25;
+  }
+}
+
+// The header and each row are cards that share the columns of the list.
+.explore-offset-segments-header,
+.explore-offset-segment-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 0 0.3em;
+}
+
+.explore-offset-segments-header,
+.explore-offset-segments-footer > span,
+.explore-offset-round-up label {
+  font-size: smaller;
+  color: var(--text-color-secondary);
+}
+
+.explore-offset-segment-row {
+  padding-block: 0.25em;
+  border: 1px solid var(--site-border-color);
+  border-radius: var(--border-radius);
+
+  &.explore-offset-segment-row-open {
+    background: var(--tile-title-background);
+  }
+}
+
+.explore-offset-segment-settings {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: [label] auto [field] 1fr;
+  column-gap: 1em;
+  margin-top: 0.25em;
+  padding: 0.5em 0.3em 0.25em 2.5em;
+  border-top: 1px solid var(--site-border-color);
+}
+
+.explore-offset-segments-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25em;
+
+  .p-button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
 .explore-telescope-config-generator-offsets {
   grid-column: 1 / span 2;
   align-items: center;
@@ -6143,6 +6244,52 @@ label:has([data-testid='explore-imaging-offsets']) {
   padding: 0;
 }
 
+// Orange is left out, the arrows between positions use it.
+.offset-grid-group-0 {
+  --offset-group-color: var(--blue-400);
+}
+
+.offset-grid-group-1 {
+  --offset-group-color: var(--green-400);
+}
+
+.offset-grid-group-2 {
+  --offset-group-color: var(--purple-400);
+}
+
+.offset-grid-group-3 {
+  --offset-group-color: var(--teal-400);
+}
+
+.offset-grid-group-4 {
+  --offset-group-color: var(--pink-400);
+}
+
+.offset-grid-group-5 {
+  --offset-group-color: var(--yellow-400);
+}
+
+.offset-grid-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25em 1em;
+  font-size: smaller;
+
+  > span {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+  }
+
+  [class*='offset-grid-group-'] {
+    width: 0.7em;
+    height: 0.7em;
+    border-radius: 50%;
+    background: var(--offset-group-color);
+  }
+}
+
 .p-dialog .p-dialog-content:has(> .explore-sequence-offsets) {
   padding: 0 1rem 1rem;
 }
@@ -6185,8 +6332,8 @@ label:has([data-testid='explore-imaging-offsets']) {
 
   .offset-grid-points {
     circle {
-      fill: var(--explore-accent-color);
-      stroke: var(--explore-accent-color);
+      fill: var(--offset-group-color, var(--explore-accent-color));
+      stroke: var(--offset-group-color, var(--explore-accent-color));
       stroke-width: 1;
     }
   }

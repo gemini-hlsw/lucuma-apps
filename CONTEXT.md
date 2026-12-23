@@ -395,6 +395,44 @@ _Avoid_: template, mode
 A preset (and a calibration target role) for observing a standard star to
 correct atmospheric absorption. F2's default nod pattern.
 
+### Imaging offset patterns
+
+These terms are defined in lucuma-core and used here unchanged.
+
+**Offset Generator**:
+What says where the telescope positions of an imaging observation are: nowhere but the
+Base Position, an explicit list, or positions computed from a shape (random, spiral,
+uniform, fixed grid). It gives positions only, and starts again from the first when they
+run out.
+_Avoid_: generator (alone), offsets (the positions, not what produces them), sky generator
+
+**Offset Segment**:
+A number of positions taken from one Offset Generator, either as object or as sky, guided
+or not. By default the object is guided and the sky is not.
+_Avoid_: segment (alone, outside the UI), sky count, step
+
+**All Segment**:
+An Offset Segment with no count: it takes as many object positions as the filter's
+exposures need. Only an object segment may be one, and it is then the pattern's only object
+segment.
+_Avoid_: unlimited segment, remainder
+
+**Offset Pattern**:
+The Offset Generators of an imaging observation together with the ordered Offset Segments
+that draw from them. Without an All Segment it repeats in Offset Cycles; with one it runs
+a single time.
+_Avoid_: offsets, dither pattern, sky bracket (one particular pattern: sky, object, sky)
+
+**Offset Cycle**:
+One pass over every Offset Segment of an Offset Pattern. Cycles repeat until each filter
+has its object exposures. Sky exposures do not count towards what a filter requires.
+_Avoid_: iteration, repeat
+
+**Round-Up**:
+Finishing every Offset Cycle and every position once started, even though that takes more
+object exposures than the filter requires. Off by default.
+_Avoid_: complete cycles, padding
+
 ### AEON / Multi-Facility Proposals
 
 **AEON Multi-Facility Proposal**:
