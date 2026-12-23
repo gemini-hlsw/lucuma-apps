@@ -271,7 +271,7 @@ object ImagingPatternEditor
         React.Fragment(
           // A click on the label would otherwise reach the button in labelExtra.
           <.label(
-            ExploreStyles.ImagingPreImagingOffsetsLabel,
+            ExploreStyles.ImagingPreImagingOffsetsLabel |+| ExploreStyles.OffsetPatternTitle,
             ^.onClick ==> (_.preventDefaultCB),
             "Offset Pattern",
             HelpIcon("configuration/imaging/offsets.md".refined),

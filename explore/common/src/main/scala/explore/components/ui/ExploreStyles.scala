@@ -547,6 +547,7 @@ object ExploreStyles:
   val ImagingPreImagingRow: Css            = Css("explore-imaging-pre-imaging-row")
   val ImagingPreImagingOffsetsLabel: Css   = Css("explore-imaging-pre-imaging-offsets-label")
   val ImagingUpperGrid: Css                = Css("explore-imaging-upper-grid")
+  val OffsetPatternTitle: Css              = Css("explore-offset-pattern-title")
   val OffsetSegments: Css                  = Css("explore-offset-segments")
   val OffsetSegmentsHeader: Css            = Css("explore-offset-segments-header")
   val OffsetSegmentRow: Css                = Css("explore-offset-segment-row")

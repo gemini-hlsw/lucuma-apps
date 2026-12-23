@@ -2438,6 +2438,11 @@ svg.fa-check.explore-success-icon {
     border-bottom: 1px solid var(--site-border-color);
   }
 
+  // A panel with only two columns gives the spare one to the column that holds the offsets.
+  .explore-imaging-upper-grid:has(> :nth-child(2):last-child) > :has(.explore-offset-segments) {
+    grid-column: span 2;
+  }
+
   .explore-igrins2-upper-grid,
   .explore-scorpio-upper-grid {
     display: grid;
@@ -2916,6 +2921,10 @@ svg.fa-check.explore-success-icon {
         'col2' auto
         'col3' auto
         / auto;
+    }
+
+    .explore-imaging-upper-grid > :has(.explore-offset-segments) {
+      grid-column: auto;
     }
 
     .explore-igrins2-upper-grid {
@@ -5995,6 +6004,13 @@ span.explore-offsets-count {
 }
 
 // One row per offset segment, spanning the parent form's label and field columns.
+// The title is as wide as the list, so the plot button after it ends where the rows do.
+.explore-offset-pattern-title,
+.explore-offset-segments {
+  justify-self: stretch;
+  max-width: 44em;
+}
+
 .explore-offset-segments {
   grid-column: 1 / -1;
   display: grid;
