@@ -34,6 +34,28 @@ class SegmentRowsSuite extends munit.FunSuite:
     assertEquals(rs.map(_.count.map(_.value)).toList, List(2.some, none, 2.some))
     assertValid(rs)
 
+  // The ODB ties a manual guide star to the bracket, so an edit taken back must give it again.
+  test("a sky bracket edited and restored is the same bracket"):
+    val rs     = rowsOf(bracket)
+    val edited = rs.map(r => if r.isAll then r else r.copy(count = PosInt1.some))
+    val back   = SegmentRows.rows.replace(rs)(SegmentRows.rows.replace(edited)(bracket))
+    assertEquals(back, bracket)
+    assertEquals(ImagingPattern.skyBracket.getOption(back).isDefined, true)
+
+  private def positionGuiding(r: SegmentRow): List[StepGuideState] =
+    r.generator
+      .flatMap(TelescopeConfigGenerator.enumerated.getOption)
+      .foldMap(_.values.toList.map(_.guiding))
+
+  test("an explicit list follows the purpose of its row"):
+    val rs  = SegmentRows.setType(1, TelescopeConfigGeneratorType.Explicit):
+      rowsOf(bracket).map(SegmentRow.fixedCount.modify(identity))
+    assertEquals(positionGuiding(rs.toList(1)), List(StepGuideState.Enabled))
+    val sky = SegmentRows.setPurpose(1, OffsetPurpose.Sky):
+      SegmentRows.setPurpose(0, OffsetPurpose.Object)(rs)
+    assertEquals(sky.toList(1).purpose, OffsetPurpose.Sky)
+    assertEquals(positionGuiding(sky.toList(1)), List(StepGuideState.Disabled))
+
   test("a pattern with a shared generator has no rows"):
     val shared = ImagingPattern(
       List(grid),

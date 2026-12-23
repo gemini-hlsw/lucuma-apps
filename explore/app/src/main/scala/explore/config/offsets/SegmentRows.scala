@@ -60,7 +60,10 @@ object SegmentRow:
 object SegmentRows:
   type Rows = NonEmptyList[SegmentRow]
 
-  /** Empty for a pattern where two segments share a generator, which rows cannot express. */
+  /**
+   * Empty for a pattern where two segments share a generator, which rows cannot express. The
+   * generator of an all segment is written first, as core and the ODB expect of a sky bracket.
+   */
   val rows: Optional[ImagingPattern, Rows] =
     Optional[ImagingPattern, Rows](p =>
       val idxs: List[Int] = p.segments.toList.map(_.generatorIdx)
@@ -68,9 +71,11 @@ object SegmentRows:
         p.segments.map(s => SegmentRow(p.generators(s.generatorIdx), s.purpose, s.count, s.guiding))
     )(rs =>
       _ =>
+        val (all, counted)   = rs.toList.zipWithIndex.partition((r, _) => r.isAll)
+        val order: List[Int] = (all ++ counted).map((_, i) => i)
         ImagingPattern(
-          rs.toList.map(_.generator),
-          rs.zipWithIndex.map((r, i) => Segment(i, r.purpose, r.guiding, r.count))
+          order.map(rs.toList(_).generator),
+          rs.zipWithIndex.map((r, i) => Segment(order.indexOf(i), r.purpose, r.guiding, r.count))
         )
     )
 
@@ -100,14 +105,15 @@ object SegmentRows:
   def setPurpose(i: Int, purpose: OffsetPurpose)(rs: Rows): Rows =
     if purposeLocked(rs, i) then rs
     else
+      val guiding: StepGuideState = SegmentRow.defaultGuiding(purpose)
       modAt(rs, i): r =>
         r.copy(
           purpose = purpose,
-          // A sky segment with no offsets has no positions.
-          generator = r.generator.orElse:
-            SegmentRow.NewSky.generator.filter(_ => purpose === OffsetPurpose.Sky)
-          ,
-          guiding = Option.unless(r.isExplicit)(SegmentRow.defaultGuiding(purpose))
+          // A sky segment with no offsets has no positions. An explicit list guides by position.
+          generator = r.generator
+            .orElse(SegmentRow.NewSky.generator.filter(_ => purpose === OffsetPurpose.Sky))
+            .map(explicitValues.modify(_.map(_.copy(guiding = guiding)))),
+          guiding = Option.unless(r.isExplicit)(guiding)
         )
 
   /**

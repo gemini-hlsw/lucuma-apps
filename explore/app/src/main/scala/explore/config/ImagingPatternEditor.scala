@@ -233,7 +233,8 @@ object ImagingPatternEditor
                     value = rowView.zoom(SegmentRow.generator),
                     showCenter = true,
                     readonly = props.readonly,
-                    typeSelector = false
+                    typeSelector = false,
+                    explicitGuiding = SegmentRow.defaultGuiding(r.purpose)
                   )
                 )
             )

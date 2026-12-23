@@ -25,12 +25,17 @@ import scala.collection.immutable.SortedSet
 
 import scalajs.js
 
+/**
+ * @param newConfig
+ *   the offset that the add button appends
+ */
 final case class TelescopeConfigsEditor(
   telescopeConfigs: View[NonEmptyList[TelescopeConfigSpec]],
   pEnabled:         Boolean = true,
   maxOffsets:       Int = Int.MaxValue,
   readonly:         Boolean = false,
-  idPrefix:         String = "explicit-offsets"
+  idPrefix:         String = "explicit-offsets",
+  newConfig:        TelescopeConfigSpec = TelescopeConfigSpec.Default
 ) extends ReactFnProps(TelescopeConfigsEditor)
 
 /**
@@ -106,7 +111,7 @@ object TelescopeConfigsEditor
                         NonEmptyList
                           .fromList:
                             configs.take(idx) ++ configs.toList.drop(idx + 1)
-                          .getOrElse(NonEmptyList.one(TelescopeConfigSpec.Default)),
+                          .getOrElse(NonEmptyList.one(props.newConfig)),
                       readonly = props.readonly
                     )
                   )
@@ -121,7 +126,7 @@ object TelescopeConfigsEditor
             text = true,
             clazz = LucumaPrimeStyles.FormField |+| TelescopeConfigEditorStyles.AddOffset,
             onClick = scrollToEnd.set(true) >> props.telescopeConfigs.mod(
-              _.append(TelescopeConfigSpec.Default)
+              _.append(props.newConfig)
             )
           ).mini.compact.withMods(testId := "explore-offsets-add")
         )
