@@ -4267,6 +4267,11 @@ input[type='file'].explore-fileupload {
     .group-badge-title {
       display: flex;
       gap: 1rem;
+
+      .group-badge-count {
+        margin-left: 0.25rem;
+        font-variant-numeric: tabular-nums;
+      }
     }
 
     .group-badge-right {

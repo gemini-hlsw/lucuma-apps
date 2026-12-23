@@ -47,6 +47,14 @@ case class Group(
   def minimumRequired: Option[PosShort] =
     GroupConstraints.or.getOption(constraints).map(_.minimumRequired)
 
+  /**
+   * How many elements the group has, shown in place of its progress when progress isn't expected:
+   * "(n)" for an AND group, which requires all of them, or "(m/n)" for an OR group, which requires
+   * m of them.
+   */
+  def elementCount(elements: Int): String =
+    minimumRequired.fold(s"($elements)")(m => s"(${m.value}/$elements)")
+
   /** Whether interval violations make the group unschedulable. An OR group has no intervals. */
   def strictIntervals: Boolean = andConstraints.exists(_.strictIntervals)
 

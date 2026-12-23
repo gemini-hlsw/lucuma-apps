@@ -11,12 +11,15 @@ import crystal.Pot
 import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.NonNegShort
 import eu.timepit.refined.types.numeric.PosInt
+import eu.timepit.refined.types.numeric.PosShort
 import explore.model.arb.ArbExecution.given
 import explore.model.arb.ArbObservation.given
 import explore.model.enums.GroupWarning
 import explore.model.syntax.all.*
 import lucuma.core.enums.CalibrationRole
 import lucuma.core.enums.ObservationWorkflowState
+import lucuma.core.enums.ProgramType
+import lucuma.core.enums.ProposalStatus
 import lucuma.core.enums.SchedulingMode
 import lucuma.core.enums.TargetDisposition
 import lucuma.core.enums.TooActivation
@@ -260,11 +263,16 @@ class ProgramSummariesSuite extends ScalaCheckSuite:
       assertEquals(science.displayDisposition(Set.empty), TargetDisposition.Science)
       assertEquals(blind.displayDisposition(Set(twid.id)), TargetDisposition.BlindOffset)
 
-  private def groupWith(id: Long, progress: GroupProgress, system: Boolean = false): Group =
+  private def groupWith(
+    id:          Long,
+    progress:    GroupProgress,
+    system:      Boolean = false,
+    constraints: GroupConstraints = GroupConstraints.Default
+  ): Group =
     Group(
       Group.Id.fromLong(id).get,
       none,
-      GroupConstraints.Default,
+      constraints,
       system,
       Nil,
       none,
@@ -299,3 +307,26 @@ class ProgramSummariesSuite extends ScalaCheckSuite:
       groupWith(1, GroupProgress.Ongoing(NonNegInt.unsafeFrom(1), PosInt.unsafeFrom(2), none))
     val system  = groupWith(2, unschedulable, system = true)
     assertEquals(withGroups(ongoing, system).overviewGroupWarnings, Map.empty)
+
+  test("showsGroupProgress: a science program once accepted, and programs without proposals"):
+    val always = Set(
+      ProgramType.Calibration,
+      ProgramType.Commissioning,
+      ProgramType.Engineering,
+      ProgramType.Monitoring
+    )
+    ProgramType.values.foreach: t =>
+      ProposalStatus.values.foreach: s =>
+        val expected =
+          always.contains(t) || (t === ProgramType.Science && s === ProposalStatus.Accepted)
+        assertEquals(ProgramSummaries.showsGroupProgress(t, s), expected, s"$t, $s")
+    assertEquals(emptyPS.showsGroupProgress, false)
+
+  test("elementCount: an AND group gives its elements, an OR group how many it requires of them"):
+    val ongoing = GroupProgress.Ongoing(NonNegInt.unsafeFrom(0), PosInt.unsafeFrom(2), none)
+    assertEquals(groupWith(1, ongoing).elementCount(2), "(2)")
+    assertEquals(
+      groupWith(2, ongoing, constraints = GroupConstraints.Or(PosShort.unsafeFrom(2)))
+        .elementCount(3),
+      "(2/3)"
+    )
