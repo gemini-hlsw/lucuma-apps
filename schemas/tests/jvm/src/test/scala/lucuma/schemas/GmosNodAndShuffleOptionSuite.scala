@@ -3,10 +3,13 @@
 
 package lucuma.schemas.model
 
+import cats.data.NonEmptyList
 import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.GmosNodAndShufflePreset
+import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.StepGuideState
+import lucuma.core.math.Angle
 import lucuma.core.math.Offset
 import lucuma.core.math.SignalToNoise
 import lucuma.core.math.Wavelength
@@ -205,3 +208,69 @@ class GmosNodAndShuffleOptionSuite extends FunSuite:
     assertEquals(option.explicitShuffleCycles, cycles(4).some)
     assertTimes(option, 4, 76.secTimeSpan, 608.secTimeSpan)
     assertAsOdb(option, 600.secTimeSpan, "4 cycles in 600 s")
+
+  private def position(
+    p:       Int,
+    q:       BigDecimal,
+    guiding: StepGuideState,
+    purpose: OffsetPurpose
+  ): TelescopeConfigSpec =
+    TelescopeConfigSpec(
+      Offset(Offset.P(Angle.fromBigDecimalArcseconds(BigDecimal(p))),
+             Offset.Q(Angle.fromBigDecimalArcseconds(q))
+      ),
+      guiding,
+      purpose.some
+    )
+
+  private def onObject(q: BigDecimal): TelescopeConfigSpec =
+    position(0, q, StepGuideState.Enabled, OffsetPurpose.Object)
+
+  private val Sky: TelescopeConfigSpec =
+    position(60, BigDecimal(60), StepGuideState.Disabled, OffsetPurpose.Sky)
+
+  // As the ODB returns it for a micro shuffle mask of 4" slits: a nod of a quarter of the slit.
+  private val MicroShuffleMask: GmosNodAndShuffleOption =
+    Default.copy(defaultTelescopeConfigA = onObject(BigDecimal(-1)),
+                 defaultTelescopeConfigB = onObject(BigDecimal(1))
+    )
+
+  // As the ODB returns it for a band shuffle mask: on the target, then to sky.
+  private val BandShuffleMask: GmosNodAndShuffleOption =
+    Default.copy(defaultTelescopeConfigA = onObject(BigDecimal(0)), defaultTelescopeConfigB = Sky)
+
+  private val ForMos: NonEmptyList[GmosNodAndShufflePreset] = GmosNodAndShufflePreset.ForMos
+
+  private def handEdited(option: GmosNodAndShuffleOption): GmosNodAndShuffleOption =
+    option.copy(
+      explicitTelescopeConfigA = onObject(BigDecimal(-3)).some,
+      explicitTelescopeConfigB = onObject(BigDecimal(3)).some
+    )
+
+  test("MOS presets: the defaults of a micro shuffle mask are the micro shuffle preset"):
+    assertEquals(MicroShuffleMask.preset(ForMos),
+                 GmosNodAndShufflePreset.MosMicroShuffleNodAlongSlit.some
+    )
+
+  test("MOS presets: the defaults of a band shuffle mask are the nod to sky preset"):
+    assertEquals(BandShuffleMask.preset(ForMos), GmosNodAndShufflePreset.MosNodToSky.some)
+
+  test("MOS presets: micro shuffle on a micro shuffle mask leaves the positions to the ODB"):
+    val option =
+      handEdited(MicroShuffleMask).withPreset(GmosNodAndShufflePreset.MosMicroShuffleNodAlongSlit)
+    assertEquals((option.explicitTelescopeConfigA, option.explicitTelescopeConfigB), (none, none))
+
+  test("MOS presets: hand-edited positions are no preset"):
+    assertEquals(handEdited(BandShuffleMask).preset(ForMos), none)
+
+  // The first MOS preset is micro shuffle, which is not what a band shuffle mask defaults to.
+  test("default positions: back to nod to sky on a band shuffle mask"):
+    val option = handEdited(BandShuffleMask).withDefaultPositions
+    assertEquals((option.explicitTelescopeConfigA, option.explicitTelescopeConfigB), (none, none))
+    assertEquals(option.preset(ForMos), GmosNodAndShufflePreset.MosNodToSky.some)
+
+  test("default positions: back to the mask's nod on a micro shuffle mask"):
+    val option = handEdited(MicroShuffleMask).withDefaultPositions
+    assertEquals((option.telescopeConfigA, option.telescopeConfigB),
+                 (onObject(BigDecimal(-1)), onObject(BigDecimal(1)))
+    )

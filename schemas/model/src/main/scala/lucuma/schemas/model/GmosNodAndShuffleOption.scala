@@ -149,6 +149,13 @@ case class GmosNodAndShuffleOption(
         explicitTelescopeConfigB = Option.unless(isDefault)(toSpec(b))
       )
 
+  /**
+   * Nods as the mode does by default: the positions the ODB works out, which in MOS follow the
+   * mask. Not `withPreset` of the first preset: with a band shuffle mask that is not the default.
+   */
+  def withDefaultPositions: GmosNodAndShuffleOption =
+    copy(explicitTelescopeConfigA = none, explicitTelescopeConfigB = none)
+
   // Choosing a preset is not a customization: only hand-edited nod positions are.
   def isCustomized(presets: NonEmptyList[GmosNodAndShufflePreset]): Boolean =
     preset(presets).isEmpty ||

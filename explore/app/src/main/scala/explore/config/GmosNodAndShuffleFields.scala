@@ -168,7 +168,7 @@ object GmosNodAndShuffleFields
               disabled = props.disabled,
               // A preset is a supported choice: only hand-edited positions are flagged.
               showRevert = activePreset.isEmpty && props.showCustomization,
-              onRevert = positions.mod(_.withPreset(props.presets.head)),
+              onRevert = positions.mod(_.withDefaultPositions),
               title = "Nod"
             ),
             <.div(TelescopeConfigEditorStyles.List)(
