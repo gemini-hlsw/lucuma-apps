@@ -101,6 +101,7 @@ object ImagingPatternEditor
               tooltip = tooltip,
               disabled = props.readonly || !enabled,
               text = true,
+              severity = Button.Severity.Secondary,
               onClick = onClick
             ).mini.compact
 
@@ -116,7 +117,9 @@ object ImagingPatternEditor
 
             // Each cell is wrapped: a form field placed in the grid itself goes to the form's
             // own column.
-            TagMod(
+            <.div(
+              ExploreStyles.OffsetSegmentRow |+| ExploreStyles.OffsetSegmentRowOpen.when_(isOpen)
+            )(
               <.div(
                 Button(
                   label = s"${i + 1}",
@@ -124,6 +127,7 @@ object ImagingPatternEditor
                   tooltip = "Segment settings",
                   disabled = r.generator.isEmpty,
                   text = true,
+                  severity = Button.Severity.Secondary,
                   onClick = open.setState(Option.unless(isOpen)(i))
                 ).mini.compact
               ),
@@ -188,13 +192,13 @@ object ImagingPatternEditor
               ),
               <.div(
                 iconButton(
-                  Icons.ChevronDoubleUp,
+                  Icons.AngleUp,
                   "Move up",
                   i > 0,
                   edit(SegmentRows.move(i, -1)) >> closeAfter
                 ),
                 iconButton(
-                  Icons.ChevronDoubleDown,
+                  Icons.AngleDown,
                   "Move down",
                   i < rows.length - 1,
                   edit(SegmentRows.move(i, 1)) >> closeAfter
@@ -226,12 +230,14 @@ object ImagingPatternEditor
             )
 
           <.div(ExploreStyles.OffsetSegments)(
-            <.span(),
-            <.span("Purpose"),
-            <.span("Positions from"),
-            <.span("Count"),
-            <.span("Guide"),
-            <.span(),
+            <.div(ExploreStyles.OffsetSegmentsHeader)(
+              <.span(),
+              <.span("Purpose"),
+              <.span("Positions from"),
+              <.span("Count"),
+              <.span("Guide"),
+              <.span()
+            ),
             rowsView.toNelOfViews.toList.zipWithIndex.map(row).toTagMod,
             <.div(ExploreStyles.OffsetSegmentsFooter)(
               Button(
@@ -239,6 +245,7 @@ object ImagingPatternEditor
                 icon = Icons.New,
                 disabled = props.readonly,
                 text = true,
+                severity = Button.Severity.Secondary,
                 onClick = edit(SegmentRows.add) >> open.setState(rows.length.some)
               ).mini.compact,
               <.span(
