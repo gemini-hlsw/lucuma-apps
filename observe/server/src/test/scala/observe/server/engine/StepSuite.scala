@@ -4,6 +4,7 @@
 package observe.server.engine
 
 import cats.data.NonEmptyList
+import cats.effect.Deferred
 import cats.effect.IO
 import cats.effect.Ref
 import cats.effect.testkit.TestControl
@@ -208,10 +209,13 @@ class StepSuite extends CatsEffectSuite {
 
   // Simulates `stepInterruptRequested` being set while the exposure itself is already running (e.g. a
   // stop/abort/pause of the exposure), as opposed to a Rewind request made while configuring.
+  // The action waits for the engine to handle the stop before completing: they race otherwise.
   def observeSettingStepInterruptRequested(eng: Engine[IO]): Action[IO] = fromF[IO](
     ActionType.Observe,
     for {
-      _ <- eng.offer(Event.actionStop(obsId, _ => Stream.empty))
+      handled <- Deferred[IO, Unit]
+      _       <- eng.offer(Event.actionStop(obsId, _ => Stream.exec(handled.complete(()).void)))
+      _       <- handled.get
     } yield Result.OK(DummyResult)
   )
 
