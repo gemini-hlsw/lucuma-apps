@@ -63,6 +63,8 @@ sealed abstract class ObservingMode(val instrument: Option[Instrument])
     case ObservingMode.GmosNorthLongSlit(nodAndShuffle = option) => option.isDefined
     case ObservingMode.GmosSouthLongSlit(nodAndShuffle = option) => option.isDefined
     case ObservingMode.GmosSouthIfu(nodAndShuffle = option)      => option.isDefined
+    case ObservingMode.GmosNorthMos(nodAndShuffle = option)      => option.isDefined
+    case ObservingMode.GmosSouthMos(nodAndShuffle = option)      => option.isDefined
     case _                                                       => false
 
   def obsModeType: ObservingModeType = this match
@@ -630,6 +632,7 @@ object ObservingMode:
     defaultTelescopeConfigs:   NonEmptyList[TelescopeConfigSpec],
     explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfigSpec]],
     exposureTimeMode:          ExposureTimeMode,
+    nodAndShuffle:             Option[GmosNodAndShuffleOption],
     acquisition:               GmosNorthMos.Acquisition
   ) extends ObservingMode(Instrument.GmosNorth.some) derives Eq:
     val xBin: GmosXBinning                                  =
@@ -662,6 +665,7 @@ object ObservingMode:
         explicitRoi.exists(_ =!= defaultRoi) ||
         explicitWavelengthDithers.exists(_ =!= defaultWavelengthDithers) ||
         telescopeConfigPresets.isCustomized(explicitTelescopeConfigs, defaultTelescopeConfigs) ||
+        nodAndShuffle.exists(_.isCustomized(GmosNodAndShufflePreset.ForMos)) ||
         acquisition.isCustomized
 
     def revertCustomizations: GmosNorthMos =
@@ -679,6 +683,7 @@ object ObservingMode:
         // A preset is a choice, not a customization, so it survives the revert.
         explicitTelescopeConfigs =
           telescopeConfigPresets.retain(explicitTelescopeConfigs, defaultTelescopeConfigs),
+        nodAndShuffle = nodAndShuffle.map(_.revertCustomizations(GmosNodAndShufflePreset.ForMos)),
         acquisition = acquisition.revertCustomizations
       )
 
@@ -755,6 +760,8 @@ object ObservingMode:
       Focus[GmosNorthMos](_.exposureTimeMode)
     val acquisition: Lens[GmosNorthMos, GmosNorthMos.Acquisition]                               =
       Focus[GmosNorthMos](_.acquisition)
+    val nodAndShuffle: Lens[GmosNorthMos, Option[GmosNodAndShuffleOption]]                      =
+      Focus[GmosNorthMos](_.nodAndShuffle)
 
   case class GmosSouthMos(
     initialGrating:            GmosSouthGrating,
@@ -781,6 +788,7 @@ object ObservingMode:
     defaultTelescopeConfigs:   NonEmptyList[TelescopeConfigSpec],
     explicitTelescopeConfigs:  Option[NonEmptyList[TelescopeConfigSpec]],
     exposureTimeMode:          ExposureTimeMode,
+    nodAndShuffle:             Option[GmosNodAndShuffleOption],
     acquisition:               GmosSouthMos.Acquisition
   ) extends ObservingMode(Instrument.GmosSouth.some) derives Eq:
     val xBin: GmosXBinning                                  =
@@ -813,6 +821,7 @@ object ObservingMode:
         explicitRoi.exists(_ =!= defaultRoi) ||
         explicitWavelengthDithers.exists(_ =!= defaultWavelengthDithers) ||
         telescopeConfigPresets.isCustomized(explicitTelescopeConfigs, defaultTelescopeConfigs) ||
+        nodAndShuffle.exists(_.isCustomized(GmosNodAndShufflePreset.ForMos)) ||
         acquisition.isCustomized
 
     def revertCustomizations: GmosSouthMos =
@@ -830,6 +839,7 @@ object ObservingMode:
         // A preset is a choice, not a customization, so it survives the revert.
         explicitTelescopeConfigs =
           telescopeConfigPresets.retain(explicitTelescopeConfigs, defaultTelescopeConfigs),
+        nodAndShuffle = nodAndShuffle.map(_.revertCustomizations(GmosNodAndShufflePreset.ForMos)),
         acquisition = acquisition.revertCustomizations
       )
 
@@ -906,6 +916,8 @@ object ObservingMode:
       Focus[GmosSouthMos](_.exposureTimeMode)
     val acquisition: Lens[GmosSouthMos, GmosSouthMos.Acquisition]                               =
       Focus[GmosSouthMos](_.acquisition)
+    val nodAndShuffle: Lens[GmosSouthMos, Option[GmosNodAndShuffleOption]]                      =
+      Focus[GmosSouthMos](_.nodAndShuffle)
 
   case class GmosNorthIfu(
     initialGrating:            GmosNorthGrating,

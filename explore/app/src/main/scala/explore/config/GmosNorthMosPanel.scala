@@ -27,6 +27,7 @@ import lucuma.react.common.ReactFnProps
 import lucuma.refined.*
 import lucuma.schemas.ObservationDB.Types.*
 import lucuma.schemas.model.CentralWavelength
+import lucuma.schemas.model.GmosNodAndShuffleOption
 import lucuma.schemas.model.ObservingMode
 import lucuma.schemas.odb.input.*
 import lucuma.ui.optics.*
@@ -160,10 +161,35 @@ case class GmosNorthMosPanel(
       )
       .view(_.map(_.map(_.toInput).toList).orUnassign)
 
-  def exposureTimeModeView: View[ExposureTimeMode] =
+  def nodAndShuffle: Option[Aligner[GmosNodAndShuffleOption, GmosNodAndShuffleConfigInput]] =
+    val option: Aligner[Option[GmosNodAndShuffleOption], GmosNodAndShuffleConfigInput] =
+      observingMode.zoom(
+        ObservingMode.GmosNorthMos.nodAndShuffle,
+        forceAssign(GmosNorthMosInput.nodAndShuffle.modify)(GmosNodAndShuffleConfigInput())
+      )
+    option.toOption
+
+  def exposureAndNodAndShuffle: View[(ExposureTimeMode, Option[GmosNodAndShuffleOption])] =
     observingMode
-      .zoom(ObservingMode.GmosNorthMos.exposureTimeMode, GmosNorthMosInput.exposureTimeMode.modify)
-      .view(_.toInput.assign)
+      .zoom(
+        mode => (mode.exposureTimeMode, mode.nodAndShuffle),
+        edit =>
+          mode =>
+            val (exposureTimeMode: ExposureTimeMode, option: Option[GmosNodAndShuffleOption]) =
+              edit((mode.exposureTimeMode, mode.nodAndShuffle))
+            mode.copy(exposureTimeMode = exposureTimeMode, nodAndShuffle = option)
+        ,
+        (edit: GmosNorthMosInput => GmosNorthMosInput) => edit
+      )
+      .viewMod: (exposureTimeMode, option) =>
+        GmosNorthMosInput.exposureTimeMode
+          .replace(exposureTimeMode.toInput.assign)
+          .andThen:
+            // Only a time and count mode changes the option, so only then is it sent.
+            option
+              .filter(_ => GmosNodAndShuffleOption.StepTime.getOption(exposureTimeMode).isDefined)
+              .fold(identity[GmosNorthMosInput]): nodAndShuffle =>
+                GmosNorthMosInput.nodAndShuffle.replace(nodAndShuffle.toInput.assign)
 
   def offsetsControl(disabled: Boolean): VdomNode =
     // A MOS mask has no single slit to nod along, so the positions are a plain list.

@@ -3,6 +3,7 @@
 
 package explore.config
 
+import cats.data.NonEmptyList
 import cats.syntax.all.*
 import crystal.react.View
 import explore.components.*
@@ -85,7 +86,10 @@ private[config] def mosAcquisitionPanel[Filter: Enumerated: Display](
  * mask picker, and shows the FPU as read-only once a mask is bound.
  */
 trait GmosMosPanelProps[Grating, Filter]
-    extends GmosSpectroscopyPanelProps[Grating, Filter, GmosCustomSlitWidth]:
+    extends GmosNodAndShufflePanelProps[Grating, Filter, GmosCustomSlitWidth]:
+  override def nodAndShufflePresets: NonEmptyList[GmosNodAndShufflePreset] =
+    GmosNodAndShufflePreset.ForMos
+
   def maskContext: MosMaskContext
   def maskInstrument: Instrument
 

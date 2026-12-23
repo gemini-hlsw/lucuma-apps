@@ -121,6 +121,20 @@ case class GmosNodAndShuffleOption(
     copy(explicitShuffleCycles = cycles)
       .atStepTime(cycles.fold(stepTime)(stepTimeOf(timePerPosition, _)))
 
+  // Micro shuffle nods by a fraction of the slits of the mask, which only the ODB knows: its
+  // defaults are those nods, unless the mask is a band shuffle one, whose defaults nod to sky.
+  private def positions(
+    preset: GmosNodAndShufflePreset
+  ): Option[(TelescopeConfig, TelescopeConfig)] =
+    val defaults: (TelescopeConfig, TelescopeConfig) =
+      (resolve(defaultTelescopeConfigA), resolve(defaultTelescopeConfigB))
+    preset match
+      case GmosNodAndShufflePreset.MosMicroShuffleNodAlongSlit
+          if !fixedPositions(GmosNodAndShufflePreset.MosNodToSky).contains(defaults) =>
+        defaults.some
+      case _ =>
+        fixedPositions(preset)
+
   /** The preset the nod positions come to, if any. Presets are not stored. */
   def preset(presets: NonEmptyList[GmosNodAndShufflePreset]): Option[GmosNodAndShufflePreset] =
     presets.find(positions(_).contains((resolve(telescopeConfigA), resolve(telescopeConfigB))))
@@ -178,8 +192,9 @@ object GmosNodAndShuffleOption:
   private def toSpec(config: TelescopeConfig): TelescopeConfigSpec =
     TelescopeConfigSpec(config.offset, config.guiding, config.purpose.some)
 
-  // Long slit and IFU presets need no mask design.
-  private def positions(
+  // The positions of a preset before a mask is attached, which is all there is to them outside
+  // micro shuffle.
+  private def fixedPositions(
     preset: GmosNodAndShufflePreset
   ): Option[(TelescopeConfig, TelescopeConfig)] =
     GmosNodAndShuffleConfig.positions(preset, none)
