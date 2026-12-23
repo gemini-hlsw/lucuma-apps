@@ -12,8 +12,8 @@ import eu.timepit.refined.types.string.NonEmptyString
 import explore.Icons
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
-import explore.config.offsets.SegmentRow
 import explore.config.offsets.OffsetsButton
+import explore.config.offsets.SegmentRow
 import explore.config.offsets.SegmentRows
 import explore.config.offsets.SequenceOffsets
 import explore.config.offsets.TelescopeConfigEditorStyles
