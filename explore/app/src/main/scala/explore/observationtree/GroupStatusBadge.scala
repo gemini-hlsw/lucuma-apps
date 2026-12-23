@@ -7,7 +7,6 @@ import cats.syntax.all.*
 import explore.Icons
 import explore.components.ui.ExploreStyles
 import explore.model.GroupProgressDisplay.*
-import explore.model.display.given
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.GroupStatus
