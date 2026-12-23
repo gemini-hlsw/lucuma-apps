@@ -3,6 +3,7 @@
 
 package explore.config.offsets
 
+import cats.syntax.all.*
 import crystal.react.hooks.*
 import explore.Icons
 import explore.components.ui.ExploreStyles
@@ -27,11 +28,14 @@ import lucuma.ui.primereact.*
  *   a caveat shown under the plots
  * @param segment
  *   the number of the segment the positions are of, `None` for the whole pattern
+ * @param segments
+ *   the positions of each segment of the whole pattern, to tell them apart in the plots
  */
 final case class OffsetsButton(
-  offsets: Option[SequenceOffsets],
-  note:    Option[String],
-  segment: Option[Int] = None
+  offsets:  Option[SequenceOffsets],
+  note:     Option[String],
+  segment:  Option[Int] = None,
+  segments: List[Option[SequenceOffsets]] = Nil
 ) extends ReactFnProps(OffsetsButton):
   val what: String = segment.fold("the offset positions")(n => s"the positions of segment $n")
 
@@ -39,12 +43,33 @@ object OffsetsButton
     extends ReactFnComponent[OffsetsButton](props =>
       for show <- useStateView(false)
       yield
-        def panel(name: String, positions: List[Offset]): Option[VdomNode] =
-          Option.when(positions.nonEmpty):
-            <.div(
-              <.h4(s"$name (${positions.length})"),
-              OffsetGridDisplay(positions, id = s"explore-imaging-offsets-${name.toLowerCase}")
-            )
+        // A position that several segments visit takes the colour of the first one.
+        def segmentOf(positions: SequenceOffsets => List[Offset]): Map[Offset, Int] =
+          if props.segments.sizeIs > 1 then
+            props.segments.zipWithIndex.reverse
+              .flatMap((s, i) => s.foldMap(positions).tupleRight(i))
+              .toMap
+          else Map.empty
+
+        def panel(name: String, positions: SequenceOffsets => List[Offset]): Option[VdomNode] =
+          props.offsets
+            .map(positions)
+            .filter(_.nonEmpty)
+            .map: ps =>
+              val groups: Map[Offset, Int] = segmentOf(positions)
+              <.div(
+                <.h4(s"$name (${ps.length})"),
+                OffsetGridDisplay(
+                  ps,
+                  id = s"explore-imaging-offsets-${name.toLowerCase}",
+                  groups = groups
+                ),
+                <.div(OffsetGridStyles.Legend)(
+                  groups.values.toList.distinct.sorted.toTagMod(using
+                    i => <.span(<.span(OffsetGridStyles.group(i)), s"Segment ${i + 1}")
+                  )
+                )
+              )
 
         React.Fragment(
           Button(
@@ -74,8 +99,8 @@ object OffsetsButton
             resizable = false
           )(
             <.div(ExploreStyles.SequenceOffsets)(
-              props.offsets.flatMap(o => panel("Science", o.science)),
-              props.offsets.flatMap(o => panel("Sky", o.sky))
+              panel("Science", _.science),
+              panel("Sky", _.sky)
             ),
             props.note.map[VdomNode](<.div(_))
           )

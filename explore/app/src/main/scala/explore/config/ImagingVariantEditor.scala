@@ -77,6 +77,8 @@ object ImagingVariantEditor
               Option.when(offsets.value._2):
                 s"Filters in signal to noise mode are drawn with ${SequenceOffsets.NominalExposures} " +
                   "exposures. The real number comes from the ITC."
+              ,
+              segments = offsets.value._3
             )
           )
 

@@ -13,9 +13,14 @@ import lucuma.react.common.*
 import lucuma.react.resizeDetector.hooks.*
 import lucuma.refined.*
 
+/**
+ * @param groups
+ *   the group of each offset, which gives its colour. An offset in no group has the default one.
+ */
 case class OffsetGridDisplay(
   offsets:          List[Offset],
   id:               String = "offset-grid",
+  groups:           Map[Offset, Int] = Map.empty,
   padding:          PosInt = 40.refined,
   verticalLines:    PosInt = 11.refined,
   horizontalLines:  PosInt = 11.refined,
@@ -323,7 +328,8 @@ object OffsetGridDisplay {
     showNumbers:  Boolean,
     id:           String,
     css:          Css,
-    fontSize:     String
+    fontSize:     String,
+    groups:       Map[Offset, Int]
   ): VdomNode =
     def offsetPoint(offsetValue: OffsetValues, idx: Int) =
       val p = offsetValue.p.toDouble
@@ -333,6 +339,7 @@ object OffsetGridDisplay {
 
       React.Fragment(
         <.circle(
+          groups.get(offsetValue.originalOffset).map(OffsetGridStyles.group).orEmpty,
           ^.key := s"$id-offset-$idx",
           ^.cx  := x.toDouble,
           ^.cy  := y.toDouble,
@@ -440,7 +447,8 @@ object OffsetGridDisplay {
               props.showNumbers,
               props.id,
               props.pointsCss,
-              gridLabelFontSize
+              gridLabelFontSize,
+              props.groups
             ).when(props.showOffsetPoints)
           )
         )

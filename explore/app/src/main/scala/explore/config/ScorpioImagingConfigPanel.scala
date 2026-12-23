@@ -121,7 +121,7 @@ object ScorpioImagingConfigPanel
                 readonly = readonly,
                 // A click on the label would otherwise reach the button.
                 labelExtra = <.span(^.onClick ==> (_.preventDefaultCB))(
-                  OffsetsButton(offsets.value._1, none)
+                  OffsetsButton(offsets.value._1, none, segments = offsets.value._2)
                 ),
                 segmentOffsets = offsets.value._2
               )

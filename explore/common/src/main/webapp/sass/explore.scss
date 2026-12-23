@@ -6238,6 +6238,52 @@ label:has([data-testid='explore-imaging-offsets']) {
   padding: 0;
 }
 
+// Orange is left out, the arrows between positions use it.
+.offset-grid-group-0 {
+  --offset-group-color: var(--blue-400);
+}
+
+.offset-grid-group-1 {
+  --offset-group-color: var(--green-400);
+}
+
+.offset-grid-group-2 {
+  --offset-group-color: var(--purple-400);
+}
+
+.offset-grid-group-3 {
+  --offset-group-color: var(--teal-400);
+}
+
+.offset-grid-group-4 {
+  --offset-group-color: var(--pink-400);
+}
+
+.offset-grid-group-5 {
+  --offset-group-color: var(--yellow-400);
+}
+
+.offset-grid-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25em 1em;
+  font-size: smaller;
+
+  > span {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+  }
+
+  [class*='offset-grid-group-'] {
+    width: 0.7em;
+    height: 0.7em;
+    border-radius: 50%;
+    background: var(--offset-group-color);
+  }
+}
+
 .p-dialog .p-dialog-content:has(> .explore-sequence-offsets) {
   padding: 0 1rem 1rem;
 }
@@ -6280,8 +6326,8 @@ label:has([data-testid='explore-imaging-offsets']) {
 
   .offset-grid-points {
     circle {
-      fill: var(--explore-accent-color);
-      stroke: var(--explore-accent-color);
+      fill: var(--offset-group-color, var(--explore-accent-color));
+      stroke: var(--offset-group-color, var(--explore-accent-color));
       stroke-width: 1;
     }
   }

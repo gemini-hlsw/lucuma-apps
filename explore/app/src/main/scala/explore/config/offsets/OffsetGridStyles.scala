@@ -14,3 +14,9 @@ object OffsetGridStyles:
   val Labels: Css       = Css("offset-grid-labels")
   val OffsetPoints: Css = Css("offset-grid-points")
   val Arrows: Css       = Css("offset-grid-arrows")
+  val Legend: Css       = Css("offset-grid-legend")
+
+  val GroupColors: Int = 6
+
+  /** The colour of a group of points, such as those of one segment. */
+  def group(i: Int): Css = Css(s"offset-grid-group-${i % GroupColors}")
