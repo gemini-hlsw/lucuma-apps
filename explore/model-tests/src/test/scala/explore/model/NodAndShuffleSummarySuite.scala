@@ -31,7 +31,10 @@ class NodAndShuffleSummarySuite extends FunSuite:
   private val Summary: NodAndShuffleSummary =
     NodAndShuffleSummary(PosInt.unsafeFrom(8), 60.secTimeSpan)
 
-  private def mos(nodAndShuffle: Option[NodAndShuffleSummary], etm: ExposureTimeMode): ObservingModeSummary =
+  private def mos(
+    nodAndShuffle: Option[NodAndShuffleSummary],
+    etm:           ExposureTimeMode
+  ): ObservingModeSummary =
     ObservingModeSummary.GmosNorthMos(
       GmosNorthGrating.R831_G5302,
       none,
