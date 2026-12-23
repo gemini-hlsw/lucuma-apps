@@ -6021,6 +6021,11 @@ span.explore-offsets-count {
   padding-inline: 0.3em;
   width: auto;
   min-width: 0;
+  color: var(--text-color);
+
+  &:disabled {
+    opacity: 0.25;
+  }
 }
 
 // The header and each row are cards that share the columns of the list.
