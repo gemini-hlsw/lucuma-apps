@@ -57,7 +57,10 @@ object ScorpioImagingConfigPanel
                         props.observingMode.get.roundUp,
                         props.observingMode.get.stepCount
                        )
-                     )(SequenceOffsets.fromPattern(_, _, _))
+                     ): (pattern, roundUp, steps) =>
+                       (SequenceOffsets.fromPattern(pattern, roundUp, steps),
+                        SequenceOffsets.segmentsFromPattern(pattern, roundUp, steps)
+                       )
       yield
         val readonly: Boolean = !props.permissions.isFullEdit
 
@@ -118,8 +121,9 @@ object ScorpioImagingConfigPanel
                 readonly = readonly,
                 // A click on the label would otherwise reach the button.
                 labelExtra = <.span(^.onClick ==> (_.preventDefaultCB))(
-                  OffsetsButton(offsets.value, none)
-                )
+                  OffsetsButton(offsets.value._1, none)
+                ),
+                segmentOffsets = offsets.value._2
               )
             )
           ),

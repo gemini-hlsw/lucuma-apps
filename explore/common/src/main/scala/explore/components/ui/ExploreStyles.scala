@@ -553,6 +553,7 @@ object ExploreStyles:
   val OffsetSegmentRowOpen: Css            = Css("explore-offset-segment-row-open")
   val OffsetSegmentSettings: Css           = Css("explore-offset-segment-settings")
   val OffsetSegmentsFooter: Css            = Css("explore-offset-segments-footer")
+  val OffsetRoundUp: Css                   = Css("explore-offset-round-up")
   val ImagingLowerGrid: Css                = Css("explore-imaging-lower-grid")
   val ImagingLowerGridStack: Css           = Css("explore-imaging-lower-grid-stack")
   val ImagingFilter: Css                   = Css("explore-imaging-filter")

@@ -8,6 +8,7 @@ import cats.syntax.all.*
 import eu.timepit.refined.numeric.Positive
 import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
+import lucuma.core.enums.FixedGridShape
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.StepGuideState
 import lucuma.core.geom.OffsetGenerator
@@ -15,7 +16,9 @@ import lucuma.core.math.Angle
 import lucuma.core.math.Offset
 import lucuma.core.math.syntax.int.*
 import lucuma.core.model.sequence.TelescopeConfig
+import lucuma.core.model.sequence.imaging.Segment
 import lucuma.refined.*
+import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.ImagingPattern.SkyBracket
 import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.TelescopeConfigGenerator
@@ -65,6 +68,39 @@ class SequenceOffsetsSuite extends munit.FunSuite:
       SequenceOffsets.fromVariant(variant, NonEmptyList.of(2.refined[Positive].some, none)),
       SequenceOffsets(List(offset(1, 1), offset(9, 9)), List(offset(60, 0))).some
     )
+
+  private def segment(idx: Int, purpose: OffsetPurpose, n: Int): Segment =
+    Segment(idx, purpose, none, PosInt.unsafeFrom(n).some)
+
+  test("each segment gives the positions it adds to the sequence"):
+    val grid      =
+      TelescopeConfigGenerator
+        .FromOffsetGenerator:
+          OffsetGenerator.FixedGrid(FixedGridShape.TwoByTwo, 10.arcsec, 10.arcsec)
+        .some
+    val away      = TelescopeConfigGenerator.Enumerated(NonEmptyList.of(sky(60, 0))).some
+    // Two object segments, the first without offsets, and a sky segment between them.
+    val variant   = ImagingVariant.Interleaved(
+      ImagingPattern(
+        List(none, away, grid),
+        NonEmptyList.of(
+          segment(0, OffsetPurpose.Object, 1),
+          segment(1, OffsetPurpose.Sky, 1),
+          segment(2, OffsetPurpose.Object, 2)
+        )
+      ),
+      roundUp = false,
+      exposuresPerOffset = 1.refined
+    )
+    val exposures = NonEmptyList.of(6.refined[Positive].some)
+    val whole     = SequenceOffsets.fromVariant(variant, exposures).get
+    val segments  = SequenceOffsets.segmentsFromVariant(variant, exposures).map(_.get)
+    assertEquals(segments(0), SequenceOffsets(List(Offset.Zero), Nil))
+    assertEquals(segments(1), SequenceOffsets(Nil, List(offset(60, 0))))
+    assertEquals(segments(2).science.length, 4)
+    assert(!segments(2).science.contains(Offset.Zero))
+    assertEquals((segments(0).science ++ segments(2).science).toSet, whole.science.toSet)
+    assertEquals(segments(1).sky, whole.sky)
 
   test("a sequence over the limit is not computed"):
     def interleaved(skyCount: NonNegInt): ImagingVariant                           =

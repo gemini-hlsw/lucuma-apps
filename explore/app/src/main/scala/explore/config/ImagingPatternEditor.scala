@@ -12,7 +12,9 @@ import explore.Icons
 import explore.components.HelpIcon
 import explore.components.ui.ExploreStyles
 import explore.config.offsets.SegmentRow
+import explore.config.offsets.OffsetsButton
 import explore.config.offsets.SegmentRows
+import explore.config.offsets.SequenceOffsets
 import explore.config.offsets.TelescopeConfigEditorStyles
 import explore.config.offsets.TelescopeConfigGeneratorEditor
 import explore.config.offsets.TelescopeConfigGeneratorType
@@ -45,13 +47,16 @@ import scala.util.Random
  *   `None` for modes where the exposures at each offset come from elsewhere
  * @param labelExtra
  *   shown after the title, such as the offsets plot button
+ * @param segmentOffsets
+ *   the positions of each segment, for the plot button of its row
  */
 final case class ImagingPatternEditor(
   pattern:            View[ImagingPattern],
   roundUp:            View[Boolean],
   exposuresPerOffset: Option[View[PosInt]],
   readonly:           Boolean,
-  labelExtra:         VdomNode = EmptyVdom
+  labelExtra:         VdomNode = EmptyVdom,
+  segmentOffsets:     List[Option[SequenceOffsets]] = Nil
 ) extends ReactFnProps(ImagingPatternEditor)
 
 object ImagingPatternEditor
@@ -191,6 +196,9 @@ object ImagingPatternEditor
                   ).mini.compact
               ),
               <.div(
+                props.segmentOffsets
+                  .lift(i)
+                  .map[VdomNode](OffsetsButton(_, none, (i + 1).some)),
                 iconButton(
                   Icons.AngleUp,
                   "Move up",
@@ -290,7 +298,7 @@ object ImagingPatternEditor
               props.readonly
             )
           ,
-          <.div(ExploreStyles.ImagingPreImagingOffsetsLabel)(
+          <.div(ExploreStyles.ImagingPreImagingOffsetsLabel |+| ExploreStyles.OffsetRoundUp)(
             CheckboxView(
               id = "round-up".refined,
               value = props.roundUp,

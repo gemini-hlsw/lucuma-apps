@@ -25,9 +25,15 @@ import lucuma.ui.primereact.*
  *   `None` when there are too many to show
  * @param note
  *   a caveat shown under the plots
+ * @param segment
+ *   the number of the segment the positions are of, `None` for the whole pattern
  */
-final case class OffsetsButton(offsets: Option[SequenceOffsets], note: Option[String])
-    extends ReactFnProps(OffsetsButton)
+final case class OffsetsButton(
+  offsets: Option[SequenceOffsets],
+  note:    Option[String],
+  segment: Option[Int] = None
+) extends ReactFnProps(OffsetsButton):
+  val what: String = segment.fold("the offset positions")(n => s"the positions of segment $n")
 
 object OffsetsButton
     extends ReactFnComponent[OffsetsButton](props =>
@@ -45,18 +51,24 @@ object OffsetsButton
             onClick = show.set(true),
             icon = Icons.LocationDot,
             disabled = !props.offsets.exists(_.hasOffsets),
+            text = props.segment.isDefined,
+            severity =
+              if props.segment.isDefined then Button.Severity.Secondary
+              else Button.Severity.Primary,
             tooltip = props.offsets.fold(
               s"Too many positions to show, the limit is ${SequenceOffsets.MaxPositions}"
-            )(o => if o.hasOffsets then "Show the offset positions" else "There are no offsets"),
+            )(o => if o.hasOffsets then s"Show ${props.what}" else "There are no offsets"),
             tooltipOptions = TooltipOptions(position = Tooltip.Position.Top, showOnDisabled = true)
           ).mini.compact.withMods(
-            testId       := "explore-imaging-offsets",
-            ^.aria.label := "Show the offset positions"
+            testId       := props.segment.fold("explore-imaging-offsets")(_ =>
+              "explore-imaging-segment-offsets"
+            ),
+            ^.aria.label := s"Show ${props.what}"
           ),
           Dialog(
             visible = show.get,
             onHide = show.set(false),
-            header = "Offsets",
+            header = props.segment.fold("Offsets")(n => s"Offsets of segment $n"),
             position = DialogPosition.Top,
             modal = true,
             resizable = false

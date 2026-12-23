@@ -10,6 +10,7 @@ import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.StepGuideState
+import lucuma.core.math.Angle
 import lucuma.core.math.Offset
 import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.model.sequence.imaging.Expansion
@@ -76,6 +77,62 @@ object SequenceOffsets:
     val in = Expansion.Input(pattern, order, filters, epo, roundUp)
     Option.when(positionBound(in) <= MaxPositions):
       fromTelescopeConfigs(Expansion.expand(in).map(_.telescopeConfig))
+
+  // An offset no generator gives. It stands in for the other object segments, which must stay in
+  // the pattern for the cycles to come out the same.
+  private val Elsewhere: Offset = Offset(Angle.Angle180.p, Angle.Angle180.q)
+
+  /**
+   * The positions each segment adds to the sequence, in segment order. A generator computes its
+   * positions from how many the whole sequence draws, so a segment cannot be expanded alone.
+   */
+  private def bySegment(
+    pattern: ImagingPattern,
+    expand:  Pattern => Option[SequenceOffsets]
+  ): List[Option[SequenceOffsets]] =
+    val segments: List[Segment] = pattern.segments.toList
+    segments.indices.toList.map: i =>
+      val generators: List[PatternGenerator] = segments.zipWithIndex.map: (s, j) =>
+        if j === i then patternGenerator(pattern.generators.lift(s.generatorIdx).flatten)
+        else if s.isObject then
+          PatternGenerator.Enumerated(
+            NonEmptyList.one(TelescopeConfig.Default.copy(offset = Elsewhere))
+          )
+        else PatternGenerator.NoOffsets
+      val alone: List[Segment]               = segments.zipWithIndex.map: (s, j) =>
+        s.copy(generatorIdx = j, guiding = if j =!= i && s.isObject then none else s.guiding)
+      Pattern
+        .from(generators, alone)
+        .toOption
+        .fold(Empty.some):
+          expand(_).map: o =>
+            if segments(i).isObject then SequenceOffsets(o.science.filter(_ =!= Elsewhere), Nil)
+            else SequenceOffsets(Nil, o.sky)
+
+  /** As [[fromPattern]], for each segment. */
+  def segmentsFromPattern(
+    pattern: ImagingPattern,
+    roundUp: Boolean,
+    steps:   PosInt
+  ): List[Option[SequenceOffsets]] =
+    bySegment(
+      pattern,
+      expand(_, Expansion.FilterOrder.Grouped, NonEmptyList.one(0 -> steps), 1.refined, roundUp)
+    )
+
+  /** As [[fromVariant]], for each segment. Empty for a variant without an offset pattern. */
+  def segmentsFromVariant(
+    variant:   ImagingVariant,
+    exposures: NonEmptyList[Option[PosInt]]
+  ): List[Option[SequenceOffsets]] =
+    val filters: NonEmptyList[(Int, PosInt)] =
+      exposures.zipWithIndex.map((n, i) => (i, n.getOrElse(NominalExposures)))
+    variant match
+      case ImagingVariant.Grouped(_, p, roundUp, epo)  =>
+        bySegment(p, expand(_, Expansion.FilterOrder.Grouped, filters, epo, roundUp))
+      case ImagingVariant.Interleaved(p, roundUp, epo) =>
+        bySegment(p, expand(_, Expansion.FilterOrder.Interleaved, filters, epo, roundUp))
+      case _: ImagingVariant.PreImaging                => Nil
 
   /**
    * The positions of a mode that takes one offset per step, such as Scorpio imaging. `None` when

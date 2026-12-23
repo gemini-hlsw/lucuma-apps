@@ -54,7 +54,10 @@ object ImagingVariantEditor
                      val exposures: NonEmptyList[Option[PosInt]] =
                        props.exposureTimeModes
                          .map(ExposureTimeMode.timeAndCount.getOption(_).map(_.count))
-                     (SequenceOffsets.fromVariant(variant, exposures), exposures.exists(_.isEmpty))
+                     (SequenceOffsets.fromVariant(variant, exposures),
+                      exposures.exists(_.isEmpty),
+                      SequenceOffsets.segmentsFromVariant(variant, exposures)
+                     )
       yield
         val groupedView: Option[View[ImagingVariant.Grouped]]         =
           props.variant.zoom(ImagingVariant.grouped).toOptionView
@@ -119,7 +122,8 @@ object ImagingVariantEditor
                 grouped.zoom(ImagingVariant.Grouped.roundUp),
                 grouped.zoom(ImagingVariant.Grouped.exposuresPerOffset).some,
                 props.readonly,
-                offsetsButton
+                offsetsButton,
+                offsets.value._3
               )
             ),
           interleavedView.map[VdomNode]: interleaved =>
@@ -128,7 +132,8 @@ object ImagingVariantEditor
               interleaved.zoom(ImagingVariant.Interleaved.roundUp),
               interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset).some,
               props.readonly,
-              offsetsButton
+              offsetsButton,
+              offsets.value._3
             ),
           preImagingView.map[VdomNode]: preImaging =>
             React.Fragment(
