@@ -5998,13 +5998,29 @@ span.explore-offsets-count {
 .explore-offset-segments {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr) 4.5em auto auto;
-  gap: 0.25em 0.5em;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr) 3.5em auto auto;
+  gap: 0.25em;
   align-items: center;
 
   .p-dropdown {
     width: 100%;
+
+    .p-dropdown-trigger {
+      width: 1.4rem;
+    }
+
+    .p-dropdown-label {
+      padding-right: 0;
+    }
   }
+}
+
+// The panel is narrow, so the row buttons are kept small. The form column in the selector is
+// there to outweigh the button size rules.
+.pl-form-column .explore-offset-segments .p-button {
+  padding-inline: 0.3em;
+  width: auto;
+  min-width: 0;
 }
 
 .explore-offset-segment-settings {
