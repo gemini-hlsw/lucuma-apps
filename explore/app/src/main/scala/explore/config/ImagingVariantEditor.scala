@@ -3,6 +3,7 @@
 
 package explore.config
 
+import cats.Eval
 import cats.data.NonEmptyList
 import cats.syntax.all.*
 import crystal.react.View
@@ -56,7 +57,7 @@ object ImagingVariantEditor
                          .map(ExposureTimeMode.timeAndCount.getOption(_).map(_.count))
                      (SequenceOffsets.fromVariant(variant, exposures),
                       exposures.exists(_.isEmpty),
-                      SequenceOffsets.segmentsFromVariant(variant, exposures)
+                      Eval.later(SequenceOffsets.segmentsFromVariant(variant, exposures))
                      )
       yield
         val groupedView: Option[View[ImagingVariant.Grouped]]         =
@@ -125,7 +126,7 @@ object ImagingVariantEditor
                 grouped.zoom(ImagingVariant.Grouped.exposuresPerOffset).some,
                 props.readonly,
                 offsetsButton,
-                offsets.value._3
+                offsets.value._3.some
               )
             ),
           interleavedView.map[VdomNode]: interleaved =>
@@ -135,7 +136,7 @@ object ImagingVariantEditor
               interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset).some,
               props.readonly,
               offsetsButton,
-              offsets.value._3
+              offsets.value._3.some
             ),
           preImagingView.map[VdomNode]: preImaging =>
             React.Fragment(

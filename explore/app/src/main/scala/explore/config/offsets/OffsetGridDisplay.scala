@@ -15,7 +15,8 @@ import lucuma.refined.*
 
 /**
  * @param groups
- *   the group of each offset, which gives its colour. An offset in no group has the default one.
+ *   the segment of each offset, from 0, which gives its colour. An offset in none has the default
+ *   one.
  */
 case class OffsetGridDisplay(
   offsets:          List[Offset],
@@ -344,7 +345,10 @@ object OffsetGridDisplay {
           ^.cx  := x.toDouble,
           ^.cy  := y.toDouble,
           ^.r   := pointRadius,
-          <.title(f"p: $p%.2f″, q: $q%.2f″")
+          <.title(
+            f"p: $p%.2f″, q: $q%.2f″" +
+              groups.get(offsetValue.originalOffset).foldMap(g => s", segment ${g + 1}")
+          )
         ),
         if (showNumbers)
           <.text(

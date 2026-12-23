@@ -3,6 +3,7 @@
 
 package explore.config
 
+import cats.Eval
 import cats.syntax.all.*
 import crystal.react.View
 import eu.timepit.refined.cats.given
@@ -56,7 +57,7 @@ final case class ImagingPatternEditor(
   exposuresPerOffset: Option[View[PosInt]],
   readonly:           Boolean,
   labelExtra:         VdomNode = EmptyVdom,
-  segmentOffsets:     List[Option[SequenceOffsets]] = Nil
+  segmentOffsets:     Option[Eval[List[Option[SequenceOffsets]]]] = None
 ) extends ReactFnProps(ImagingPatternEditor)
 
 object ImagingPatternEditor
@@ -196,9 +197,9 @@ object ImagingPatternEditor
                   ).mini.compact
               ),
               <.div(
-                props.segmentOffsets
-                  .lift(i)
-                  .map[VdomNode](OffsetsButton(_, none, (i + 1).some)),
+                props.segmentOffsets.map[VdomNode]:
+                  OffsetsButton(none, none, _, (i + 1).some, r.generator.isDefined)
+                ,
                 iconButton(
                   Icons.AngleUp,
                   "Move up",

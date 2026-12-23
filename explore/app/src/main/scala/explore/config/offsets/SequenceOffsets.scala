@@ -84,30 +84,35 @@ object SequenceOffsets:
 
   /**
    * The positions each segment adds to the sequence, in segment order. A generator computes its
-   * positions from how many the whole sequence draws, so a segment cannot be expanded alone.
+   * positions from how many the whole sequence draws, so a segment cannot be expanded alone. Empty
+   * when segments share a generator.
    */
   private def bySegment(
     pattern: ImagingPattern,
     expand:  Pattern => Option[SequenceOffsets]
   ): List[Option[SequenceOffsets]] =
     val segments: List[Segment] = pattern.segments.toList
-    segments.indices.toList.map: i =>
-      val generators: List[PatternGenerator] = segments.zipWithIndex.map: (s, j) =>
-        if j === i then patternGenerator(pattern.generators.lift(s.generatorIdx).flatten)
-        else if s.isObject then
-          PatternGenerator.Enumerated(
-            NonEmptyList.one(TelescopeConfig.Default.copy(offset = Elsewhere))
-          )
-        else PatternGenerator.NoOffsets
-      val alone: List[Segment]               = segments.zipWithIndex.map: (s, j) =>
-        s.copy(generatorIdx = j, guiding = if j =!= i && s.isObject then none else s.guiding)
-      Pattern
-        .from(generators, alone)
-        .toOption
-        .fold(Empty.some):
-          expand(_).map: o =>
-            if segments(i).isObject then SequenceOffsets(o.science.filter(_ =!= Elsewhere), Nil)
-            else SequenceOffsets(Nil, o.sky)
+    // Segments that share a generator continue each other, which the split below cannot follow.
+    val owned: Boolean          = segments.map(_.generatorIdx).distinct.sizeIs == segments.size
+    segments.indices.toList
+      .filter(_ => owned)
+      .map: i =>
+        val generators: List[PatternGenerator] = segments.zipWithIndex.map: (s, j) =>
+          if j === i then patternGenerator(pattern.generators.lift(s.generatorIdx).flatten)
+          else if s.isObject then
+            PatternGenerator.Enumerated(
+              NonEmptyList.one(TelescopeConfig.Default.copy(offset = Elsewhere))
+            )
+          else PatternGenerator.NoOffsets
+        val alone: List[Segment]               = segments.zipWithIndex.map: (s, j) =>
+          s.copy(generatorIdx = j, guiding = if j =!= i && s.isObject then none else s.guiding)
+        Pattern
+          .from(generators, alone)
+          .toOption
+          .fold(Empty.some):
+            expand(_).map: o =>
+              if segments(i).isObject then SequenceOffsets(o.science.filter(_ =!= Elsewhere), Nil)
+              else SequenceOffsets(Nil, o.sky)
 
   /** As [[fromPattern]], for each segment. */
   def segmentsFromPattern(

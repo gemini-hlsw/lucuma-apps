@@ -4,6 +4,7 @@
 package explore.config
 
 import cats.Endo
+import cats.Eval
 import cats.effect.IO
 import cats.syntax.all.*
 import clue.data.Input
@@ -59,7 +60,7 @@ object ScorpioImagingConfigPanel
                        )
                      ): (pattern, roundUp, steps) =>
                        (SequenceOffsets.fromPattern(pattern, roundUp, steps),
-                        SequenceOffsets.segmentsFromPattern(pattern, roundUp, steps)
+                        Eval.later(SequenceOffsets.segmentsFromPattern(pattern, roundUp, steps))
                        )
       yield
         val readonly: Boolean = !props.permissions.isFullEdit
@@ -121,9 +122,9 @@ object ScorpioImagingConfigPanel
                 readonly = readonly,
                 // A click on the label would otherwise reach the button.
                 labelExtra = <.span(^.onClick ==> (_.preventDefaultCB))(
-                  OffsetsButton(offsets.value._1, none, segments = offsets.value._2)
+                  OffsetsButton(offsets.value._1, none, offsets.value._2)
                 ),
-                segmentOffsets = offsets.value._2
+                segmentOffsets = offsets.value._2.some
               )
             )
           ),
