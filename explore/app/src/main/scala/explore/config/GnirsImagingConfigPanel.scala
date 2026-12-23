@@ -237,7 +237,7 @@ object GnirsImagingConfigPanel
               ImagingFiltersPanel(
                 instrument = props.mode.instrument,
                 exposureRules = (f: ObservingMode.GnirsImaging.ImagingFilter) =>
-                  ExposureTimeRules.gnirs(f.explicitReadMode),
+                  ExposureTimeRules.gnirsImaging(f.explicitReadMode),
                 filtersView = filtersView,
                 filterLens = ObservingMode.GnirsImaging.ImagingFilter.filter,
                 etmLens = ObservingMode.GnirsImaging.ImagingFilter.exposureTimeMode,

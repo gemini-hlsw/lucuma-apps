@@ -35,7 +35,7 @@ object ExposureTimeRules:
       case Some(Instrument.GmosNorth)  => ExposureRules.gmosNorth(none, AnySky)
       case Some(Instrument.GmosSouth)  => ExposureRules.gmosSouth(none, AnySky)
       case Some(Instrument.Flamingos2) => flamingos2(none)
-      case Some(Instrument.Gnirs)      => gnirs(none)
+      case Some(Instrument.Gnirs)      => gnirsSpectroscopy(none)
       case Some(Instrument.Igrins2)    => ExposureRules.igrins2(ObserveClass.Science)
       case _                           => Nil
 
@@ -46,5 +46,30 @@ object ExposureTimeRules:
   def flamingos2(explicitReadMode: Option[Flamingos2ReadMode]): List[ExposureRule] =
     ExposureRules.flamingos2(explicitReadMode.getOrElse(Flamingos2ReadMode.Bright))
 
-  def gnirs(explicitReadMode: Option[GnirsReadMode]): List[ExposureRule] =
-    ExposureRules.gnirs(explicitReadMode.getOrElse(GnirsReadMode.VeryBright))
+  /**
+   * The read mode the ODB picks for a GNIRS imaging exposure with no explicit one, as
+   * `lucuma.odb.sequence.gnirs.imaging.defaultReadMode`: Faint is only ever an explicit choice.
+   * Spectroscopy uses `GnirsReadMode.forExposureTime`.
+   */
+  def gnirsImagingAutoReadMode(time: TimeSpan): GnirsReadMode =
+    if time < GnirsReadMode.Bright.minimumExposureTime then GnirsReadMode.VeryBright
+    else GnirsReadMode.Bright
+
+  // Any exposure the shortest read mode can take is legal with no explicit read mode.
+  private val GnirsAutoMinimum: List[ExposureRule] =
+    ExposureRules.gnirs(GnirsReadMode.VeryBright).filter(_.isError)
+
+  // Rules cannot depend on the exposure time, so with no explicit read mode these are the rules
+  // an exposure can break in the read mode the ODB picks for it. In spectroscopy that leaves no
+  // warning, since a longer exposure moves on to a lower read noise mode. Imaging stays on Bright.
+  private val GnirsSpectroscopyAuto: List[ExposureRule] =
+    GnirsAutoMinimum
+
+  private val GnirsImagingAuto: List[ExposureRule] =
+    GnirsAutoMinimum ++ ExposureRules.gnirs(GnirsReadMode.Bright).filterNot(_.isError)
+
+  def gnirsSpectroscopy(explicitReadMode: Option[GnirsReadMode]): List[ExposureRule] =
+    explicitReadMode.fold(GnirsSpectroscopyAuto)(ExposureRules.gnirs)
+
+  def gnirsImaging(explicitReadMode: Option[GnirsReadMode]): List[ExposureRule] =
+    explicitReadMode.fold(GnirsImagingAuto)(ExposureRules.gnirs)
