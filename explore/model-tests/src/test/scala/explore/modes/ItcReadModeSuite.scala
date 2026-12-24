@@ -59,7 +59,9 @@ final class ItcReadModeSuite extends FunSuite:
       GnirsPrism.Mirror,
       GnirsCamera.ShortBlue,
       exposureTimeMode,
-      InstrumentOverrides.GnirsSpectroscopy(CentralWavelength(At), 1.refined, explicitReadMode).some,
+      InstrumentOverrides
+        .GnirsSpectroscopy(CentralWavelength(At), 1.refined, explicitReadMode)
+        .some,
       none
     )
 
@@ -82,7 +84,9 @@ final class ItcReadModeSuite extends FunSuite:
     ItcInstrumentConfig.Flamingos2Imaging(Flamingos2Filter.J, exposureTimeMode, explicitReadMode)
 
   test("GNIRS imaging with no explicit read mode stays on Bright for long exposures"):
-    assertEquals(gnirsImaging(timeAndCount(500.msTimeSpan), none).readMode, GnirsReadMode.VeryBright)
+    assertEquals(gnirsImaging(timeAndCount(500.msTimeSpan), none).readMode,
+                 GnirsReadMode.VeryBright
+    )
     assertEquals(gnirsImaging(timeAndCount(10.secTimeSpan), none).readMode, GnirsReadMode.Bright)
     assertEquals(gnirsImaging(timeAndCount(40.secTimeSpan), none).readMode, GnirsReadMode.Bright)
     assertEquals(gnirsImaging(timeAndCount(120.secTimeSpan), none).readMode, GnirsReadMode.Bright)
@@ -92,8 +96,12 @@ final class ItcReadModeSuite extends FunSuite:
       gnirsSpectroscopy(timeAndCount(500.msTimeSpan), none).readMode,
       GnirsReadMode.VeryBright
     )
-    assertEquals(gnirsSpectroscopy(timeAndCount(10.secTimeSpan), none).readMode, GnirsReadMode.Bright)
-    assertEquals(gnirsSpectroscopy(timeAndCount(40.secTimeSpan), none).readMode, GnirsReadMode.Faint)
+    assertEquals(gnirsSpectroscopy(timeAndCount(10.secTimeSpan), none).readMode,
+                 GnirsReadMode.Bright
+    )
+    assertEquals(gnirsSpectroscopy(timeAndCount(40.secTimeSpan), none).readMode,
+                 GnirsReadMode.Faint
+    )
     assertEquals(
       gnirsSpectroscopy(timeAndCount(120.secTimeSpan), none).readMode,
       GnirsReadMode.VeryFaint
