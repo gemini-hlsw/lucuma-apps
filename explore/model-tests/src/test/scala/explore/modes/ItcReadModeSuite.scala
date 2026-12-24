@@ -155,3 +155,22 @@ final class ItcReadModeSuite extends FunSuite:
       flamingos2Imaging(SignalToNoiseMode, Flamingos2ReadMode.Faint.some).readMode,
       Flamingos2ReadMode.Bright
     )
+
+  test("without its explicit read mode a configuration equals its modes table row"):
+    val time: ExposureTimeMode = timeAndCount(30.secTimeSpan)
+    assertEquals(
+      gnirsImaging(time, GnirsReadMode.Faint.some).withoutExplicitReadMode,
+      gnirsImaging(time, none)
+    )
+    assertEquals(
+      gnirsSpectroscopy(time, GnirsReadMode.Faint.some).withoutExplicitReadMode,
+      gnirsSpectroscopy(time, none)
+    )
+    assertEquals(
+      flamingos2Spectroscopy(time, Flamingos2ReadMode.Faint.some).withoutExplicitReadMode,
+      flamingos2Spectroscopy(time, none)
+    )
+    assertEquals(
+      flamingos2Imaging(time, Flamingos2ReadMode.Faint.some).withoutExplicitReadMode,
+      flamingos2Imaging(time, none)
+    )

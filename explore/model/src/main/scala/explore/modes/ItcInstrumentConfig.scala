@@ -85,6 +85,10 @@ sealed trait ItcInstrumentConfig derives Eq:
 
   def altairMode: Option[AltairMode] = None
 
+  // The modes tables have no explicit read mode, so a configuration only equals its table row
+  // without one.
+  def withoutExplicitReadMode: ItcInstrumentConfig = this
+
   // GMOS imaging only: resets the ccd mode to the one the ODB defaults to for these targets, so
   // ITC results match those of an observation created from this configuration.
   def withDefaultCcdMode(
@@ -316,6 +320,9 @@ object ItcInstrumentConfig:
         Flamingos2ReadMode.auto(ScienceMode.Spectroscopy, _)
       )
 
+    override def withoutExplicitReadMode: ItcInstrumentConfig =
+      copy(explicitReadMode = none)
+
     def setSingleExposureTimeMode(etm: ExposureTimeMode): ItcInstrumentConfig =
       copy(exposureTimeMode = etm)
 
@@ -345,6 +352,9 @@ object ItcInstrumentConfig:
       itcReadMode(exposureTimeMode, explicitReadMode, Flamingos2ReadMode.Bright)(
         Flamingos2ReadMode.auto(ScienceMode.Imaging, _)
       )
+
+    override def withoutExplicitReadMode: ItcInstrumentConfig =
+      copy(explicitReadMode = none)
 
     def setSingleExposureTimeMode(etm: ExposureTimeMode): ItcInstrumentConfig =
       copy(exposureTimeMode = etm)
@@ -522,6 +532,9 @@ object ItcInstrumentConfig:
         GnirsReadMode.auto(ScienceMode.Spectroscopy, _)
       )
 
+    override def withoutExplicitReadMode: ItcInstrumentConfig =
+      copy(modeOverrides = modeOverrides.map(_.copy(explicitReadMode = none)))
+
     // IFU rows are labeled with the IFU resolution ("LR IFU" / "HR IFU"); slit
     // rows with the camera ("SC" / "LC").
     private val ifuOrCameraStr: String = fpu match
@@ -575,6 +588,9 @@ object ItcInstrumentConfig:
       itcReadMode(exposureTimeMode, explicitReadMode, GnirsReadMode.Bright)(
         GnirsReadMode.auto(ScienceMode.Imaging, _)
       )
+
+    override def withoutExplicitReadMode: ItcInstrumentConfig =
+      copy(explicitReadMode = none)
 
     def setSingleExposureTimeMode(etm: ExposureTimeMode): ItcInstrumentConfig =
       copy(exposureTimeMode = etm)

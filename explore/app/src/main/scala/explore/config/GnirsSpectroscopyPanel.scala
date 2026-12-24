@@ -397,7 +397,8 @@ abstract class GnirsSpectroscopyPanelBuilder[
         ),
         GnirsWavelengthsPanel(
           instrument = gnirsInstrument,
-          exposureRules = cw => ExposureTimeRules.gnirsSpectroscopy(cw.explicitReadMode),
+          exposureRules =
+            cw => ExposureTimeRules.gnirs(ScienceMode.Spectroscopy, cw.explicitReadMode),
           wavelengthsView = centralWavelengthsView,
           initialWavelengths = initialCentralWavelengths,
           // A new row with no explicit exposure time mode falls back to the

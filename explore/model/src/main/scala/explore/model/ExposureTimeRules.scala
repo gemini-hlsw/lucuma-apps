@@ -36,7 +36,7 @@ object ExposureTimeRules:
       case Some(Instrument.GmosNorth)  => ExposureRules.gmosNorth(none, AnySky)
       case Some(Instrument.GmosSouth)  => ExposureRules.gmosSouth(none, AnySky)
       case Some(Instrument.Flamingos2) => flamingos2(none)
-      case Some(Instrument.Gnirs)      => gnirsSpectroscopy(none)
+      case Some(Instrument.Gnirs)      => gnirs(ScienceMode.Spectroscopy, none)
       case Some(Instrument.Igrins2)    => ExposureRules.igrins2(ObserveClass.Science)
       case _                           => Nil
 
@@ -48,8 +48,5 @@ object ExposureTimeRules:
     ExposureRules.flamingos2(explicitReadMode.getOrElse(Flamingos2ReadMode.Bright))
 
   // With no explicit read mode the ODB picks it from the exposure time, see `ExposureRules.gnirsAuto`.
-  def gnirsSpectroscopy(explicitReadMode: Option[GnirsReadMode]): List[ExposureRule] =
-    explicitReadMode.fold(ExposureRules.gnirsAuto(ScienceMode.Spectroscopy))(ExposureRules.gnirs)
-
-  def gnirsImaging(explicitReadMode: Option[GnirsReadMode]): List[ExposureRule] =
-    explicitReadMode.fold(ExposureRules.gnirsAuto(ScienceMode.Imaging))(ExposureRules.gnirs)
+  def gnirs(scienceMode: ScienceMode, explicitReadMode: Option[GnirsReadMode]): List[ExposureRule] =
+    explicitReadMode.fold(ExposureRules.gnirsAuto(scienceMode))(ExposureRules.gnirs)
