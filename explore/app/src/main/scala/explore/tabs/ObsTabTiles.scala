@@ -514,14 +514,18 @@ object ObsTabTiles:
               case mode @ (AltairMode.Ngs | AltairMode.Lgs) =>
                 altairParams.toOption.flatMap(_.get(mode)).orElse(altairItcParameters)
 
-        // ETM normalized to science requirements so it matches the table rows on ===.
+        // ETM normalized to science requirements, and no explicit read mode, so it matches the
+        // table rows on ===.
         val revertedInstrumentConfig: List[ItcInstrumentConfig] =
           val rowEtm: ExposureTimeMode =
             props.observation.get.scienceRequirements.exposureTimeMode
               .getOrElse(ItcInstrumentConfig.PlaceholderEtm)
           props.observation.get
             .toInstrumentConfig(props.obsTargets)
-            .map(_.setSingleExposureTimeMode(rowEtm).withAltair(revertedAltairParameters))
+            .map:
+              _.setSingleExposureTimeMode(rowEtm)
+                .withAltair(revertedAltairParameters)
+                .withoutExplicitReadMode
 
         val obsTimeView: View[Option[Instant]] =
           props.observation.model.zoom(Observation.observationTime)

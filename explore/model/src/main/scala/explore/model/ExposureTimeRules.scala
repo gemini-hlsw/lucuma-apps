@@ -8,6 +8,7 @@ import lucuma.core.enums.Flamingos2ReadMode
 import lucuma.core.enums.GnirsReadMode
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.ObserveClass
+import lucuma.core.enums.ScienceMode
 import lucuma.core.enums.SkyBackground
 import lucuma.core.model.sequence.exposure.ExposureRule
 import lucuma.core.model.sequence.exposure.ExposureRules
@@ -35,7 +36,7 @@ object ExposureTimeRules:
       case Some(Instrument.GmosNorth)  => ExposureRules.gmosNorth(none, AnySky)
       case Some(Instrument.GmosSouth)  => ExposureRules.gmosSouth(none, AnySky)
       case Some(Instrument.Flamingos2) => flamingos2(none)
-      case Some(Instrument.Gnirs)      => gnirs(none)
+      case Some(Instrument.Gnirs)      => gnirs(ScienceMode.Spectroscopy, none)
       case Some(Instrument.Igrins2)    => ExposureRules.igrins2(ObserveClass.Science)
       case _                           => Nil
 
@@ -46,5 +47,6 @@ object ExposureTimeRules:
   def flamingos2(explicitReadMode: Option[Flamingos2ReadMode]): List[ExposureRule] =
     ExposureRules.flamingos2(explicitReadMode.getOrElse(Flamingos2ReadMode.Bright))
 
-  def gnirs(explicitReadMode: Option[GnirsReadMode]): List[ExposureRule] =
-    ExposureRules.gnirs(explicitReadMode.getOrElse(GnirsReadMode.VeryBright))
+  // With no explicit read mode the ODB picks it from the exposure time, see `ExposureRules.gnirsAuto`.
+  def gnirs(scienceMode: ScienceMode, explicitReadMode: Option[GnirsReadMode]): List[ExposureRule] =
+    explicitReadMode.fold(ExposureRules.gnirsAuto(scienceMode))(ExposureRules.gnirs)

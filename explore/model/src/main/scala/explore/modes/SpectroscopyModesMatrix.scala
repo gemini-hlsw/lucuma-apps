@@ -356,7 +356,7 @@ object SpectroscopyModeRow {
       disperser,
       filter,
       fpu,
-      Flamingos2ReadMode.Bright,
+      none,
       placeholderEtm,
       customSlitWidth
     )

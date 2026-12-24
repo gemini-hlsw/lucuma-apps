@@ -418,7 +418,7 @@ final case class Observation(
                 f.disperser,
                 f.filter,
                 f.fpu.some,
-                f.readMode,
+                f.explicitReadMode,
                 f.exposureTimeMode
               )
           )
@@ -428,14 +428,18 @@ final case class Observation(
               .Flamingos2Spectroscopy(f.disperser,
                                       f.filter,
                                       none,
-                                      f.readMode,
+                                      f.explicitReadMode,
                                       f.exposureTimeMode,
                                       f.customMask.slitWidth.some
               )
           )
         case f: ObservingMode.Flamingos2Imaging  =>
           f.filters.toList
-            .map(f => ItcInstrumentConfig.Flamingos2Imaging(f.filter, f.exposureTimeMode))
+            .map: f =>
+              ItcInstrumentConfig.Flamingos2Imaging(f.filter,
+                                                    f.exposureTimeMode,
+                                                    f.explicitReadMode
+              )
         case g: ObservingMode.GnirsImaging       =>
           g.filters.toList
             .map(f =>
@@ -444,7 +448,8 @@ final case class Observation(
                 g.camera,
                 f.exposureTimeMode,
                 f.coadds,
-                none
+                none,
+                f.explicitReadMode
               )
             )
         case i: ObservingMode.Igrins2LongSlit    =>
@@ -464,7 +469,9 @@ final case class Observation(
                   g.prism,
                   g.camera,
                   w.exposureTimeMode,
-                  InstrumentOverrides.GnirsSpectroscopy(w.centralWavelength, w.coadds).some,
+                  InstrumentOverrides
+                    .GnirsSpectroscopy(w.centralWavelength, w.coadds, w.explicitReadMode)
+                    .some,
                   none
                 )
         case g: ObservingMode.GnirsIfu           =>
@@ -480,7 +487,9 @@ final case class Observation(
                   g.prism,
                   g.camera,
                   w.exposureTimeMode,
-                  InstrumentOverrides.GnirsSpectroscopy(w.centralWavelength, w.coadds).some,
+                  InstrumentOverrides
+                    .GnirsSpectroscopy(w.centralWavelength, w.coadds, w.explicitReadMode)
+                    .some,
                   none
                 )
         case g: ObservingMode.GhostIfu           =>

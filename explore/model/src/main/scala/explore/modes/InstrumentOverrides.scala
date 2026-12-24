@@ -9,6 +9,7 @@ import cats.syntax.option.*
 import eu.timepit.refined.cats.*
 import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.GmosRoi
+import lucuma.core.enums.GnirsReadMode
 import lucuma.core.math.Wavelength
 import lucuma.core.model.GmosIfuAnalysis
 import lucuma.core.model.sequence.gmos.GmosCcdMode
@@ -24,4 +25,8 @@ enum InstrumentOverrides derives Eq:
     roi:               GmosRoi,
     ifuAnalysis:       Option[GmosIfuAnalysis] = none
   )
-  case GnirsSpectroscopy(centralWavelength: CentralWavelength, coadds: PosInt)
+  case GnirsSpectroscopy(
+    centralWavelength: CentralWavelength,
+    coadds:            PosInt,
+    explicitReadMode:  Option[GnirsReadMode] = none
+  )

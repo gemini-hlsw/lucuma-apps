@@ -6,6 +6,10 @@ package explore.model
 import cats.syntax.all.*
 import lucuma.core.enums.GnirsReadMode
 import lucuma.core.enums.Instrument
+import lucuma.core.enums.ObserveClass
+import lucuma.core.enums.ScienceMode
+import lucuma.core.model.sequence.exposure.ExposureRule
+import lucuma.core.model.sequence.exposure.ExposureRules
 import lucuma.core.syntax.timespan.*
 import lucuma.core.util.TimeSpan
 import lucuma.ui.input.InputCodec
@@ -32,9 +36,26 @@ final class ExposureTimeRulesSuite extends FunSuite:
 
   test("an explicit read mode raises the minimum"):
     val codec =
-      inputCodecs.exposureTimeMilliseconds(ExposureTimeRules.gnirs(GnirsReadMode.Faint.some))
+      inputCodecs.exposureTimeMilliseconds(
+        ExposureTimeRules.gnirs(ScienceMode.Spectroscopy, GnirsReadMode.Faint.some)
+      )
     assertEquals(errors(codec, "5"),
                  List("Exposure times for GNIRS faint read mode must be at least 9 s.")
+    )
+
+  private def problems(rules: List[ExposureRule], time: TimeSpan): List[String] =
+    ExposureRules.check(rules, time, ObserveClass.Science).map(_.message)
+
+  test("GNIRS with no explicit read mode warns only of a long imaging exposure"):
+    assertEquals(problems(ExposureTimeRules.gnirs(ScienceMode.Spectroscopy, none), 300.secTimeSpan),
+                 Nil
+    )
+    assertEquals(problems(ExposureTimeRules.gnirs(ScienceMode.Imaging, none), 20.secTimeSpan), Nil)
+    assertEquals(
+      problems(ExposureTimeRules.gnirs(ScienceMode.Imaging, none), 21.secTimeSpan),
+      List(
+        "Exposure times above 20 s are not recommended for GNIRS bright read mode where a lower read noise mode is normally used."
+      )
     )
 
   test("warnings are not applied and an empty field is accepted"):
