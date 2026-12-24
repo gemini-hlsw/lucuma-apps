@@ -748,6 +748,7 @@ trait ArbObservingMode {
         defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfigSpec]]
         explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfigSpec]]]
         exposureTimeMode          <- arbitrary[ExposureTimeMode]
+        nodAndShuffle             <- arbitrary[Option[GmosNodAndShuffleOption]]
         acquisition               <- arbitrary[ObservingMode.GmosNorthMos.Acquisition]
       yield ObservingMode.GmosNorthMos(
         initialGrating,
@@ -774,6 +775,7 @@ trait ArbObservingMode {
         defaultTelescopeConfigs,
         explicitTelescopeConfigs,
         exposureTimeMode,
+        nodAndShuffle,
         acquisition
       )
     )
@@ -805,6 +807,7 @@ trait ArbObservingMode {
         defaultTelescopeConfigs   <- arbitrary[NonEmptyList[TelescopeConfigSpec]]
         explicitTelescopeConfigs  <- arbitrary[Option[NonEmptyList[TelescopeConfigSpec]]]
         exposureTimeMode          <- arbitrary[ExposureTimeMode]
+        nodAndShuffle             <- arbitrary[Option[GmosNodAndShuffleOption]]
         acquisition               <- arbitrary[ObservingMode.GmosSouthMos.Acquisition]
       yield ObservingMode.GmosSouthMos(
         initialGrating,
@@ -831,6 +834,7 @@ trait ArbObservingMode {
         defaultTelescopeConfigs,
         explicitTelescopeConfigs,
         exposureTimeMode,
+        nodAndShuffle,
         acquisition
       )
     )

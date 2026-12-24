@@ -121,6 +121,26 @@ case class GmosNodAndShuffleOption(
     copy(explicitShuffleCycles = cycles)
       .atStepTime(cycles.fold(stepTime)(stepTimeOf(timePerPosition, _)))
 
+  // Micro shuffle nods by a fraction of the slits of the mask, which only the ODB knows: its
+  // defaults are those nods. With a band shuffle mask the defaults nod to sky, and there micro
+  // shuffle has no positions at all, as in lucuma-core, which has none for a mask of another
+  // design.
+  private def positions(
+    preset: GmosNodAndShufflePreset
+  ): Option[(TelescopeConfig, TelescopeConfig)] =
+    val defaults: (TelescopeConfig, TelescopeConfig) =
+      (resolve(defaultTelescopeConfigA), resolve(defaultTelescopeConfigB))
+    preset match
+      case GmosNodAndShufflePreset.MosMicroShuffleNodAlongSlit =>
+        Option.unless(fixedPositions(GmosNodAndShufflePreset.MosNodToSky).contains(defaults)):
+          defaults
+      case _                                                   =>
+        fixedPositions(preset)
+
+  /** Whether `preset` can be chosen: micro shuffle cannot with a band shuffle mask. */
+  def offers(preset: GmosNodAndShufflePreset): Boolean =
+    positions(preset).isDefined
+
   /** The preset the nod positions come to, if any. Presets are not stored. */
   def preset(presets: NonEmptyList[GmosNodAndShufflePreset]): Option[GmosNodAndShufflePreset] =
     presets.find(positions(_).contains((resolve(telescopeConfigA), resolve(telescopeConfigB))))
@@ -134,6 +154,13 @@ case class GmosNodAndShuffleOption(
         explicitTelescopeConfigA = Option.unless(isDefault)(toSpec(a)),
         explicitTelescopeConfigB = Option.unless(isDefault)(toSpec(b))
       )
+
+  /**
+   * Nods as the mode does by default: the positions the ODB works out, which in MOS follow the
+   * mask. Not `withPreset` of the first preset: with a band shuffle mask that is not the default.
+   */
+  def withDefaultPositions: GmosNodAndShuffleOption =
+    copy(explicitTelescopeConfigA = none, explicitTelescopeConfigB = none)
 
   // Choosing a preset is not a customization: only hand-edited nod positions are.
   def isCustomized(presets: NonEmptyList[GmosNodAndShufflePreset]): Boolean =
@@ -178,8 +205,9 @@ object GmosNodAndShuffleOption:
   private def toSpec(config: TelescopeConfig): TelescopeConfigSpec =
     TelescopeConfigSpec(config.offset, config.guiding, config.purpose.some)
 
-  // Long slit and IFU presets need no mask design.
-  private def positions(
+  // The positions of a preset before a mask is attached, which is all there is to them outside
+  // micro shuffle.
+  private def fixedPositions(
     preset: GmosNodAndShufflePreset
   ): Option[(TelescopeConfig, TelescopeConfig)] =
     GmosNodAndShuffleConfig.positions(preset, none)

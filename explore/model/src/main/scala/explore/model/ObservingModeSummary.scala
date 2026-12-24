@@ -126,14 +126,16 @@ enum ObservingModeSummary derives Order:
     filter:            Option[GmosNorthFilter],
     slitWidth:         GmosCustomSlitWidth,
     centralWavelength: CentralWavelength,
-    exposureTimeMode:  ExposureTimeMode
+    exposureTimeMode:  ExposureTimeMode,
+    nodAndShuffle:     Option[NodAndShuffleSummary]
   )                                                        extends ObservingModeSummary
   case GmosSouthMos(
     grating:           GmosSouthGrating,
     filter:            Option[GmosSouthFilter],
     slitWidth:         GmosCustomSlitWidth,
     centralWavelength: CentralWavelength,
-    exposureTimeMode:  ExposureTimeMode
+    exposureTimeMode:  ExposureTimeMode,
+    nodAndShuffle:     Option[NodAndShuffleSummary]
   )                                                        extends ObservingModeSummary
   case GmosNorthIfu(
     grating:           GmosNorthGrating,
@@ -238,8 +240,8 @@ enum ObservingModeSummary derives Order:
   def obsModeType: ObservingModeType = this match
     case GmosNorthLongSlit(_, _, _, _, _, _, _, _)              => ObservingModeType.GmosNorthLongSlit
     case GmosSouthLongSlit(_, _, _, _, _, _, _, _)              => ObservingModeType.GmosSouthLongSlit
-    case GmosNorthMos(_, _, _, _, _)                            => ObservingModeType.GmosNorthMos
-    case GmosSouthMos(_, _, _, _, _)                            => ObservingModeType.GmosSouthMos
+    case GmosNorthMos(_, _, _, _, _, _)                         => ObservingModeType.GmosNorthMos
+    case GmosSouthMos(_, _, _, _, _, _)                         => ObservingModeType.GmosSouthMos
     case GmosNorthIfu(_, _, _, _, _)                            => ObservingModeType.GmosNorthIfu
     case GmosSouthIfu(_, _, _, _, _, _)                         => ObservingModeType.GmosSouthIfu
     case Flamingos2LongSlit(_, _, _, _)                         => ObservingModeType.Flamingos2LongSlit
@@ -284,7 +286,7 @@ enum ObservingModeSummary derives Order:
           exposureTimeMode = etm.toInput.assign
         )
       )
-    case GmosNorthMos(grating, filter, slitWidth, centralWavelength, etm)                     =>
+    case GmosNorthMos(grating, filter, slitWidth, centralWavelength, etm, _)                  =>
       ObservingModeInput.GmosNorthMos(
         GmosNorthMosInput(
           grating = grating.assign,
@@ -294,7 +296,7 @@ enum ObservingModeSummary derives Order:
           exposureTimeMode = etm.toInput.assign
         )
       )
-    case GmosSouthMos(grating, filter, slitWidth, centralWavelength, etm)                     =>
+    case GmosSouthMos(grating, filter, slitWidth, centralWavelength, etm, _)                  =>
       ObservingModeInput.GmosSouthMos(
         GmosSouthMosInput(
           grating = grating.assign,
@@ -516,14 +518,14 @@ enum ObservingModeSummary derives Order:
         val cwvStr    = formatAt(centralWavelength.value)
         val filterStr = filter.fold("None")(_.shortName)
         s"GMOS-S Longslit\n${grating.shortName} $cwvStr $filterStr  ${fpu.shortName} ${ampReadMode.shortName} ${roi.shortName}${NodAndShuffleSummary.suffix(ns)} (${etm.formatSpec})"
-      case GmosNorthMos(grating, filter, slitWidth, centralWavelength, etm)                      =>
+      case GmosNorthMos(grating, filter, slitWidth, centralWavelength, etm, ns)                  =>
         val cwvStr    = formatAt(centralWavelength.value)
         val filterStr = filter.fold("None")(_.shortName)
-        s"GMOS-N MOS\n${grating.shortName} $cwvStr $filterStr  ${slitWidth.shortName} (${etm.formatSpec})"
-      case GmosSouthMos(grating, filter, slitWidth, centralWavelength, etm)                      =>
+        s"GMOS-N MOS\n${grating.shortName} $cwvStr $filterStr  ${slitWidth.shortName}${NodAndShuffleSummary.suffix(ns)} (${etm.formatSpec})"
+      case GmosSouthMos(grating, filter, slitWidth, centralWavelength, etm, ns)                  =>
         val cwvStr    = formatAt(centralWavelength.value)
         val filterStr = filter.fold("None")(_.shortName)
-        s"GMOS-S MOS\n${grating.shortName} $cwvStr $filterStr  ${slitWidth.shortName} (${etm.formatSpec})"
+        s"GMOS-S MOS\n${grating.shortName} $cwvStr $filterStr  ${slitWidth.shortName}${NodAndShuffleSummary.suffix(ns)} (${etm.formatSpec})"
       case GmosNorthIfu(grating, filter, fpu, centralWavelength, etm)                            =>
         val cwvStr    = formatAt(centralWavelength.value)
         val filterStr = filter.fold("None")(_.shortName)
@@ -666,7 +668,8 @@ object ObservingModeSummary:
           n.filter,
           n.customMask.slitWidth,
           n.centralWavelength,
-          n.exposureTimeMode
+          n.exposureTimeMode,
+          nodAndShuffleSummary(n.nodAndShuffle)
         )
       case s: ObservingMode.GmosSouthMos       =>
         GmosSouthMos(
@@ -674,7 +677,8 @@ object ObservingModeSummary:
           s.filter,
           s.customMask.slitWidth,
           s.centralWavelength,
-          s.exposureTimeMode
+          s.exposureTimeMode,
+          nodAndShuffleSummary(s.nodAndShuffle)
         )
       case m: ObservingMode.GmosNorthIfu       =>
         GmosNorthIfu(
@@ -785,14 +789,14 @@ object ObservingModeSummary:
       val cwvStr    = "%.1fnm".format(centralWavelength.value.toNanometers)
       val filterStr = filter.fold("None")(_.shortName)
       s"GMOS-S Longslit ${grating.shortName} @ $cwvStr $filterStr  ${fpu.shortName} ${ampReadMode.shortName} ${roi.shortName}${NodAndShuffleSummary.suffix(ns)}"
-    case GmosNorthMos(grating, filter, slitWidth, centralWavelength, _)                      =>
+    case GmosNorthMos(grating, filter, slitWidth, centralWavelength, _, ns)                  =>
       val cwvStr    = "%.1fnm".format(centralWavelength.value.toNanometers)
       val filterStr = filter.fold("None")(_.shortName)
-      s"GMOS-N MOS ${grating.shortName} @ $cwvStr $filterStr  ${slitWidth.shortName}"
-    case GmosSouthMos(grating, filter, slitWidth, centralWavelength, _)                      =>
+      s"GMOS-N MOS ${grating.shortName} @ $cwvStr $filterStr  ${slitWidth.shortName}${NodAndShuffleSummary.suffix(ns)}"
+    case GmosSouthMos(grating, filter, slitWidth, centralWavelength, _, ns)                  =>
       val cwvStr    = "%.1fnm".format(centralWavelength.value.toNanometers)
       val filterStr = filter.fold("None")(_.shortName)
-      s"GMOS-S MOS ${grating.shortName} @ $cwvStr $filterStr  ${slitWidth.shortName}"
+      s"GMOS-S MOS ${grating.shortName} @ $cwvStr $filterStr  ${slitWidth.shortName}${NodAndShuffleSummary.suffix(ns)}"
     case GmosNorthIfu(grating, filter, fpu, centralWavelength, _)                            =>
       val cwvStr    = "%.1fnm".format(centralWavelength.value.toNanometers)
       val filterStr = filter.fold("None")(_.shortName)

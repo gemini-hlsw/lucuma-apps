@@ -271,12 +271,17 @@ final case class Observation(
               DefaultGmosNorthDetector.pixelSize
             )
 
-          val mode: GmosCcdMode = applyGmosCcdModesOverrides(
-            n.explicitXBin,
-            n.explicitYBin,
-            n.explicitAmpReadMode,
-            n.explicitAmpGain
-          )(defaultMode)
+          // Under nod & shuffle the default Y binning is the one the mask was designed for, which
+          // only the ODB knows.
+          val mode: GmosCcdMode =
+            if n.nodAndShuffle.isDefined then gmosCcdMode(n.xBin, n.yBin, n.ampGain, n.ampReadMode)
+            else
+              applyGmosCcdModesOverrides(
+                n.explicitXBin,
+                n.explicitYBin,
+                n.explicitAmpReadMode,
+                n.explicitAmpGain
+              )(defaultMode)
 
           InstrumentOverrides.GmosSpectroscopy(n.centralWavelength, mode, n.roi)
       case s: ObservingMode.GmosSouthMos =>
@@ -292,12 +297,17 @@ final case class Observation(
               DefaultGmosSouthDetector.pixelSize
             )
 
-          val mode: GmosCcdMode = applyGmosCcdModesOverrides(
-            s.explicitXBin,
-            s.explicitYBin,
-            s.explicitAmpReadMode,
-            s.explicitAmpGain
-          )(defaultMode)
+          // Under nod & shuffle the default Y binning is the one the mask was designed for, which
+          // only the ODB knows.
+          val mode: GmosCcdMode =
+            if s.nodAndShuffle.isDefined then gmosCcdMode(s.xBin, s.yBin, s.ampGain, s.ampReadMode)
+            else
+              applyGmosCcdModesOverrides(
+                s.explicitXBin,
+                s.explicitYBin,
+                s.explicitAmpReadMode,
+                s.explicitAmpGain
+              )(defaultMode)
 
           InstrumentOverrides.GmosSpectroscopy(s.centralWavelength, mode, s.roi, none)
       case n: ObservingMode.GmosNorthIfu =>
