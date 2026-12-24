@@ -122,18 +122,24 @@ case class GmosNodAndShuffleOption(
       .atStepTime(cycles.fold(stepTime)(stepTimeOf(timePerPosition, _)))
 
   // Micro shuffle nods by a fraction of the slits of the mask, which only the ODB knows: its
-  // defaults are those nods, unless the mask is a band shuffle one, whose defaults nod to sky.
+  // defaults are those nods. With a band shuffle mask the defaults nod to sky, and there micro
+  // shuffle has no positions at all, as in lucuma-core, which has none for a mask of another
+  // design.
   private def positions(
     preset: GmosNodAndShufflePreset
   ): Option[(TelescopeConfig, TelescopeConfig)] =
     val defaults: (TelescopeConfig, TelescopeConfig) =
       (resolve(defaultTelescopeConfigA), resolve(defaultTelescopeConfigB))
     preset match
-      case GmosNodAndShufflePreset.MosMicroShuffleNodAlongSlit
-          if !fixedPositions(GmosNodAndShufflePreset.MosNodToSky).contains(defaults) =>
-        defaults.some
-      case _ =>
+      case GmosNodAndShufflePreset.MosMicroShuffleNodAlongSlit =>
+        Option.unless(fixedPositions(GmosNodAndShufflePreset.MosNodToSky).contains(defaults)):
+          defaults
+      case _                                                   =>
         fixedPositions(preset)
+
+  /** Whether `preset` can be chosen: micro shuffle cannot with a band shuffle mask. */
+  def offers(preset: GmosNodAndShufflePreset): Boolean =
+    positions(preset).isDefined
 
   /** The preset the nod positions come to, if any. Presets are not stored. */
   def preset(presets: NonEmptyList[GmosNodAndShufflePreset]): Option[GmosNodAndShufflePreset] =

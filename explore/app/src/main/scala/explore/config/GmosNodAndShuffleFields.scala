@@ -161,7 +161,7 @@ object GmosNodAndShuffleFields
             OffsetPresetsHeader(
               id = "nod-and-shuffle-preset".refined,
               helpId = "configuration/gmos/nod-and-shuffle.md".refined,
-              presets = props.presets.toList,
+              presets = props.presets.filter(option.offers),
               label = _.shortName,
               activePreset = activePreset,
               onSelect = _.foldMap(preset => positions.mod(_.withPreset(preset))),

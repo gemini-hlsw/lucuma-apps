@@ -260,6 +260,17 @@ class GmosNodAndShuffleOptionSuite extends FunSuite:
       handEdited(MicroShuffleMask).withPreset(GmosNodAndShufflePreset.MosMicroShuffleNodAlongSlit)
     assertEquals((option.explicitTelescopeConfigA, option.explicitTelescopeConfigB), (none, none))
 
+  // lucuma-core has no micro shuffle positions for a mask of another design.
+  test("MOS presets: a band shuffle mask does not offer micro shuffle"):
+    assertEquals(ForMos.filter(BandShuffleMask.offers), List(GmosNodAndShufflePreset.MosNodToSky))
+    assertEquals(
+      BandShuffleMask.withPreset(GmosNodAndShufflePreset.MosMicroShuffleNodAlongSlit),
+      BandShuffleMask
+    )
+
+  test("MOS presets: a micro shuffle mask offers both"):
+    assertEquals(ForMos.filter(MicroShuffleMask.offers), ForMos.toList)
+
   test("MOS presets: hand-edited positions are no preset"):
     assertEquals(handEdited(BandShuffleMask).preset(ForMos), none)
 
