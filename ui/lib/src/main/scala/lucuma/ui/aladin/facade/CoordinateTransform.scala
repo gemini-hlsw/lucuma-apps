@@ -3,6 +3,9 @@
 
 package lucuma.ui.aladin.facade
 
+import lucuma.core.math.Angle
+import lucuma.core.math.Offset
+
 /**
  * Coordinate transformation utilities for converting between P/Q offset coordinates and RA/Dec
  * celestial coordinates using proper spherical geometry.
@@ -181,3 +184,11 @@ object CoordinateTransform:
         val offsetPRad = -angularDistance * Math.sin(positionAngle)
 
         (offsetPRad * MicroArcSecPerRadian, offsetQRad * MicroArcSecPerRadian)
+
+  // The geometry engines flip p so it increases to the left; the functions above work in that
+  // flipped space, so an Offset's p is negated on the way in and out.
+  private def micros(a: Angle): Double = Angle.signedMicroarcseconds.get(a).toDouble
+
+  /** RA/Dec in degrees of a shape vertex. */
+  def offsetToRaDec(o: Offset, baseRa: Double, baseDec: Double): (Double, Double) =
+    offsetToRaDec(-micros(o.p.toAngle), micros(o.q.toAngle), baseRa, baseDec)

@@ -28,6 +28,7 @@ trait TargetVizData extends js.Object:
   val toRa: js.UndefOr[Double]      = js.native // Destination RA for LineTo arrows
   val toDec: js.UndefOr[Double]     = js.native // Destination Dec for LineTo arrows
   val title: js.UndefOr[String]     = js.native // Tooltip text (may not work in canvas)
+  val pending: js.UndefOr[Boolean]  = js.native // Sky position whose save is in flight
 
 object TargetVizData:
   def crosshair(ra: Double, dec: Double, side: Double, css: Css): TargetVizData =
@@ -69,6 +70,24 @@ object TargetVizData:
         side = side,
         selectedCss = selectedCss.asInstanceOf[js.Any],
         selected = selected
+      )
+      .asInstanceOf[TargetVizData]
+
+  def skyPosition(
+    ra:      Double,
+    dec:     Double,
+    side:    Double,
+    css:     Css,
+    pending: Boolean
+  ): TargetVizData =
+    js.Dynamic
+      .literal(
+        targetType = "sky-position",
+        ra = ra,
+        dec = dec,
+        css = css.asInstanceOf[js.Any],
+        side = side,
+        pending = pending
       )
       .asInstanceOf[TargetVizData]
 

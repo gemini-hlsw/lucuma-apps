@@ -145,8 +145,9 @@ object CssCanvasUtils:
    */
   def setVisibility(css: Css, visible: Boolean): Unit =
     val className = css.htmlClass
-    val root      = document.documentElement.asInstanceOf[HTMLElement]
-    root.style.setProperty(s"--viz-$className-display", if visible then "inline" else "none")
+    // On body, where the stylesheet defaults are declared, or they would win over an inherited value
+    document.body.style
+      .setProperty(s"--viz-$className-display", if visible then "inline" else "none")
 
     // Clear cache to force refresh
     clearCache()

@@ -11,6 +11,8 @@ import lucuma.ui.aladin.facade.SourceDraw
 import org.scalajs.dom
 import org.scalajs.dom.CanvasRenderingContext2D
 
+import scala.scalajs.js
+
 /**
  * Draw function for Aladin to render target visualizations (crosshairs, circles, guide stars,
  * offset indicators, etc.) using canvas drawing operations
@@ -32,6 +34,7 @@ object TargetsCatalogDrawFunction:
           case "crosshair"           => drawCrosshair(ctx, aladin, data)
           case "circle"              => drawCircle(ctx, aladin, data)
           case "science"             => drawScience(ctx, aladin, data)
+          case "sky-position"        => drawSkyPosition(ctx, aladin, data)
           case "offset"              => drawOffsetIndicator(ctx, aladin, data)
           case "guidestar"           => drawGuidestar(ctx, aladin, data)
           case "guidestar-candidate" => drawGuidestarCandidate(ctx, aladin, data)
@@ -60,7 +63,7 @@ object TargetsCatalogDrawFunction:
     aladin: JsAladin,
     data:   TargetVizData
   ): Unit =
-    val pix = aladin.world2pix(data.ra, data.dec)
+    val pix = aladin.world2pix(data.ra, data.dec).getOrElse(js.Array[Double]())
     if pix.length >= 2 then
       val (x, y) = (pix(0), pix(1))
       val side   = data.side.getOrElse(10.0)
@@ -87,7 +90,7 @@ object TargetsCatalogDrawFunction:
     aladin: JsAladin,
     data:   TargetVizData
   ): Unit =
-    val pix = aladin.world2pix(data.ra, data.dec)
+    val pix = aladin.world2pix(data.ra, data.dec).getOrElse(js.Array[Double]())
     if pix.length >= 2 then
       val (x, y) = (pix(0), pix(1))
       val radius = data.radius.getOrElse(3.0)
@@ -107,7 +110,7 @@ object TargetsCatalogDrawFunction:
     aladin: JsAladin,
     data:   TargetVizData
   ): Unit =
-    val pix = aladin.world2pix(data.ra, data.dec)
+    val pix = aladin.world2pix(data.ra, data.dec).getOrElse(js.Array[Double]())
     if pix.length >= 2 then
       val (x, y) = (pix(0), pix(1))
       val radius = data.radius.getOrElse(3.0)
@@ -146,6 +149,35 @@ object TargetsCatalogDrawFunction:
     drawSelectableTarget(ctx, aladin, data)
 
   /**
+   * Draws a sky position (filled diamond, dashed while its save is pending)
+   */
+  private def drawSkyPosition(
+    ctx:    CanvasRenderingContext2D,
+    aladin: JsAladin,
+    data:   TargetVizData
+  ): Unit =
+    val pix = aladin.world2pix(data.ra, data.dec).getOrElse(js.Array[Double]())
+    if pix.length >= 2 then
+      val (x, y) = (pix(0), pix(1))
+      val side   = data.side.getOrElse(6.0)
+      val style  = CssCanvasUtils.extractStyle(data.css)
+
+      applyStroke(ctx, data)
+      if data.pending.getOrElse(false) then ctx.setLineDash(js.Array(2.0, 2.0))
+
+      ctx.beginPath()
+      ctx.moveTo(x, y - side)
+      ctx.lineTo(x + side, y)
+      ctx.lineTo(x, y + side)
+      ctx.lineTo(x - side, y)
+      ctx.closePath()
+
+      if style.hasFill then
+        ctx.fillStyle = style.fill
+        ctx.fill()
+      ctx.stroke()
+
+  /**
    * Draws an offset indicator (square with position number)
    */
   private def drawOffsetIndicator(
@@ -153,7 +185,7 @@ object TargetsCatalogDrawFunction:
     aladin: JsAladin,
     data:   TargetVizData
   ): Unit =
-    val pix = aladin.world2pix(data.ra, data.dec)
+    val pix = aladin.world2pix(data.ra, data.dec).getOrElse(js.Array[Double]())
     if pix.length >= 2 then
       val (x, y) = (pix(0), pix(1))
       val radius = data.radius.getOrElse(3.0)
@@ -182,7 +214,7 @@ object TargetsCatalogDrawFunction:
     aladin: JsAladin,
     data:   TargetVizData
   ): Unit =
-    val pix = aladin.world2pix(data.ra, data.dec)
+    val pix = aladin.world2pix(data.ra, data.dec).getOrElse(js.Array[Double]())
     if pix.length >= 2 then
       val (x, y) = (pix(0), pix(1))
       val radius = data.radius.getOrElse(3.0)
@@ -222,8 +254,8 @@ object TargetsCatalogDrawFunction:
     aladin: JsAladin,
     data:   TargetVizData
   ): Unit =
-    val fromPix = aladin.world2pix(data.ra, data.dec)
-    val toPix   = aladin.world2pix(data.toRa.get, data.toDec.get)
+    val fromPix = aladin.world2pix(data.ra, data.dec).getOrElse(js.Array[Double]())
+    val toPix   = aladin.world2pix(data.toRa.get, data.toDec.get).getOrElse(js.Array[Double]())
 
     if fromPix.length >= 2 && toPix.length >= 2 then
       val (x1, y1) = (fromPix(0), fromPix(1))

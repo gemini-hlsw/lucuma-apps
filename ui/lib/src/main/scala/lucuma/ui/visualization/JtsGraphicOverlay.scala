@@ -6,57 +6,45 @@ package lucuma.ui.visualization
 import cats.data.NonEmptyList
 import cats.syntax.all.*
 import lucuma.core.geom.ShapeExpression
-import lucuma.core.geom.jts.JtsShape
-import lucuma.core.geom.jts.interpreter.given
+import lucuma.core.geom.ShapeInterpreter
 import lucuma.react.common.Css
 import lucuma.ui.aladin.facade.A
 import lucuma.ui.aladin.facade.AladinOverlay
 import lucuma.ui.aladin.facade.CssCanvasUtils
 import lucuma.ui.aladin.facade.OverlayOptions
 
-import scala.scalajs.js
 import scala.scalajs.js.JSConverters.*
 
 /**
- * Creates Aladin GraphicOverlay with JTS geometries converted to native polygons
+ * Creates Aladin GraphicOverlays with shapes converted to native polygons
  */
 object JtsGraphicOverlay:
 
   /**
-   * Create a GraphicOverlay from JTS shapes
-   *
-   * Creates one overlay per shape because Aladin's GraphicOverlay applies styling uniformly to all
-   * shapes in the overlay. Aladin footprints have no holes or labels, so interior rings and shape
-   * labels are dropped on this path.
+   * One overlay per non-empty shape, in drawing order, because Aladin's GraphicOverlay applies
+   * styling uniformly to all shapes in the overlay. Aladin footprints have no holes or labels, so
+   * holes and shape labels are dropped on this path.
    */
   def createOverlays(
     shapes:  NonEmptyList[(Css, ShapeExpression)],
     baseRa:  Double,
     baseDec: Double
-  ): List[AladinOverlay] =
-    shapes.foldLeft(List.empty[AladinOverlay]): (overlays, shapes) =>
-      val (css, shapeExpr) = shapes
+  )(using interpreter: ShapeInterpreter): List[AladinOverlay] =
+    // Only plain polygon data escapes the arena
+    val evald = interpreter.withArena:
+      shapes.toList.map((css, shape) => (css, shape.eval.polygons))
 
-      shapeExpr.eval match
-        case jts: JtsShape =>
-          // Use unified CSS variable-based styling
-          val style   = CssCanvasUtils.extractStyle(css)
-          val overlay = A.graphicOverlay(
-            OverlayOptions(
-              color = style.stroke,
-              lineWidth = style.strokeWidth
-            )
-          )
+    evald.flatMap: (css, polygons) =>
+      val footprints =
+        JtsToAladinPolygon
+          .toPolygonArrays(polygons, baseRa, baseDec)
+          .toList
+          .map(A.polygon)
+          .widen[AladinOverlay.Shapes]
 
-          // Convert JTS geometry to polygon coordinate arrays
-          val polygonArrays = JtsToAladinPolygon.toPolygonArrays(jts, baseRa, baseDec)
-
-          val footprints = polygonArrays.toList.map(A.polygon).widen[AladinOverlay.Shapes]
-
-          if footprints.nonEmpty then
-            overlay.addFootprints(footprints.toJSArray)
-            (overlay :: overlays).reverse
-          else overlays
-
-        case _ =>
-          overlays
+      Option.when(footprints.nonEmpty):
+        val style   = CssCanvasUtils.extractStyle(css)
+        val overlay =
+          A.graphicOverlay(OverlayOptions(color = style.stroke, lineWidth = style.strokeWidth))
+        overlay.addFootprints(footprints.toJSArray)
+        overlay

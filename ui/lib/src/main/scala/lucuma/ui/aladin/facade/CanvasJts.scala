@@ -3,24 +3,23 @@
 
 package lucuma.ui.aladin.facade
 
-import lucuma.core.geom.jts.JtsShape
-import org.locationtech.jts.geom.*
-import org.scalajs.dom
+import cats.data.NonEmptyList
+import lucuma.core.geom.ShapePolygon
+import lucuma.core.math.Offset
 import org.scalajs.dom.CanvasFillRule
 import org.scalajs.dom.CanvasRenderingContext2D
 
 /**
- * Extension methods to draw JTS geometries to HTML5 Canvas Similar to JtsDemo's toAwt() but for
- * JavaScript Canvas
+ * Extension methods to draw evaluated shapes to an HTML5 Canvas.
  */
 trait ToCanvasOps:
 
-  extension (jts: JtsShape)
+  extension (polygons: List[ShapePolygon])
     /**
-     * Draw a JTS geometry to Canvas using Aladin's coordinate system. The base RA/Dec (degrees) is
+     * Draw the polygons to Canvas using Aladin's coordinate system. The base RA/Dec (degrees) is
      * the center of the P/Q offset frame the geometry lives in. Each polygon is stroked and, when
-     * the style has a fill, filled with the evenodd rule so interior rings stay unfilled, matching
-     * the SVG overlay.
+     * the style has a fill, filled with the evenodd rule so holes stay unfilled, matching the SVG
+     * overlay.
      */
     def drawPolygonToCanvas(
       ctx:     CanvasRenderingContext2D,
@@ -29,51 +28,11 @@ trait ToCanvasOps:
       baseDec: Double,
       style:   CanvasStyle = CanvasStyle()
     ): Unit =
-      jts.g match
-        case p: Polygon =>
-          drawPolygon(ctx, p, aladin, baseRa, baseDec, style)
-
-        case mp: MultiPolygon =>
-          (0 until mp.getNumGeometries).foreach: i =>
-            drawPolygon(ctx,
-                        mp.getGeometryN(i).asInstanceOf[Polygon],
-                        aladin,
-                        baseRa,
-                        baseDec,
-                        style
-            )
-
-        case gc: GeometryCollection =>
-          (0 until gc.getNumGeometries).foreach: i =>
-            gc.getGeometryN(i) match
-              case p: Polygon       =>
-                drawPolygon(ctx, p, aladin, baseRa, baseDec, style)
-              case mp: MultiPolygon =>
-                (0 until mp.getNumGeometries).foreach: j =>
-                  drawPolygon(ctx,
-                              mp.getGeometryN(j).asInstanceOf[Polygon],
-                              aladin,
-                              baseRa,
-                              baseDec,
-                              style
-                  )
-              case _                => // Skip non-polygon geometries for now
-
-        case _ =>
-          dom.console.warn(s"CanvasJts: Unsupported geometry type: ${jts.g.getGeometryType}")
-
-  // Use common coordinate transformation utility
-  private def offsetToRaDec(
-    microArcSecP: Double,
-    microArcSecQ: Double,
-    baseRa:       Double,
-    baseDec:      Double
-  ): (Double, Double) =
-    CoordinateTransform.offsetToRaDec(microArcSecP, microArcSecQ, baseRa, baseDec)
+      polygons.foreach(drawPolygon(ctx, _, aladin, baseRa, baseDec, style))
 
   private def drawPolygon(
     ctx:     CanvasRenderingContext2D,
-    polygon: Polygon,
+    polygon: ShapePolygon,
     aladin:  JsAladin,
     baseRa:  Double,
     baseDec: Double,
@@ -81,11 +40,8 @@ trait ToCanvasOps:
   ): Unit =
     ctx.beginPath()
 
-    drawLineString(ctx, polygon.getExteriorRing, aladin, baseRa, baseDec, close = true)
-
-    // Interior rings (holes) become subpaths; evenodd leaves them unfilled
-    (0 until polygon.getNumInteriorRing).foreach: i =>
-      drawLineString(ctx, polygon.getInteriorRingN(i), aladin, baseRa, baseDec, close = true)
+    // Holes become subpaths; evenodd leaves them unfilled
+    (polygon.exterior :: polygon.holes).foreach(drawRing(ctx, _, aladin, baseRa, baseDec))
 
     if style.hasFill then
       ctx.fillStyle = style.fill
@@ -95,29 +51,23 @@ trait ToCanvasOps:
 
     ctx.stroke()
 
-  private def drawLineString(
-    ctx:        CanvasRenderingContext2D,
-    lineString: LineString,
-    aladin:     JsAladin,
-    baseRa:     Double,
-    baseDec:    Double,
-    close:      Boolean
+  private def drawRing(
+    ctx:     CanvasRenderingContext2D,
+    ring:    NonEmptyList[Offset],
+    aladin:  JsAladin,
+    baseRa:  Double,
+    baseDec: Double
   ): Unit =
-    val coords = lineString.getCoordinates
+    // A vertex aladin cannot project, e.g. on the far hemisphere, is skipped
+    val pixels = ring.toList.flatMap: o =>
+      val (ra, dec) = CoordinateTransform.offsetToRaDec(o, baseRa, baseDec)
+      aladin.world2pix(ra, dec).toOption.filter(_.length >= 2)
 
-    coords.headOption.foreach: first =>
-      val (ra0, dec0) = offsetToRaDec(first.x, first.y, baseRa, baseDec)
-      val pix0        = aladin.world2pix(ra0, dec0)
-
-      if pix0.length >= 2 then
-        ctx.moveTo(pix0(0), pix0(1))
-
-        coords.tail.foreach: coord =>
-          val (ra, dec) = offsetToRaDec(coord.x, coord.y, baseRa, baseDec)
-          val pix       = aladin.world2pix(ra, dec)
-
-          if pix.length >= 2 then ctx.lineTo(pix(0), pix(1))
-
-        if close then ctx.closePath()
+    pixels match
+      case first :: rest =>
+        ctx.moveTo(first(0), first(1))
+        rest.foreach(pix => ctx.lineTo(pix(0), pix(1)))
+        ctx.closePath()
+      case Nil           => ()
 
 object canvasJts extends ToCanvasOps

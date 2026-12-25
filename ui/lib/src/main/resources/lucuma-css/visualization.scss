@@ -1,11 +1,12 @@
 @use './lucuma-ui-common.scss' as lucumaUICommon;
 
 // CSS Variables for Visualization Elements
-// These provide unified styling for both SVG and canvas rendering
-:root {
+// These provide unified styling for both SVG and canvas rendering.
+// On body, not :root: the theme variables they point at are set by the theme class on body.
+body {
   // GMOS Elements
   --viz-gmos-science-ccd-display: none;
-  --viz-gmos-science-ccd-stroke: cyan;
+  --viz-gmos-science-ccd-stroke: var(--viz-science-fov-color);
   --viz-gmos-science-ccd-stroke-width: 1px;
   --viz-gmos-science-ccd-fill-opacity: 0.1;
   --viz-gmos-science-ccd-alpha: 1;
@@ -25,7 +26,7 @@
   --viz-gmos-ifu-sky-fov-fill-opacity: 0.05;
   --viz-gmos-ifu-sky-fov-alpha: 1;
   --viz-gmos-patrol-field-display: none;
-  --viz-gmos-patrol-field-stroke: hsl(120deg 100% 50%);
+  --viz-gmos-patrol-field-stroke: var(--viz-gmos-patrol-field-color);
   --viz-gmos-patrol-field-stroke-width: 1px;
   --viz-gmos-patrol-field-stroke-dasharray: 10;
   --viz-gmos-patrol-field-alpha: 1;
@@ -33,26 +34,26 @@
   --viz-gmos-probe-arm-stroke: hsl(0deg 67.9% 41.6%);
   --viz-gmos-probe-arm-alpha: 1;
   --viz-gmos-candidates-area-display: none;
-  --viz-gmos-candidates-area-stroke: lightgreen;
-  --viz-gmos-candidates-area-stroke-width: 0.4px;
+  --viz-gmos-candidates-area-stroke: var(--viz-candidates-area-color);
+  --viz-gmos-candidates-area-stroke-width: var(--viz-candidates-area-stroke-width);
   --viz-gmos-candidates-area-stroke-dasharray: 1.5;
   --viz-gmos-candidates-area-fill-opacity: 0;
   --viz-gmos-candidates-area-alpha: 1;
 
   // Flamingos2 Elements
   --viz-flamingos2-science-ccd-display: none;
-  --viz-flamingos2-science-ccd-stroke: cyan;
+  --viz-flamingos2-science-ccd-stroke: var(--viz-science-fov-color);
   --viz-flamingos2-science-ccd-stroke-width: 1px;
   --viz-flamingos2-science-ccd-fill-opacity: 0.1;
   --viz-flamingos2-science-ccd-alpha: 1;
   --viz-flamingos2-fpu-display: none;
-  --viz-flamingos2-fpu-stroke: blue;
-  --viz-flamingos2-fpu-stroke-width: 0.8px;
-  --viz-flamingos2-fpu-fill: lightgray;
-  --viz-flamingos2-fpu-fill-opacity: 0.1;
+  --viz-flamingos2-fpu-stroke: var(--science-slit-stroke);
+  --viz-flamingos2-fpu-stroke-width: var(--science-slit-stroke-width);
+  --viz-flamingos2-fpu-fill: var(--science-slit-fill);
+  --viz-flamingos2-fpu-fill-opacity: var(--science-slit-fill-opacity);
   --viz-flamingos2-fpu-alpha: 1;
   --viz-flamingos2-patrol-field-display: none;
-  --viz-flamingos2-patrol-field-stroke: hsl(120deg 100% 50%);
+  --viz-flamingos2-patrol-field-stroke: var(--viz-gmos-patrol-field-color);
   --viz-flamingos2-patrol-field-stroke-width: 1px;
   --viz-flamingos2-patrol-field-stroke-dasharray: 10;
   --viz-flamingos2-patrol-field-alpha: 1;
@@ -60,20 +61,42 @@
   --viz-flamingos2-probe-arm-stroke: hsl(0deg 67.9% 41.6%);
   --viz-flamingos2-probe-arm-alpha: 1;
   --viz-flamingos2-candidates-area-display: none;
-  --viz-flamingos2-candidates-area-stroke: lightgreen;
-  --viz-flamingos2-candidates-area-stroke-width: 0.4px;
+  --viz-flamingos2-candidates-area-stroke: var(--viz-candidates-area-color);
+  --viz-flamingos2-candidates-area-stroke-width: var(--viz-candidates-area-stroke-width);
   --viz-flamingos2-candidates-area-stroke-dasharray: 1.5;
   --viz-flamingos2-candidates-area-fill-opacity: 0;
   --viz-flamingos2-candidates-area-alpha: 1;
 
+  // SCORPIO Elements
+  --viz-scorpio-science-slit-display: inline;
+  --viz-scorpio-science-slit-stroke: var(--science-slit-stroke);
+  --viz-scorpio-science-slit-stroke-width: var(--science-slit-stroke-width);
+  --viz-scorpio-science-slit-fill: var(--science-slit-fill);
+  --viz-scorpio-science-slit-fill-opacity: var(--science-slit-fill-opacity);
+  --viz-scorpio-science-slit-alpha: 1;
+  --viz-scorpio-candidates-area-display: none;
+  --viz-scorpio-candidates-area-stroke: var(--viz-candidates-area-color);
+  --viz-scorpio-candidates-area-stroke-width: var(--viz-candidates-area-stroke-width);
+  --viz-scorpio-candidates-area-stroke-dasharray: 1.5;
+  --viz-scorpio-candidates-area-fill-opacity: 0;
+  --viz-scorpio-candidates-area-alpha: 1;
+
+  // Altair
+  --viz-altair-patrol-field-display: none;
+  --viz-altair-patrol-field-stroke: var(--viz-altair-patrol-field-color);
+  --viz-altair-patrol-field-stroke-width: 1px;
+  --viz-altair-patrol-field-stroke-dasharray: 4;
+  --viz-altair-patrol-field-fill: none;
+  --viz-altair-patrol-field-alpha: 1;
+
   // Target Elements
   --viz-guide-star-target-display: inline;
-  --viz-guide-star-target-stroke: hsl(9deg 100% 83.9% / 80%);
+  --viz-guide-star-target-stroke: var(--viz-guide-star-candidate-color);
   --viz-guide-star-target-stroke-width: 1px;
   --viz-guide-star-target-fill: none;
   --viz-guide-star-target-alpha: 1;
   --viz-guide-star-candidate-target-display: none;
-  --viz-guide-star-candidate-target-stroke: hsl(9deg 100% 83.9% / 80%);
+  --viz-guide-star-candidate-target-stroke: var(--viz-guide-star-candidate-color);
   --viz-guide-star-candidate-target-stroke-width: 1px;
   --viz-guide-star-candidate-target-fill: none;
   --viz-guide-star-candidate-target-alpha: 1;
@@ -83,10 +106,15 @@
   --viz-science-target-fill: hsl(240deg 100% 60.2% / 40%);
   --viz-science-target-alpha: 1;
   --viz-science-selected-target-display: inline;
-  --viz-science-selected-target-stroke: hsl(33deg 100% 50%);
+  --viz-science-selected-target-stroke: var(--viz-selected-target-color);
   --viz-science-selected-target-stroke-width: 2px;
   --viz-science-selected-target-fill: none;
   --viz-science-selected-target-alpha: 1;
+  --viz-sky-position-target-display: inline;
+  --viz-sky-position-target-stroke: var(--viz-sky-position-stroke);
+  --viz-sky-position-target-stroke-width: 1px;
+  --viz-sky-position-target-fill: var(--viz-sky-position-fill);
+  --viz-sky-position-target-alpha: 1;
   --viz-crosshair-target-display: inline;
   --viz-crosshair-target-stroke: hsl(84deg 100% 29.2%);
   --viz-crosshair-target-stroke-width: 2px;
@@ -100,12 +128,14 @@
 
   // UI Elements
   --viz-patrol-field-intersection-display: inline;
-  --viz-patrol-field-intersection-stroke: hsl(120deg 100% 50%);
-  --viz-patrol-field-intersection-stroke-width: 1.5px;
-  --viz-patrol-field-intersection-stroke-dasharray: 3;
+  --viz-patrol-field-intersection-stroke: var(--reachable-patrol-stroke-color);
+  --viz-patrol-field-intersection-stroke-width: var(--reachable-patrol-stroke-width);
+  --viz-patrol-field-intersection-stroke-dasharray: 1.5;
+  --viz-patrol-field-intersection-fill: var(--reachable-patrol-fill-color);
+  --viz-patrol-field-intersection-fill-opacity: var(--reachable-patrol-fill-opacity);
   --viz-patrol-field-intersection-alpha: 1;
   --viz-viz-svg-border-display: inline;
-  --viz-viz-svg-border-stroke: yellow;
+  --viz-viz-svg-border-stroke: var(--viz-border-color);
   --viz-viz-svg-border-stroke-width: 2px;
   --viz-viz-svg-border-stroke-dasharray: 1;
   --viz-viz-svg-border-alpha: 1;
@@ -121,6 +151,30 @@
   --viz-blind-offset-target-stroke-width: 1px;
   --viz-blind-offset-target-fill: hsl(300deg 100% 25% / 40%);
   --viz-blind-offset-target-alpha: 1;
+
+  // GHOST IFU patrol fields. Canvas has no hatch pattern, so a faint solid fill stands in.
+  --viz-ghost-ifu1-patrol-field-display: none;
+  --viz-ghost-ifu1-patrol-field-stroke: var(--ghost-ifu1-color);
+  --viz-ghost-ifu1-patrol-field-stroke-width: var(--ghost-ifu-patrol-field-stroke-width);
+  --viz-ghost-ifu1-patrol-field-stroke-dasharray: 2;
+  --viz-ghost-ifu1-patrol-field-fill: var(--ghost-ifu1-color);
+  --viz-ghost-ifu1-patrol-field-fill-opacity: 0.2;
+  --viz-ghost-ifu1-patrol-field-alpha: 1;
+  --viz-ghost-ifu2-patrol-field-display: none;
+  --viz-ghost-ifu2-patrol-field-stroke: var(--ghost-ifu2-color);
+  --viz-ghost-ifu2-patrol-field-stroke-width: var(--ghost-ifu-patrol-field-stroke-width);
+  --viz-ghost-ifu2-patrol-field-stroke-dasharray: 2;
+  --viz-ghost-ifu2-patrol-field-fill: var(--ghost-ifu2-color);
+  --viz-ghost-ifu2-patrol-field-fill-opacity: 0.2;
+  --viz-ghost-ifu2-patrol-field-alpha: 1;
+
+  // The IFU2 patrol field while the mouse is over it: draw the region with its hoverCss
+  --viz-ghost-ifu2-patrol-field-hovered-display: inline;
+  --viz-ghost-ifu2-patrol-field-hovered-stroke: var(--ghost-ifu2-color);
+  --viz-ghost-ifu2-patrol-field-hovered-stroke-width: 1.5px;
+  --viz-ghost-ifu2-patrol-field-hovered-fill: var(--ghost-ifu2-color);
+  --viz-ghost-ifu2-patrol-field-hovered-fill-opacity: 0.5;
+  --viz-ghost-ifu2-patrol-field-hovered-alpha: 1;
 
   // GHOST shaded disk of 102" around the science target
   --viz-ghost-sky-exclusion-zone-display: inline;
@@ -146,7 +200,7 @@
 
   // Debug Patrol Field - Acquisition Offset
   --viz-patrol-field-acquisition-offset-display: inline;
-  --viz-patrol-field-acquisition-offset-stroke: hsl(9deg 70% 63.9%);
+  --viz-patrol-field-acquisition-offset-stroke: var(--viz-acquisition-offset-color);
   --viz-patrol-field-acquisition-offset-stroke-width: 1px;
   --viz-patrol-field-acquisition-offset-fill: none;
   --viz-patrol-field-acquisition-offset-alpha: 1;

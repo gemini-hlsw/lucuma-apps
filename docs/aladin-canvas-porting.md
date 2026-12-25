@@ -6,12 +6,14 @@ Status of porting the **canvas-based Aladin visualization graphics** from the
 ## TL;DR
 
 - **Branch:** `aladin-canvas-graphics` (this branch), originally cut from
-  `main` at `5f0a27c01a`, rebased on 2026-09-20 onto `b61bf1ce29`
-  (*Update pnpm to v12.5.0 (#1551)*) and brought to parity with main's
-  visualization changes (see *Parity with main*).
-- **Ported so far:** the entire canvas/JTS rendering **library** + its unit
-  tests. `ui_lib` compiles clean on Scala 3.9.0; `CoordinateTransformSuite`
-  (28) and `JtsHitTestingSuite` (4) pass.
+  `main` at `5f0a27c01a`, rebased on 2026-09-20 onto `b61bf1ce29` and again on
+  2026-12-07 onto `515fe47b72` (*aladin-zoom, #2132*), each time brought to
+  parity with main's visualization changes (see *Parity with main*).
+- **Ported so far:** the entire canvas rendering **library** + its unit
+  tests. It no longer depends on JTS: like the SVG overlay it works on
+  `ShapePolygon` data from whichever `ShapeInterpreter` is in scope (the file
+  and object names still say `Jts`). `ui_lib` compiles clean on Scala 3.9.0; `CoordinateTransformSuite`
+  (28) passes.
 - **Still missing:** the **demo wiring** (the `RenderingMode` switcher and the
   `AladinContainer` dispatch that actually calls these APIs) and real
   integration into explore's target editor. Nothing in explore yet *invokes*
@@ -28,9 +30,9 @@ c5783e3b3  Sync with explore: GHOST filled areas + interactivity, version bumps
 
 That lucuma-ui branch was deliberately brought to **full version + API parity**
 with the explore checkout of the time, so the files dropped in with **zero
-code changes**. Explore has since moved on (as of the rebase: lucuma-core
-`0.248.1`, lucuma-react `0.106.0`, crystal `0.51.3`, clue `0.59.0`, Scala
-`3.9.0`, **Java 25**), so the branch no longer matches lucuma-ui verbatim.
+code changes**. Explore has since moved on (as of the last rebase: lucuma-core
+`0.297.0`, Scala `3.9.0`, **Java 25**, shapes evaluated by the lucuma-wasm
+geometry kernel), so the branch no longer matches lucuma-ui verbatim.
 
 If you re-sync from lucuma-ui later, compare against a lucuma-ui commit at the
 same explore parity point; otherwise API drift (e.g. the GHOST interactivity
@@ -42,8 +44,8 @@ will bite.
 `57a72258f8  Add canvas-based Aladin visualization graphics`
 
 **Facade** (`ui/lib/src/main/scala/lucuma/ui/aladin/facade/`)
-- `CanvasJts.scala` — `canvasJts` extension ops: draw a JTS `Geometry` onto a
-  `CanvasRenderingContext2D`, converting each vertex through
+- `CanvasJts.scala` — `canvasJts` extension ops: draw a `List[ShapePolygon]`
+  onto a `CanvasRenderingContext2D`, converting each vertex through
   `CoordinateTransform` then `world2pix`.
 - `CoordinateTransform.scala` — spherical-trig P/Q ⟷ RA/Dec (`offsetToRaDec`,
   `raDecToOffset`). Great-circle formulas that stay correct at high declination
@@ -55,10 +57,12 @@ will bite.
   `removeOverlay` native methods (only change to an existing file).
 
 **Visualization** (`ui/lib/src/main/scala/lucuma/ui/visualization/`)
-- `JtsToAladinPolygon.scala` — `toPolygonArrays`: JTS geometry → Aladin polygon
+- `JtsToAladinPolygon.scala` — `toPolygonArrays`: polygons → Aladin polygon
   vertex arrays (RA/Dec), via `CoordinateTransform`.
 - `JtsCatalogDrawFunction.scala` — `apply(aladin): CatalogOptions.DrawFunction`
-  for instrument-footprint shapes (`VizShape` sources carry the JTS shape + Css).
+  for instrument-footprint shapes. `VizShape` sources carry the polygons + Css;
+  `VizShape.fromShapes` builds them from the same shapes and labels the SVG
+  overlay takes.
 - `TargetsCatalogDrawFunction.scala` — draw function for targets (crosshairs,
   circles, science areas, offsets, guide stars) built from `TargetVizData`.
 - `TargetVizData.scala` — JS-object source model + constructors
@@ -68,14 +72,11 @@ will bite.
   catalog draw function.
 - `VisibilityManager.scala` — toggles `--viz-*` visibility custom properties
   (`setVisibility` / `toggleVisibility` / `getVisibilityStates`), `IO`-based.
-- `CatalogShapesClickHandler.scala` (`object ClickHandler`) + `JtsHitTesting.scala`
-  — hit-testing: canvas click → RA/Dec → P/Q (`raDecToOffset`) →
-  `findShapeAtPoint` / `containsPoint`.
 - `CandidateAnalysis.scala` — small wrapper over `AgsAnalysis`
   (`reachableAtOtherPAs`, `fromAnalysis`).
 
 **Styling** (`ui/lib/src/main/resources/lucuma-css/visualization.scss`)
-- **modified**: prepended the `:root { --viz-* }` block (120 custom properties)
+- **modified**: prepended the `body { --viz-* }` block (about 140 custom properties)
   that unifies SVG and canvas styling. This was an *additive* merge — every
   pre-existing explore rule is untouched; only the `:root` variables were added.
   `CssCanvasUtils` reads these at runtime; the SVG overlay reads the same rule
@@ -84,10 +85,8 @@ will bite.
 **Tests** (`ui/tests/src/test/scala/lucuma/ui/`)
 - `aladin/CoordinateTransformSuite.scala` — 28 tests over the P/Q⟷RA/Dec
   round-trips at equator through pole.
-- `visualization/JtsHitTestingSuite.scala` — hit-testing finds shapes that are
-  not first in the list (regression for a `collectFirst` bug).
 
-Run: `ui_tests/testOnly lucuma.ui.aladin.CoordinateTransformSuite lucuma.ui.visualization.JtsHitTestingSuite`.
+Run: `ui_tests/testOnly lucuma.ui.aladin.CoordinateTransformSuite`.
 
 Note: this worktree uses a sparse checkout that excludes `docs/`, `ui/tests` and
 `ui/demo`; run `git sparse-checkout add ui/tests docs` or the suites and this
@@ -100,7 +99,7 @@ updated to match:
 
 - **Shape list type.** `SvgVisualizationOverlay.shapes` became
   `NonEmptyList[(Css, ShapeExpression)]` (ordered, duplicate css allowed).
-  `JtsGraphicOverlay.createOverlays` and `JtsHitTesting.findShapeAtPoint` take
+  `JtsGraphicOverlay.createOverlays` takes
   the same type, so the target editor can hand one value to either path.
 - **Polygons with holes.** SVG renders each ring as a subpath with `evenodd`.
   `CanvasJts.drawPolygon` now takes a `CanvasStyle` and, when it has a fill,
@@ -120,7 +119,50 @@ updated to match:
 - **Headers/lint.** Copyright headers are 2016-2026; scalafix and scalafmt are
   enforced in CI for `rootJS` too.
 
+### Rebase of 2026-12-07
+
+- **No more JTS.** Main renders the SVG overlay from `Shape.polygons`, evaluated
+  inside `ShapeInterpreter.withArena` so the wasm kernel can free its shapes.
+  The canvas library does the same: `CanvasJts`, `JtsToAladinPolygon` and
+  `VizShape` take `List[ShapePolygon]`; `JtsGraphicOverlay.createOverlays`
+  and `VizShape.fromShapes` take a `using ShapeInterpreter`
+  (in explore, `ctx.shapeInterpreter`). Nothing evaluated escapes the arena.
+- **Offset sign.** The engines flip p. `CoordinateTransform.offsetToRaDec(Offset, …)`
+  hides that; the `Double` overloads stay in flipped space.
+- **Hit testing removed.** Main dispatches clicks and hover in explore's
+  `AladinContainer` from Aladin's own events and `Shape.contains` (SC-9567), which
+  works whichever way the overlay is drawn. `JtsHitTesting`, `ClickHandler`
+  and `JtsHitTestingSuite` were redundant and are gone. See *Interaction*.
+- **`world2pix` can be undefined** (far hemisphere). Such vertices and markers
+  are skipped.
+- **Theme variables.** Main added themed `--viz-*-color` variables (dark and
+  light). The per-class variables now point at them, and at `--science-slit-*`
+  for the Flamingos2 FPU and `--reachable-patrol-*` for the patrol field
+  intersection. The block moved from `:root` to `body`, because the theme class
+  sits on body and a `var()` to it cannot resolve on `:root`;
+  `CssCanvasUtils.setVisibility` writes to body for the same reason.
+- **New shapes.** Variables for `scorpio-science-slit`, `scorpio-candidates-area`
+  and `altair-patrol-field`.
+- **Nothing to port for targets.** Main's `TargetsOverlay` now positions markers
+  with Aladin's own projection, which the canvas path always did.
+
+### Interaction
+
+Setting the Base Position by clicking, assigning a sky position by clicking a
+region, hover tracking and the add-position cursors need nothing from this
+library. What the canvas path has to *draw* for them:
+
+- **Sky position marker.** `TargetVizData.skyPosition(…, pending)` draws the
+  diamond of `SvgTarget.SkyPositionTarget`, dashed while `pending`
+  (`ExploreStyles.SkyPositionPending`).
+- **Hovered region.** Draw the region as a `VizShape` with its `hoverCss`;
+  `--viz-ghost-ifu2-patrol-field-hovered-*` styles it.
+- **Keep-out zone.** `--viz-ghost-sky-exclusion-zone-*`.
+
 Known remaining gaps on the canvas path vs SVG:
+- No `--viz-*` variables yet for GNIRS, IGRINS-2, visitor and PWFS shapes; they
+  draw with the white 1px fallback. Nor for the selected GHOST patrol field,
+  whose css is two classes.
 - GHOST hatch fills (`url(#ghost-ifu*-hatch)`) have no `--viz-*` equivalent;
   canvas would need a `CanvasPattern`.
 - Crosshair / slit tooltips (`withTooltipOptions`) need the click/hover wiring.
@@ -167,10 +209,9 @@ The facade support these need (`CatalogOptions.DrawFunction`, `A.catalog`,
    (or `JtsGraphicOverlay`) with `addCatalog`/`addOverlay`, plus lifecycle
    cleanup on redraw. Decide whether canvas replaces SVG or is user-selectable.
 
-3. **Hit-testing / interactivity wiring.** `ClickHandler` + `JtsHitTesting` exist
-   but nothing subscribes Aladin's click events to them yet. GHOST's
-   filled-area interactivity (selected/hovered IFU patrol fields) is available
-   in the geometry + CSS; canvas hit-testing to drive it still needs hooking up.
+3. **Interactivity wiring.** Clicks and hover already work in explore's
+   `AladinContainer`, independent of the renderer. What is left is drawing the
+   hovered or selected region with its `hoverCss` when canvas is the renderer.
 
 4. **Performance review for CanvasCatalog.** The earlier lucuma-ui review flagged
    the catalog draw path as the heaviest of the three; validate at realistic
@@ -183,6 +224,8 @@ The facade support these need (`CatalogOptions.DrawFunction`, `A.catalog`,
 sbt -java-home <jdk25> ui_lib/compile
 sbt -java-home <jdk25> "ui_tests/testOnly lucuma.ui.aladin.CoordinateTransformSuite"
 ```
+
+`ui_tests` loads `jsdom`, so run `pnpm install` first.
 
 ## Reference
 
