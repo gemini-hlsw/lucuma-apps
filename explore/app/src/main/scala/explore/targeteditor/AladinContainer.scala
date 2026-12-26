@@ -36,6 +36,7 @@ import japgolly.scalajs.react.feature.ReactFragment
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.ags.AgsAnalysis
 import lucuma.core.enums.GuideSpeed
+import lucuma.core.enums.MosSlitPriority
 import lucuma.core.enums.SequenceType
 import lucuma.core.enums.Site
 import lucuma.core.enums.TargetDisposition
@@ -59,6 +60,7 @@ import lucuma.react.common.Css
 import lucuma.react.common.ReactFnProps
 import lucuma.react.primereact.Dropdown
 import lucuma.react.primereact.SelectItem
+import lucuma.react.primereact.Tooltip
 import lucuma.react.resizeDetector.hooks.*
 import lucuma.refined.*
 import lucuma.schemas.model.BasicConfiguration
@@ -98,7 +100,9 @@ case class AladinContainer(
   anglesToTest:           Option[NonEmptyList[Angle]],
   agsState:               Option[AgsState],
   isStaffOrAdmin:         Boolean,
-  baseExplicit:           Boolean = false
+  baseExplicit:           Boolean = false,
+  // throwaway: compare the canvas renderer with the SVG one
+  useCanvas:              Boolean = true
 ) extends ReactFnProps(AladinContainer.component):
   val siderealDiscretizedObsTime: SiderealDiscretizedObsTime =
     SiderealDiscretizedObsTime(obsTime, vizConf.flatMap(_.selectedPosAngleConstraint))
@@ -552,6 +556,8 @@ object AladinContainer extends AladinCommon {
                                          siderealDiscretizedObsTime,
                                          survey.value.epoch
                                        )
+        // Use fov from aladin, only the SVG overlays need it
+        fov                     <- useState(none[Fov])
       } yield {
         given ShapeInterpreter = ctx.shapeInterpreter
 
@@ -589,7 +595,7 @@ object AladinContainer extends AladinCommon {
             if (!ignore && !AsterismVisualOptions.isUsableFov(v))
               aladin.setFovCB(Fov.square(Fov.Min))
             else
-              props.updateFov(v).unless_(ignore)
+              (fov.setState(v.some) *> props.updateFov(v)).unless_(ignore)
           }
 
         // Record the last non-drag click
@@ -749,9 +755,23 @@ object AladinContainer extends AladinCommon {
           // will take it as 1. This height ends up being a denominator, which, if low,
           // will make aladin request a large amount of tiles and end up freeze explore.
           if (resize.height.exists(_ >= 100)) {
+            val screenOffset =
+              (currentPos.value, baseCoordinates).mapN(_.diff(_).offset).getOrElse(Offset.Zero)
+
             val staleCss = ExploreStyles.VisualizationStale.when_(
               props.agsState.exists(_ === AgsState.Calculating)
             )
+
+            // One tooltip per MOS mask aperture, attached by the aperture's css class
+            val maskSlitTooltips: List[VdomNode] =
+              props.vizConf
+                .flatMap(_.maskDesign)
+                .foldMap(_.slits.filter(_.priority =!= MosSlitPriority.Ignore))
+                .map: slit =>
+                  Tooltip(
+                    clazz = VisualizationStyles.VisualizationTooltip,
+                    targetCss = Css(s"mos-mask-aperture-${slit.id}")
+                  )(MaskSlitTooltip(slit))
 
             val serverSuffix: String =
               mirror.value
@@ -776,40 +796,142 @@ object AladinContainer extends AladinCommon {
                 ),
                 serverSuffix
               ),
-              // Drawn in this order, shapes go above the targets
-              aladinRef.value.map: aladin =>
-                CanvasVisualizationOverlay(
-                  aladin,
-                  baseCoordinates,
-                  candidates ++ blindOffsets ++ scienceTargets ++ skyPositionTargets ++
-                    basePosition(basePositionTitle) ++ configOffsets ++ unconstrainedCandidates,
-                  List(
-                    // Instrument shapes
-                    (shapes.flatMap(_._2.flatMap(m => NonEmptyList.fromList(m.toList))),
-                     shapes.map(_._1 |+| staleCss)
-                    ).mapN: (shp, css) =>
-                      CanvasShapes
-                        .eval(shp, css, props.vizConf.foldMap(_.configuration.shapeLabels)),
-                    // Sky keep-out zone
-                    keepOutZone
-                      .filter(_ =>
-                        props.interactiveRegions.nonEmpty || skyInKeepOut || scienceTargetsTooClose
+              if props.useCanvas then
+                React.Fragment(
+                  // Drawn in this order, shapes go above the targets
+                  aladinRef.value.map: aladin =>
+                    CanvasVisualizationOverlay(
+                      aladin,
+                      baseCoordinates,
+                      candidates ++ blindOffsets ++ scienceTargets ++ skyPositionTargets ++
+                        basePosition(basePositionTitle) ++ configOffsets ++ unconstrainedCandidates,
+                      List(
+                        // Instrument shapes
+                        (shapes.flatMap(_._2.flatMap(m => NonEmptyList.fromList(m.toList))),
+                         shapes.map(_._1 |+| staleCss)
+                        ).mapN: (shp, css) =>
+                          CanvasShapes
+                            .eval(shp, css, props.vizConf.foldMap(_.configuration.shapeLabels)),
+                        // Sky keep-out zone
+                        keepOutZone
+                          .filter(_ =>
+                            props.interactiveRegions.nonEmpty || skyInKeepOut || scienceTargetsTooClose
+                          )
+                          .map(CanvasShapes.eval(_)),
+                        // Interactive regions like ifu2 for ghost
+                        hoveredSlot.get
+                          .flatMap(slot => props.interactiveRegions.find(_.slot === slot))
+                          .map: region =>
+                            CanvasShapes
+                              .eval(NonEmptyList.one(region.shapeCss -> region.shape),
+                                    region.hoverCss
+                              ),
+                        // Patrol field shapes for debugging
+                        pfShapes
+                          .flatMap(m => NonEmptyList.fromList(m.toList))
+                          .filter(_ => LinkingInfo.developmentMode || props.isStaffOrAdmin)
+                          .map(CanvasShapes.eval(_, staleCss))
+                      ).flattenOption,
+                      ObservationGuideStars.names(props.obsTargets)
+                    )
+                )
+              else
+                React.Fragment(
+                  (resize.width, resize.height, aladinRef.value)
+                    .mapN(
+                      TargetsOverlay(
+                        _,
+                        _,
+                        _,
+                        // Order matters
+                        candidates ++ blindOffsets ++ scienceTargets ++ skyPositionTargets ++
+                          basePosition(basePositionTitle) ++ configOffsets,
+                        ObservationGuideStars.names(props.obsTargets)
                       )
-                      .map(CanvasShapes.eval(_)),
-                    // Interactive regions like ifu2 for ghost
-                    hoveredSlot.get
-                      .flatMap(slot => props.interactiveRegions.find(_.slot === slot))
-                      .map: region =>
-                        CanvasShapes
-                          .eval(NonEmptyList.one(region.shapeCss -> region.shape), region.hoverCss),
-                    // Patrol field shapes for debugging
-                    pfShapes
-                      .flatMap(m => NonEmptyList.fromList(m.toList))
-                      .filter(_ => LinkingInfo.developmentMode || props.isStaffOrAdmin)
-                      .map(CanvasShapes.eval(_, staleCss))
-                  ).flattenOption,
-                  ObservationGuideStars.names(props.obsTargets)
-                ),
+                    ),
+                  // Separate overlay for unconstrained guide star candidates (available at other PAs)
+                  Option.when(unconstrainedCandidates.nonEmpty)(
+                    (resize.width, resize.height, aladinRef.value)
+                      .mapN(
+                        TargetsOverlay(
+                          _,
+                          _,
+                          _,
+                          unconstrainedCandidates,
+                          ObservationGuideStars.names(props.obsTargets)
+                        )
+                      )
+                  ),
+                  // Instrument shapes
+                  (resize.width,
+                   resize.height,
+                   fov.value,
+                   shapes.flatMap(_._2.flatMap(m => NonEmptyList.fromList(m.toList))),
+                   shapes.map(_._1 |+| staleCss)
+                  )
+                    .mapN: (w, h, f, shp, css) =>
+                      SvgVisualizationOverlay(
+                        w,
+                        h,
+                        f,
+                        screenOffset,
+                        shp,
+                        css,
+                        props.vizConf.foldMap(_.configuration.shapeLabels)
+                      ),
+                  React.Fragment(maskSlitTooltips*),
+                  // Sky keep-out zone
+                  keepOutZone
+                    .filter(_ =>
+                      props.interactiveRegions.nonEmpty || skyInKeepOut || scienceTargetsTooClose
+                    )
+                    .flatMap: shapes =>
+                      (resize.width, resize.height, fov.value)
+                        .mapN(
+                          SvgVisualizationOverlay(
+                            _,
+                            _,
+                            _,
+                            screenOffset,
+                            shapes,
+                            Css.Empty
+                          )
+                        ),
+                  // Interactive regions like ifu2 for ghost
+                  hoveredSlot.get
+                    .flatMap(slot => props.interactiveRegions.find(_.slot === slot))
+                    .flatMap: region =>
+                      (resize.width, resize.height, fov.value)
+                        .mapN(
+                          SvgVisualizationOverlay(
+                            _,
+                            _,
+                            _,
+                            screenOffset,
+                            NonEmptyList.one(region.shapeCss -> region.shape),
+                            region.hoverCss
+                          )
+                        ),
+                  // Patrol field shapes for debugging
+                  Option.when(LinkingInfo.developmentMode || props.isStaffOrAdmin)(
+                    (resize.width,
+                     resize.height,
+                     fov.value,
+                     pfShapes.flatMap(m => NonEmptyList.fromList(m.toList))
+                    )
+                      .mapN(
+                        SvgVisualizationOverlay(
+                          _,
+                          _,
+                          _,
+                          screenOffset,
+                          _,
+                          staleCss
+                        )
+                      )
+                  )
+                )
+              ,
               ReactAladin(
                 ExploreStyles.TargetAladin,
                 survey = survey.value,

@@ -265,6 +265,8 @@ object AladinCell extends ModelOptics with AladinCommon:
       targetIds      <- useRef(props.obsTargets.ids)
       _              <- useEffectWithDeps(props.obsTargets.ids)(targetIds.set)
       menuRef        <- usePopupMenuRef
+      // throwaway: compare the canvas renderer with the SVG one
+      useCanvas      <- useStateView(true)
     } yield
       val globalPreferences = props.userPreferences.zoom(UserPreferences.globalPreferences)
 
@@ -364,7 +366,8 @@ object AladinCell extends ModelOptics with AladinCommon:
           props.anglesToTest,
           props.obsConf.flatMap(_.agsState).map(_.get),
           props.isStaffOrAdmin,
-          baseExplicit = props.obsConf.flatMap(_.explicitBase).isDefined
+          baseExplicit = props.obsConf.flatMap(_.explicitBase).isDefined,
+          useCanvas = useCanvas.get
         )
 
       val renderToolbar: (AsterismVisualOptions) => VdomNode =
@@ -489,6 +492,7 @@ object AladinCell extends ModelOptics with AladinCommon:
               globalPreferences,
               options,
               menuRef,
-              props.isStaffOrAdmin
+              props.isStaffOrAdmin,
+              useCanvas
             )
       )

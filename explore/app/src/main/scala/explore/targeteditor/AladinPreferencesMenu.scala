@@ -44,7 +44,8 @@ case class AladinPreferencesMenu(
   globalPreferences: View[GlobalPreferences],
   targetPreferences: View[AsterismVisualOptions],
   menuRef:           PopupMenuRef,
-  isStaffOrAdmin:    Boolean
+  isStaffOrAdmin:    Boolean,
+  useCanvas:         View[Boolean]
 ) extends ReactFnProps(AladinPreferencesMenu.component)
 
 object AladinPreferencesMenu extends ModelOptics with AladinCommon:
@@ -286,6 +287,14 @@ object AladinPreferencesMenu extends ModelOptics with AladinCommon:
             value = allowMouseZoomView.as(AladinMouseScroll.Value),
             label = "Scroll to zoom"
           )
+        ),
+        // throwaway: compare the canvas renderer with the SVG one
+        menuItem(
+          CheckboxView(
+            id = "use-canvas".refined,
+            value = props.useCanvas,
+            label = "Canvas renderer"
+          )
         )
       )
 
@@ -296,7 +305,13 @@ object AladinPreferencesMenu extends ModelOptics with AladinCommon:
         root  <- useMemo(())(_ => domRoot)
         // Memoize the menu model for TieredMenu
         items <-
-          useMemo((props.globalPreferences.get, props.targetPreferences.get, props.isStaffOrAdmin)):
-            (_, _, _) => menuItems(props, root)
+          useMemo(
+            (props.globalPreferences.get,
+             props.targetPreferences.get,
+             props.isStaffOrAdmin,
+             props.useCanvas.get
+            )
+          ): (_, _, _, _) =>
+            menuItems(props, root)
       yield PopupTieredMenu(model = items, clazz = ExploreStyles.AladinSettingsMenu)
         .withRef(props.menuRef.ref)
