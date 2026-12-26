@@ -261,8 +261,8 @@ importers:
         specifier: 0.11.4
         version: 0.11.4(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-table':
-        specifier: 9.3.1
-        version: 9.3.1(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 9.3.7
+        version: 9.3.7(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-virtual':
         specifier: 3.15.4
         version: 3.15.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -270,8 +270,8 @@ importers:
         specifier: 0.11.3
         version: 0.11.3
       '@tanstack/table-core':
-        specifier: 9.3.1
-        version: 9.3.1
+        specifier: 9.3.7
+        version: 9.3.7
       aladin-lite:
         specifier: 3.9.5
         version: 3.9.5
@@ -415,8 +415,8 @@ importers:
         specifier: 0.11.4
         version: 0.11.4(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-table':
-        specifier: 9.3.1
-        version: 9.3.1(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 9.3.7
+        version: 9.3.7(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-virtual':
         specifier: 3.15.4
         version: 3.15.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -424,8 +424,8 @@ importers:
         specifier: 0.11.3
         version: 0.11.3
       '@tanstack/table-core':
-        specifier: 9.3.1
-        version: 9.3.1
+        specifier: 9.3.7
+        version: 9.3.7
       inputmask:
         specifier: 5.0.10
         version: 5.0.10
@@ -513,8 +513,8 @@ importers:
         specifier: 0.11.4
         version: 0.11.4(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-table':
-        specifier: 9.3.1
-        version: 9.3.1(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 9.3.7
+        version: 9.3.7(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-virtual':
         specifier: 3.15.4
         version: 3.15.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -522,8 +522,8 @@ importers:
         specifier: 0.11.3
         version: 0.11.3
       '@tanstack/table-core':
-        specifier: 9.3.1
-        version: 9.3.1
+        specifier: 9.3.7
+        version: 9.3.7
       '@vitejs/plugin-react':
         specifier: 6.3.1
         version: 6.3.1(vite@8.4.4(sass@2.2.0)(terser@5.51.4))
@@ -1772,8 +1772,8 @@ packages:
       '@types/react':
         optional: true
 
-  '@tanstack/react-table@9.3.1':
-    resolution: {integrity: sha512-E6Ya5TnY6EaGyZYIUqig/29Lr/gJSAubQkLJFqiWkUl5nRCr0Xr9hvJot+NiRTtG+TzGxHTiqUW3bnLtQxlHug==}
+  '@tanstack/react-table@9.3.7':
+    resolution: {integrity: sha512-x9LUOPHPDDa7wj7xy+0NxCjOM2/UvwFokgiQhtdQjjd1LgG7mUl6XWAHP+RIWmAs9S/fAtHTkO60RlF55UrpnQ==}
     engines: {node: '>=20'}
     peerDependencies:
       react: '>=18'
@@ -1784,14 +1784,11 @@ packages:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  '@tanstack/store@0.11.2':
-    resolution: {integrity: sha512-sJ4mjol8uQsHV0gOJzzjwXfh2Fwm+Sz0+8deqiTm4jGbMdjzNSW+xZCFm0kUa870uhd8yi+DpKnZb5Kc4apa0Q==}
-
   '@tanstack/store@0.11.3':
     resolution: {integrity: sha512-/Mt3h2Qe67HmRMc5SJ+8jM2Fp7O4fBbwOlS0ujUvx34KgAvkvdLSHrJatv0PJG5fbvlDsACTawMMY4ptCpVI8w==}
 
-  '@tanstack/table-core@9.3.1':
-    resolution: {integrity: sha512-zQvlxSNi2qGM3L4jh85Z6hqMfdIR5qOfD9KHOU32nuKFJGN0RlJ7UvV1lsPb1fPVhpFYI0VP3jJGxLdLDpTKjQ==}
+  '@tanstack/table-core@9.3.7':
+    resolution: {integrity: sha512-0D9ii8HNe+Age0UbklhwG3AJfim+vXwuwljfa+UNfuNHG0nKFeVCahryRTKkLgBp5K5/gbhLkgz2nOE6uD1TEA==}
     engines: {node: '>=20'}
 
   '@tanstack/virtual-core@3.22.2':
@@ -5062,10 +5059,10 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.2.10
 
-  '@tanstack/react-table@9.3.1(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tanstack/react-table@9.3.7(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@tanstack/react-store': 0.11.4(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tanstack/table-core': 9.3.1
+      '@tanstack/table-core': 9.3.7
       react: 19.3.1
     transitivePeerDependencies:
       - '@types/react'
@@ -5077,13 +5074,11 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@tanstack/store@0.11.2': {}
-
   '@tanstack/store@0.11.3': {}
 
-  '@tanstack/table-core@9.3.1':
+  '@tanstack/table-core@9.3.7':
     dependencies:
-      '@tanstack/store': 0.11.2
+      '@tanstack/store': 0.11.3
 
   '@tanstack/virtual-core@3.22.2': {}
 
