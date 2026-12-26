@@ -20,6 +20,7 @@ import explore.model.AsterismVisualOptions
 import explore.model.ConfigurationForVisualization
 import explore.model.GlobalPreferences
 import explore.model.InteractiveRegion
+import explore.model.ObservationGuideStars
 import explore.model.ObservationTargets
 import explore.model.ObservationTargetsCoordinatesAt
 import explore.model.RegionOrTrackingMap
@@ -806,7 +807,8 @@ object AladinContainer extends AladinCommon {
                       .flatMap(m => NonEmptyList.fromList(m.toList))
                       .filter(_ => LinkingInfo.developmentMode || props.isStaffOrAdmin)
                       .map(CanvasShapes.eval(_, staleCss))
-                  ).flattenOption
+                  ).flattenOption,
+                  ObservationGuideStars.names(props.obsTargets)
                 ),
               ReactAladin(
                 ExploreStyles.TargetAladin,

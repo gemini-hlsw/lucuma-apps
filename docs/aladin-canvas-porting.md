@@ -18,8 +18,8 @@ Status of porting the **canvas-based Aladin visualization graphics** from the
   instrument shapes on Aladin's canvas through `CanvasVisualizationOverlay`
   (see *Canvas overlay in the target editor*). The SVG overlays are no longer
   rendered there.
-- **Still missing:** tooltips on the canvas path (guide star, target name,
-  offset, MOS slit) and the GHOST hatch fill.
+- **Still missing:** MOS slit tooltips on the canvas path and the GHOST hatch
+  fill.
 
 ## Source of the port
 
@@ -192,7 +192,10 @@ Pitfalls:
 - The probe needs a theme class on `body`; without it the themed colours are
   unset and shapes draw transparent.
 - An svg pattern fill (GHOST hatch) is drawn as a faint solid fill.
-- Tooltips were DOM elements of the SVG overlay and are gone.
+- The canvas has no elements to hover. The component listens to `mousemove`
+  on Aladin's div, finds the topmost visible target under the mouse
+  (`targetAt`) and renders one tooltip div for it. MOS slit tooltips, which
+  hung off shape polygons, are not ported.
 
 The UI demo (`ui/demo`, `aladin.jsx` entry) uses the same component.
 

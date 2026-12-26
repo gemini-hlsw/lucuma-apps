@@ -28,12 +28,7 @@ object OffsetSvg
     extends ReactFnComponent[OffsetSvg](p =>
       val areaSize = 2 * p.radius + 3
 
-      val (offP, offQ) = Offset.signedDecimalArcseconds.get(p.offset)
-      val prefix       = p.oType match
-        case SequenceType.Science     => "Sci. Offset"
-        case SequenceType.Acquisition => "Acq. Offset"
-
-      val tooltip = f"$prefix: ${p.idx}%s, p=${offP}%.2f, q=${offQ}%.2f"
+      val tooltip = OffsetSvg.tooltip(p.oType, p.idx, p.offset)
 
       <.g(VisualizationStyles.VisualizationTooltipTarget)(
         <.rect( // add transparent area for the tooltip, hidden but gets events
@@ -51,4 +46,11 @@ object OffsetSvg
           p.pointCss
         )
       ).withTooltipOptions(content = tooltip)
-    )
+    ):
+  def tooltip(oType: SequenceType, idx: NonNegInt, offset: Offset): String =
+    val (offP, offQ) = Offset.signedDecimalArcseconds.get(offset)
+    val prefix       = oType match
+      case SequenceType.Science     => "Sci. Offset"
+      case SequenceType.Acquisition => "Acq. Offset"
+
+    f"$prefix: ${idx}%s, p=${offP}%.2f, q=${offQ}%.2f"
