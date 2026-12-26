@@ -87,19 +87,20 @@ object CoordinateTransform:
       val baseDecRad = Math.toRadians(baseDec)
       val baseRaRad  = Math.toRadians(baseRa)
 
-      // Great circle formula for new declination
-      // sin(dec') = sin(dec₀)·cos(d) + cos(dec₀)·sin(d)·cos(θ)
-      val newDecRad = Math.asin(
-        Math.sin(baseDecRad) * Math.cos(angularDistance) +
-          Math.cos(baseDecRad) * Math.sin(angularDistance) * Math.cos(positionAngle)
-      )
+      // Step along the sphere as a unit vector. The asin/atan2 form of the great circle
+      // formulas divides rounding noise by cos(dec₀), which collapses shapes at the poles.
+      val (sinDec0, cosDec0) = (Math.sin(baseDecRad), Math.cos(baseDecRad))
+      val (sinRa0, cosRa0)   = (Math.sin(baseRaRad), Math.cos(baseRaRad))
+      val (sinD, cosD)       = (Math.sin(angularDistance), Math.cos(angularDistance))
+      val north              = sinD * Math.cos(positionAngle)
+      val east               = sinD * Math.sin(positionAngle)
 
-      // Great circle formula for new RA
-      // ra' = ra₀ + atan2(sin(θ)·sin(d)·cos(dec₀), cos(d) - sin(dec₀)·sin(dec'))
-      val newRaRad = baseRaRad + Math.atan2(
-        Math.sin(positionAngle) * Math.sin(angularDistance) * Math.cos(baseDecRad),
-        Math.cos(angularDistance) - Math.sin(baseDecRad) * Math.sin(newDecRad)
-      )
+      val x = cosD * cosDec0 * cosRa0 - north * sinDec0 * cosRa0 - east * sinRa0
+      val y = cosD * cosDec0 * sinRa0 - north * sinDec0 * sinRa0 + east * cosRa0
+      val z = cosD * sinDec0 + north * cosDec0
+
+      val newDecRad = Math.atan2(z, Math.hypot(x, y))
+      val newRaRad  = Math.atan2(y, x)
 
       // Convert back to degrees and normalize RA to [0, 360)
       val newRa  = Math.toDegrees(newRaRad) % 360.0
@@ -162,20 +163,18 @@ object CoordinateTransform:
         Math.sin(baseDecRad) * Math.sin(decRad) +
           Math.cos(baseDecRad) * Math.cos(decRad) * Math.cos(deltaRa)
 
-      // Clamp to valid range to avoid NaN from acos
-      val clampedCos      = Math.max(-1.0, Math.min(1.0, cosAngularDistance))
-      val angularDistance = Math.acos(clampedCos)
+      // East and north components of the target as seen from the base
+      val east  = Math.sin(deltaRa) * Math.cos(decRad)
+      val north = Math.cos(baseDecRad) * Math.sin(decRad) -
+        Math.sin(baseDecRad) * Math.cos(decRad) * Math.cos(deltaRa)
+
+      // atan2 keeps the precision acos loses for small distances
+      val angularDistance = Math.atan2(Math.hypot(east, north), cosAngularDistance)
 
       // Handle zero distance case (might occur due to rounding)
       if angularDistance == 0.0 then (0.0, 0.0)
       else
-        // Compute position angle from base to target
-        // θ = atan2(sin(Δra)·cos(dec), cos(dec₀)·sin(dec) - sin(dec₀)·cos(dec)·cos(Δra))
-        val positionAngle = Math.atan2(
-          Math.sin(deltaRa) * Math.cos(decRad),
-          Math.cos(baseDecRad) * Math.sin(decRad) -
-            Math.sin(baseDecRad) * Math.cos(decRad) * Math.cos(deltaRa)
-        )
+        val positionAngle = Math.atan2(east, north)
 
         // Convert to P/Q offsets
         // P increases to the west (negative RA direction), so negate the sine component

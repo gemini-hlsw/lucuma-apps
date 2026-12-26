@@ -151,6 +151,25 @@ class CoordinateTransformSuite extends munit.FunSuite:
     tolerance = 10000.0 // Very high tolerance near pole
   )
 
+  // At the exact pole, north is along the base meridian and continues past the pole
+  for
+    dec <- List(90.0, -90.0)
+    ra  <- List(0.0, 180.0, 360.0)
+  do
+    testRoundTrip(
+      pOffset = 100_000_000.0,
+      qOffset = 50_000_000.0,
+      baseRa = ra,
+      baseDec = dec,
+      s"Exact pole (Dec=$dec°, RA=$ra°)",
+      tolerance = 1.0
+    )
+
+  test("A P offset at the north pole moves a quarter turn in RA, not along the meridian"):
+    val (ra, dec) = CoordinateTransform.offsetToRaDec(100_000_000.0, 0.0, 0.0, 90.0)
+    assertApproxEqual(ra, 270.0)
+    assertApproxEqual(dec, 90.0 - 100.0 / 3600.0)
+
   // Test small offsets (precision check)
   testRoundTrip(
     pOffset = 1_000_000.0, // 1 arcsec
