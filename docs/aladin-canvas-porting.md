@@ -14,10 +14,12 @@ Status of porting the **canvas-based Aladin visualization graphics** from the
   `ShapePolygon` data from whichever `ShapeInterpreter` is in scope (the file
   and object names still say `Jts`). `ui_lib` compiles clean on Scala 3.9.0; `CoordinateTransformSuite`
   (28) passes.
-- **Still missing:** the **demo wiring** (the `RenderingMode` switcher and the
-  `AladinContainer` dispatch that actually calls these APIs) and real
-  integration into explore's target editor. Nothing in explore yet *invokes*
-  the canvas renderer — the pieces are present but unwired.
+- **Wired in (2026-12-26):** explore's target editor now draws targets and
+  instrument shapes on Aladin's canvas through `CanvasVisualizationOverlay`
+  (see *Canvas overlay in the target editor*). The SVG overlays are no longer
+  rendered there.
+- **Still missing:** tooltips on the canvas path (guide star, target name,
+  offset, MOS slit) and the GHOST hatch fill.
 
 ## Source of the port
 
@@ -166,6 +168,36 @@ Known remaining gaps on the canvas path vs SVG:
 - GHOST hatch fills (`url(#ghost-ifu*-hatch)`) have no `--viz-*` equivalent;
   canvas would need a `CanvasPattern`.
 - Crosshair / slit tooltips (`withTooltipOptions`) need the click/hover wiring.
+
+## Canvas overlay in the target editor
+
+`ui/lib/.../visualization/CanvasVisualizationOverlay.scala` is a React
+component that renders nothing. It registers one custom overlay object in
+Aladin's view (`view.addOverlay`), and Aladin calls its `draw(ctx)` on every
+frame, so targets and shapes follow pans and zooms without a React render.
+`explore/.../targeteditor/AladinContainer.scala` passes it the same
+`SvgTarget` list and shapes the SVG overlays took (`CanvasShapes.eval`).
+
+Why an overlay object and not the catalog draw functions: Aladin skips a
+catalog source whose own position is off the canvas, so a shape anchored at
+the base position would vanish when the base is panned out of view.
+
+Styles do not use the `--viz-*` variables. `CssCanvasUtils.svgStyle` builds a
+detached `svg > g > element` with the classes the SVG overlay would use and
+reads the computed style, so container toggles (`gmos-ccd-visible`), compound
+selectors and theme colours all apply as they do for SVG. Results are cached
+for 5 seconds.
+
+Pitfalls:
+- The probe needs a theme class on `body`; without it the themed colours are
+  unset and shapes draw transparent.
+- An svg pattern fill (GHOST hatch) is drawn as a faint solid fill.
+- Tooltips were DOM elements of the SVG overlay and are gone.
+
+The UI demo (`ui/demo`, `aladin.jsx` entry) uses the same component.
+
+The catalog draw functions, `JtsGraphicOverlay`, `TargetVizData`,
+`VisibilityManager` and the `body { --viz-* }` block are not used by this path.
 
 ## The three rendering approaches
 

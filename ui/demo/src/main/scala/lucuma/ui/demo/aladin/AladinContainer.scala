@@ -14,6 +14,7 @@ import lucuma.core.enums.GmosSouthFpu
 import lucuma.core.enums.GmosSouthGrating
 import lucuma.core.enums.PortDisposition
 import lucuma.core.enums.SequenceType
+import lucuma.core.geom.jts.interpreter.given
 import lucuma.core.math.*
 import lucuma.core.util.Display
 import lucuma.core.util.Enumerated
@@ -165,8 +166,6 @@ object AladinContainer {
           v.onMouseMoveCB(s => props.mousePosition.set(Some(Coordinates(s.ra, s.dec)))) *>
           v.setViewMode(ViewMode.Pan)
 
-      val gs = props.coordinates
-
       // Get the appropriate configuration based on selected instrument and mode
       // val currentConf = props.configuration.get.some
 
@@ -301,19 +300,38 @@ object AladinContainer {
             //       clazz = visibilityClasses
             //     )
             //   ),
-            (resize.width, resize.height, aladinRef.value)
-              .mapN(
-                TargetsOverlay(
-                  _,
-                  _,
-                  _,
-                  List(
-                    SvgTarget
-                      .CrosshairTarget(props.coordinates, Css("science-target"), 10)
-                      .some,
-                    gs.some.map(SvgTarget.CircleTarget(_, Css("guidestar"), 3))
-                  ).flatten ++ offsetTargets
-                )
+            aladinRef.value.map: aladin =>
+              CanvasVisualizationOverlay(
+                aladin,
+                props.coordinates.some,
+                List(
+                  SvgTarget.ScienceTarget(
+                    props.coordinates,
+                    Css("science-target"),
+                    Css("science-selected-target"),
+                    4,
+                    true
+                  ),
+                  SvgTarget.CrosshairTarget(props.coordinates, Css.Empty, 10)
+                ) ++ offsetTargets,
+                NonEmptyList
+                  .fromList(
+                    GmosGeometry
+                      .shapesForMode(
+                        props.posAngle.get,
+                        Offset.Zero,
+                        props.configuration.get.some,
+                        props.portDisposition.get
+                      )
+                      .toList
+                  )
+                  .map: shapes =>
+                    CanvasShapes.eval(
+                      shapes,
+                      VisualizationStyles.GmosFpuVisible |+| VisualizationStyles.GmosCcdVisible |+|
+                        VisualizationStyles.GmosPatrolFieldVisible
+                    )
+                  .toList
               ),
             ReactAladin(
               Css("react-aladin") |+| Css("test").when_(flip.value),

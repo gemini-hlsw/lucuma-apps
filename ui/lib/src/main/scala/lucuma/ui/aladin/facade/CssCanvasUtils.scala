@@ -63,6 +63,63 @@ object CssCanvasUtils:
         updateCache(className, style)
         style
 
+  private val svgCache                =
+    scala.collection.mutable.HashMap.empty[(String, String, String, String), CanvasStyle]
+  private var svgCacheUpdated: Double = 0
+
+  /**
+   * Style the stylesheet gives an svg element, so the canvas follows the same rules as the SVG
+   * overlays. It is read from a detached `svg.root > g.parent > tag.css`.
+   */
+  def svgStyle(root: Css, parent: Css, css: Css, tag: String): CanvasStyle =
+    val now = js.Date.now()
+    // The theme can change under us
+    if now - svgCacheUpdated > CacheTTL then
+      svgCache.clear()
+      svgCacheUpdated = now
+    svgCache.getOrElseUpdate(
+      (root.htmlClass, parent.htmlClass, css.htmlClass, tag),
+      probeSvgStyle(root.htmlClass, parent.htmlClass, css.htmlClass, tag)
+    )
+
+  private def probeSvgStyle(root: String, parent: String, css: String, tag: String): CanvasStyle =
+    def element(tag: String, clazz: String) =
+      val e = document.createElementNS("http://www.w3.org/2000/svg", tag)
+      e.setAttribute("class", clazz)
+      e
+
+    val svg = element("svg", root)
+    val g   = element("g", parent)
+    val el  = element(tag, css)
+    svg.setAttribute("style", "position: absolute; top: 0; left: 0; width: 0; height: 0")
+    g.appendChild(el): Unit
+    svg.appendChild(g): Unit
+    document.body.appendChild(svg): Unit
+
+    try
+      val chain  = List(svg, g, el).map(window.getComputedStyle(_))
+      val style  = chain.last
+      val stroke = style.getPropertyValue("stroke")
+      val fill   = style.getPropertyValue("fill")
+      // shortcut: an svg pattern fill (GHOST hatch) is drawn as a faint solid fill, upgrade to a
+      // CanvasPattern if the hatch is missed
+      val hatch  = fill.startsWith("url(")
+
+      CanvasStyle(
+        display =
+          if chain.exists(_.getPropertyValue("display") == "none") then "none" else "inline",
+        stroke = if stroke == "none" then "transparent" else stroke,
+        strokeWidth = parsePixels(style.getPropertyValue("stroke-width")),
+        fill = if hatch then stroke else fill,
+        fillOpacity =
+          if hatch then if fill.contains("selected") then 0.3 else 0.15
+          else parseDouble(style.getPropertyValue("fill-opacity")),
+        strokeDasharray = parseDashArray(style.getPropertyValue("stroke-dasharray")),
+        strokeLinejoin = style.getPropertyValue("stroke-linejoin"),
+        alpha = chain.map(c => parseDouble(c.getPropertyValue("opacity"))).product
+      )
+    finally document.body.removeChild(svg): Unit
+
   /**
    * Read all CSS variables for a given class
    */
@@ -116,7 +173,7 @@ object CssCanvasUtils:
    */
   private def parseDashArray(value: String): List[Double] =
     if value.isEmpty || value == "none" then List.empty
-    else value.trim.split("[,\\s]+").toList.flatMap(_.toDoubleOption)
+    else value.trim.split("[,\\s]+").toList.flatMap(_.stripSuffix("px").toDoubleOption)
 
   /**
    * Update cache with new style

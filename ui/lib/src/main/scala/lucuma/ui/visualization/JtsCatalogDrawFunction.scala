@@ -110,7 +110,7 @@ object JtsCatalogDrawFunction:
    * Draws the label centered above the shape's envelope, in the stroke color with a dark halo so it
    * stays readable over the sky image.
    */
-  private def drawLabel(
+  private[visualization] def drawLabel(
     ctx:      CanvasRenderingContext2D,
     aladin:   JsAladin,
     polygons: List[ShapePolygon],
