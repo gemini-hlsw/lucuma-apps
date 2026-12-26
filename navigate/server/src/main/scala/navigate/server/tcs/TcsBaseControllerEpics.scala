@@ -47,6 +47,7 @@ import navigate.epics.VerifiedEpics.*
 import navigate.epics.given
 import navigate.model.AcMechsState
 import navigate.model.AcWindow
+import navigate.model.AltairGuideConfig
 import navigate.model.AutoparkAowfs
 import navigate.model.AutoparkGems
 import navigate.model.AutoparkOiwfs
@@ -526,10 +527,10 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   /**
    * The state of Altair for the telescope state. There is no Altair at GS, so by default it is
-   * parked and not following.
+   * parked and not following. It is read apart from the rest of the telescope state, so an Altair
+   * that cannot be read does not prevent configuring the TCS or guiding when it is not used.
    */
-  protected def altairState: VerifiedEpics[F, F, MechSystemState] =
-    VerifiedEpics.pureF[F, F, MechSystemState](MechSystemState.default)
+  protected def altairState: F[MechSystemState] = MechSystemState.default.pure[F]
 
   /**
    * Where the light comes from by default. It is the sky, unless the configuration puts something
@@ -885,6 +886,15 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
         VerifiedEpics.pureF(ApplyCommandResult.Completed)
       )
 
+    // As in TCC, the output of the OIWFS select is AO when Altair is a source, and WFS otherwise. The
+    // beams of Altair are the ones of PWFS2, because the AOWFS probe uses its nod and chop flags.
+    def selectGuideOutput(ao: M2BeamConfig): VerifiedEpics[F, F, ApplyCommandResult] =
+      sys.tcsEpics
+        .startCommand(timeout)
+        .oiwfsSelectCommand
+        .output((ao =!= M2BeamConfig.None).fold("AO", "WFS"))
+        .post
+
     val m2GuideReset: VerifiedEpics[F, F, ApplyCommandResult] = (
       cfg.sources
         .contains(TipTiltSource.OIWFS)
@@ -901,17 +911,25 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
         .fold(calcM2Guide(sys.tcsEpics.status.pwfs2ProbeGuideState),
               VerifiedEpics.pureF(M2BeamConfig.None)
         ),
+      cfg.sources
+        .contains(TipTiltSource.GAOS)
+        .fold(calcM2Guide(sys.tcsEpics.status.pwfs2ProbeGuideState),
+              VerifiedEpics.pureF(M2BeamConfig.None)
+        ),
       sys.tcsEpics.status.m2oiGuide.map(M2BeamConfig.fromTcsGuideConfig),
       sys.tcsEpics.status.m2p1Guide.map(M2BeamConfig.fromTcsGuideConfig),
-      sys.tcsEpics.status.m2p2Guide.map(M2BeamConfig.fromTcsGuideConfig)
+      sys.tcsEpics.status.m2p2Guide.map(M2BeamConfig.fromTcsGuideConfig),
+      sys.tcsEpics.status.m2aoGuide.map(M2BeamConfig.fromTcsGuideConfig)
     ).tupled
-      .mapRun(_.flatMap { (oi, p1, p2, oic, p1c, p2c) =>
-        val mustReset = oi =!= oic || p1 =!= p1c || p2 =!= p2c
+      .mapRun(_.flatMap { (oi, p1, p2, ao, oic, p1c, p2c, aoc) =>
+        val mustReset = oi =!= oic || p1 =!= p1c || p2 =!= p2c || ao =!= aoc
         mustReset.fold(
           (sys.tcsEpics.startCommand(timeout).m2GuideCommand.state(false).post *>
             sys.tcsEpics.startCommand(timeout).m2GuideResetCommand.mark.post *>
+            selectGuideOutput(ao) *>
             setM2Guide(TipTiltSource.PWFS1, p1) *>
             setM2Guide(TipTiltSource.PWFS2, p2) *>
+            setM2Guide(TipTiltSource.GAOS, ao) *>
             setM2Guide(TipTiltSource.OIWFS, oi)).verifiedRun(ConnectionTimeout),
           ApplyCommandResult.Completed.pure[F]
         ) <*
@@ -929,7 +947,12 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
             .info(
               "Cannot configure M2 guiding with PWFS2 without a nod/chop guide configuration"
             )
-            .whenA(cfg.sources.contains(TipTiltSource.PWFS2) && p2 === M2BeamConfig.None)
+            .whenA(cfg.sources.contains(TipTiltSource.PWFS2) && p2 === M2BeamConfig.None) <*
+          Logger[F]
+            .info(
+              "Cannot configure M2 guiding with Altair without a nod/chop guide configuration"
+            )
+            .whenA(cfg.sources.contains(TipTiltSource.GAOS) && ao === M2BeamConfig.None)
       })
 
     sys.tcsEpics
@@ -941,7 +964,22 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
 
   }
 
-  override def enableGuide(config: TelescopeGuideConfig): F[ApplyCommandResult] = {
+  /**
+   * Enable what Altair needs before the M1 and M2 guide. There is no Altair at GS, so by default
+   * nothing is done.
+   */
+  protected def enableAltairGuide(@unused altair: AltairGuideConfig): F[Unit] = ().pure[F]
+
+  /**
+   * Start the Altair corrections of the laser mode (STRAP and SFO) that go after the M1 and M2
+   * guide. There is no Altair at GS, so by default nothing is done.
+   */
+  protected def startAltairLgsCorrections(@unused altair: AltairGuideConfig): F[Unit] = ().pure[F]
+
+  override def enableGuide(
+    config: TelescopeGuideConfig,
+    altair: Option[AltairGuideConfig]
+  ): F[ApplyCommandResult] = {
     val gains =
       if (config.dayTimeMode.exists(_ === true))
         dayTimeGains
@@ -979,44 +1017,48 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
       case x @ M2GuideConfig.M2GuideOn(_, _) => enableM2Guide(x)
     }
 
-    (gains *>
-      m1 *>
-      m2 *>
-      sys.tcsEpics
-        .startCommand(CommandAcknowledgeTimeout)
-        .probeGuideModeCommand
-        .setMode(config.probeGuide)
-        .mountGuideCommand
-        .mode(config.mountGuide === MountGuideOption.MountGuideOn)
-        .mountGuideCommand
-        .source("SCS")
-        .post).verifiedRun(ConnectionTimeout) <*
-      stateRef.get.flatMap { s =>
-        s.pwfs1.period
-          .flatMap(p =>
-            guideUsesPwfs1(config.m1Guide, config.m2Guide)
-              .option(setupPwfs1Observe(p, true))
-          )
-          .getOrElse(
-            ApplyCommandResult.Completed.pure[F]
-          ) *>
-          s.pwfs2.period
+    // Altair can stop the wavefront sensors, which clears their periods, so the ones to restart
+    // are read before it
+    stateRef.get.flatMap { s =>
+      altair.traverse_(enableAltairGuide) *> (gains *>
+        m1 *>
+        m2 *>
+        sys.tcsEpics
+          .startCommand(CommandAcknowledgeTimeout)
+          .probeGuideModeCommand
+          .setMode(config.probeGuide)
+          .mountGuideCommand
+          .mode(config.mountGuide === MountGuideOption.MountGuideOn)
+          .mountGuideCommand
+          .source("SCS")
+          .post).verifiedRun(ConnectionTimeout) <*
+        (
+          s.pwfs1.period
             .flatMap(p =>
-              guideUsesPwfs2(config.m1Guide, config.m2Guide)
-                .option(setupPwfs2Observe(p, true))
+              guideUsesPwfs1(config.m1Guide, config.m2Guide)
+                .option(setupPwfs1Observe(p, true))
             )
             .getOrElse(
               ApplyCommandResult.Completed.pure[F]
             ) *>
-          s.oiwfs.period
-            .flatMap(p =>
-              guideUsesOiwfs(config.m1Guide, config.m2Guide)
-                .option(setupOiwfsObserve(p, true))
-            )
-            .getOrElse(
-              ApplyCommandResult.Completed.pure[F]
-            )
-      }
+            s.pwfs2.period
+              .flatMap(p =>
+                guideUsesPwfs2(config.m1Guide, config.m2Guide)
+                  .option(setupPwfs2Observe(p, true))
+              )
+              .getOrElse(
+                ApplyCommandResult.Completed.pure[F]
+              ) *>
+            s.oiwfs.period
+              .flatMap(p =>
+                guideUsesOiwfs(config.m1Guide, config.m2Guide)
+                  .option(setupOiwfsObserve(p, true))
+              )
+              .getOrElse(
+                ApplyCommandResult.Completed.pure[F]
+              )
+        ) <* altair.traverse_(startAltairLgsCorrections)
+    }
   }
 
   override def disableGuide: F[ApplyCommandResult] = sys.tcsEpics
@@ -1184,7 +1226,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
     )
 
   override def pwfs1Observe(exposureTime: TimeSpan): F[ApplyCommandResult] =
-    getGuideState.flatMap { g =>
+    readGuideState.flatMap { g =>
       setupPwfs1Observe(exposureTime, guideUsesPwfs1(g.m1Guide, g.m2Guide))
     }
 
@@ -1201,7 +1243,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
     )
 
   override def pwfs2Observe(exposureTime: TimeSpan): F[ApplyCommandResult] =
-    getGuideState.flatMap { g =>
+    readGuideState.flatMap { g =>
       setupPwfs2Observe(exposureTime, guideUsesPwfs2(g.m1Guide, g.m2Guide))
     }
 
@@ -1217,7 +1259,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
     )
 
   override def oiwfsObserve(exposureTime: TimeSpan): F[ApplyCommandResult] =
-    getGuideState.flatMap { g =>
+    readGuideState.flatMap { g =>
       setupOiwfsObserve(exposureTime, guideUsesOiwfs(g.m1Guide, g.m2Guide))
     }
 
@@ -1607,7 +1649,13 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
     r   <- (enabled === BinaryOnOff.On).option(ProbeGuide(src, snk))
   } yield r
 
-  override def getGuideState: F[GuideState] = {
+  override def getGuideState: F[GuideState] = readGuideState
+
+  /**
+   * The state of the guide of the telescope, which is what the controller itself uses. The Altair
+   * state is not read, as that is only for the clients.
+   */
+  protected def readGuideState: F[GuideState] = {
     val x = (
       sys.tcsEpics.status.m1Guide,
       sys.tcsEpics.status.m2aoGuide,
@@ -1635,7 +1683,8 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
         j === BinaryYesNo.Yes,
         k === BinaryYesNo.Yes,
         l === BinaryYesNo.Yes,
-        m === CarState.BUSY
+        m === CarState.BUSY,
+        none
       )
     }
 
@@ -1755,9 +1804,8 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
     sys.ags.status.p2Parked,
     sys.ags.status.oiFollow,
     sys.ags.status.oiParked,
-    altairState,
     getEnclosureState
-  ).mapN { (mcsf, scsf, crcsf, p1f, p1p, p2f, p2p, oif, oip, ao, enc) =>
+  ).mapN { (mcsf, scsf, crcsf, p1f, p1p, p2f, p2p, oif, oip, enc) => (ao: MechSystemState) =>
     TelescopeState(
       mount = MechSystemState(NotParked, mcsf),
       scs = MechSystemState(NotParked, scsf),
@@ -1769,6 +1817,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
       enclosure = enc
     )
   }.verifiedRun(ConnectionTimeout)
+    .flatMap(f => altairState.map(f))
 
   override def getTargetAdjustments: F[TargetOffsets] = (
     sys.tcsEpics.status.sourceATargetReadout,
@@ -2087,7 +2136,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
   override def acquisitionAdj(offset: Offset, ipa: Option[Angle], iaa: Option[Angle])(
     guide: GuideConfig
   ): F[ApplyCommandResult] =
-    getGuideState.flatMap { gs =>
+    readGuideState.flatMap { gs =>
       Logger[F].debug(
         (gs.isGuiding && shouldPauseGuide(offset, ipa, iaa)).fold("P", "Not p") +
           s"ausing loops because isGuiding = ${gs.isGuiding} and requirePause = ${shouldPauseGuide(offset, ipa, iaa)}"
@@ -2263,7 +2312,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
     wfsTracking: WfsGuideStates
   ): F[ApplyCommandResult] =
     for {
-      gs           <- getGuideState
+      gs           <- readGuideState
       pg           <- getProbesGuideState.verifiedRun(ConnectionTimeout)
       oiInstrument <- sys.ags.status.oiwfsName.verifiedRun(ConnectionTimeout)
       move         <- calcOffsetMove(offset)
@@ -2423,7 +2472,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
     wfsTracking: WfsGuideStates
   ): F[ApplyCommandResult] =
     for {
-      gs               <- getGuideState
+      gs               <- readGuideState
       pg               <- getProbesGuideState.verifiedRun(ConnectionTimeout)
       oiInstrument     <- sys.ags.status.oiwfsName.verifiedRun(ConnectionTimeout)
       tracking         <- isTracking(guide)
@@ -2853,7 +2902,7 @@ abstract class TcsBaseControllerEpics[F[_]: {Async, Parallel, Logger}](
           if (act) {
             wfsConfig.period
               .map { t =>
-                getGuideState.flatMap(g => setupPwfs(t, guideUsesWfs(g.m1Guide, g.m2Guide)))
+                readGuideState.flatMap(g => setupPwfs(t, guideUsesWfs(g.m1Guide, g.m2Guide)))
               }
               .getOrElse(ApplyCommandResult.Completed.pure[F])
           } else ApplyCommandResult.Completed.pure[F]

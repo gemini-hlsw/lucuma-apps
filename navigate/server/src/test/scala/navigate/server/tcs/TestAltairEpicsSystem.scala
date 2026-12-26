@@ -34,6 +34,16 @@ object TestAltairEpicsSystem {
     busy:            Boolean,
     matrixPrepState: CarState,
     matrixPrepMess:  String,
+    flattenBusy:     Boolean,
+    aoLoopRunning:   Boolean,
+    aoLoopSettled:   Boolean,
+    strapOn:         Boolean,
+    sfoOn:           Boolean,
+    strapLoopClosed: Boolean,
+    sfoLoopClosed:   Boolean,
+    oiBlend:         Boolean,
+    lgsP1Source:     Boolean,
+    lgsOiSource:     Boolean,
     follow:          FollowStatus,
     parked:          ParkStatus,
     useLaserWfs:     Option[Boolean],
@@ -41,7 +51,9 @@ object TestAltairEpicsSystem {
     beamSplitter:    Option[AltairBeamSplitter],
     ngsNdFilter:     Option[AltairNdFilter],
     lgsNdFilter:     Option[AltairNdFilter],
-    commands:        List[String]
+    commands:        List[String],
+    unreachable:     Boolean,
+    sfoUnreachable:  Boolean = false
   )
 
   val defaultState: State = State(
@@ -54,6 +66,16 @@ object TestAltairEpicsSystem {
     busy = false,
     matrixPrepState = CarState.IDLE,
     matrixPrepMess = "",
+    flattenBusy = false,
+    aoLoopRunning = false,
+    aoLoopSettled = false,
+    strapOn = false,
+    sfoOn = false,
+    strapLoopClosed = false,
+    sfoLoopClosed = false,
+    oiBlend = false,
+    lgsP1Source = false,
+    lgsOiSource = false,
     follow = FollowStatus.NotFollowing,
     parked = ParkStatus.Parked,
     useLaserWfs = none,
@@ -61,10 +83,20 @@ object TestAltairEpicsSystem {
     beamSplitter = none,
     ngsNdFilter = none,
     lgsNdFilter = none,
-    commands = Nil
+    commands = Nil,
+    unreachable = false
   )
 
-  def build[F[_]: MonadThrow](s: Ref[F, State]): AltairEpicsSystem[F] =
+  /**
+   * @param tcs
+   *   if it is given, the AO loop follows the `aoCorrect` command of the TCS, as the real one does:
+   *   it is closed if the last command was `ON`, and opened if it was anything else. Until a
+   *   command is given it is as the state says.
+   */
+  def build[F[_]: MonadThrow](
+    s:   Ref[F, State],
+    tcs: Option[Ref[F, TestTcsEpicsSystem.State]] = none
+  ): AltairEpicsSystem[F] =
     new AltairEpicsSystem[F] {
       private def record[A](
         name: String
@@ -74,30 +106,76 @@ object TestAltairEpicsSystem {
             .as(ApplyCommandResult.Completed: ApplyCommandResult)
         )
 
+      /** Reading the status fails if Altair is unreachable */
+      private def read[A](f: State => A): VerifiedEpics[F, F, A] =
+        VerifiedEpics.liftF(
+          s.get.flatMap(st =>
+            if (st.unreachable) MonadThrow[F].raiseError[A](new Exception("Altair unreachable"))
+            else f(st).pure[F]
+          )
+        )
+
+      private def readF[A](f: State => F[A]): VerifiedEpics[F, F, A] =
+        VerifiedEpics.liftF(
+          s.get.flatMap(st =>
+            if (st.unreachable) MonadThrow[F].raiseError[A](new Exception("Altair unreachable"))
+            else f(st)
+          )
+        )
+
+      private def aoLoopRunningNow(st: State): F[Boolean] =
+        tcs.fold(st.aoLoopRunning.pure[F])(
+          _.get.map(_.aoCorrect.value.fold(st.aoLoopRunning)(_ === "ON"))
+        )
+
       override val status: AltairEpicsSystem.AltairStatus[F] =
         new AltairEpicsSystem.AltairStatus[F] {
           override def usingLaserWfs: VerifiedEpics[F, F, Boolean]           =
-            VerifiedEpics.liftF(s.get.map(_.usingLaserWfs))
+            read(_.usingLaserWfs)
           override def uStageIn: VerifiedEpics[F, F, Boolean]                =
-            VerifiedEpics.liftF(s.get.map(_.uStageIn))
+            read(_.uStageIn)
           override def zoomTracking: VerifiedEpics[F, F, Boolean]            =
-            VerifiedEpics.liftF(s.get.map(_.zoomTracking))
+            read(_.zoomTracking)
           override def zoomBusy: VerifiedEpics[F, F, Boolean]                =
-            VerifiedEpics.liftF(s.get.map(_.zoomBusy))
+            read(_.zoomBusy)
           override def zoomInPosition: VerifiedEpics[F, F, Boolean]          =
-            VerifiedEpics.liftF(s.get.map(_.zoomInPosition))
+            read(_.zoomInPosition)
           override def wfsPositionBusy: VerifiedEpics[F, F, Boolean]         =
-            VerifiedEpics.liftF(s.get.map(_.wfsPositionBusy))
+            read(_.wfsPositionBusy)
           override def busy: VerifiedEpics[F, F, Boolean]                    =
-            VerifiedEpics.liftF(s.get.map(_.busy))
+            read(_.busy)
           override def matrixPreparationState: VerifiedEpics[F, F, CarState] =
-            VerifiedEpics.liftF(s.get.map(_.matrixPrepState))
+            read(_.matrixPrepState)
           override def matrixPreparationMessage: VerifiedEpics[F, F, String] =
-            VerifiedEpics.liftF(s.get.map(_.matrixPrepMess))
+            read(_.matrixPrepMess)
+          override def flattenBusy: VerifiedEpics[F, F, Boolean]             =
+            read(_.flattenBusy)
+          override def aoLoopRunning: VerifiedEpics[F, F, Boolean]           =
+            readF(aoLoopRunningNow)
+          override def aoLoopSettled: VerifiedEpics[F, F, Boolean]           =
+            read(_.aoLoopSettled)
+          override def strapOn: VerifiedEpics[F, F, Boolean]                 =
+            read(_.strapOn)
+          override def sfoOn: VerifiedEpics[F, F, Boolean]                   =
+            readF(st =>
+              if (st.sfoUnreachable)
+                MonadThrow[F].raiseError[Boolean](new Exception("SFO unreachable"))
+              else st.sfoOn.pure[F]
+            )
+          override def strapLoopClosed: VerifiedEpics[F, F, Boolean]         =
+            read(_.strapLoopClosed)
+          override def sfoLoopClosed: VerifiedEpics[F, F, Boolean]           =
+            read(_.sfoLoopClosed)
+          override def oiBlend: VerifiedEpics[F, F, Boolean]                 =
+            read(_.oiBlend)
+          override def lgsP1Source: VerifiedEpics[F, F, Boolean]             =
+            read(_.lgsP1Source)
+          override def lgsOiSource: VerifiedEpics[F, F, Boolean]             =
+            read(_.lgsOiSource)
           override def follow: VerifiedEpics[F, F, FollowStatus]             =
-            VerifiedEpics.liftF(s.get.map(_.follow))
+            read(_.follow)
           override def parked: VerifiedEpics[F, F, ParkStatus]               =
-            VerifiedEpics.liftF(s.get.map(_.parked))
+            read(_.parked)
         }
 
       override val commands: AltairEpicsSystem.AltairCommands[F] =

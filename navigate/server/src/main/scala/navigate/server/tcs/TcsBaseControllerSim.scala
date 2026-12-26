@@ -33,6 +33,7 @@ import mouse.boolean.*
 import navigate.model.AcMechsState
 import navigate.model.AcWindow
 import navigate.model.AllWfsConfiguration
+import navigate.model.AltairGuideConfig
 import navigate.model.BafflesState
 import navigate.model.Distance
 import navigate.model.FocalPlaneOffset
@@ -74,6 +75,7 @@ import navigate.server.tcs.TcsBaseController.AcCommands
 import navigate.server.tcs.TcsBaseController.PwfsMechanismCommands
 import navigate.server.tcs.TcsBaseControllerEpics.WfsGuideStates
 
+import scala.annotation.unused
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
 
@@ -218,7 +220,10 @@ abstract class TcsBaseControllerSim[F[_]: Async](stateRef: SignallingRef[F, TcsS
   override def rotTrackingConfig(cfg: RotatorTrackConfig): F[ApplyCommandResult] =
     ApplyCommandResult.Completed.pure[F]
 
-  override def enableGuide(config: TelescopeGuideConfig): F[ApplyCommandResult] = guideRef
+  override def enableGuide(
+    config:         TelescopeGuideConfig,
+    @unused altair: Option[AltairGuideConfig]
+  ): F[ApplyCommandResult] = guideRef
     .update(
       _.copy(mountOffload = config.mountGuide,
              m1Guide = config.m1Guide,

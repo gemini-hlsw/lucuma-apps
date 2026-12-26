@@ -1182,6 +1182,9 @@ object TcsChannels {
     aoFollow:           Channel[F, String],
     aoPark:             Channel[F, String],
     aoFlatten:          Channel[F, String],
+    aoCorrect:          Channel[F, String],
+    aoCorrectMatrix:    Channel[F, String],
+    aoCorrectGains:     Channel[F, String],
     aoEntShutter:       Channel[F, String],
     aoExitShutter:      Channel[F, String],
     aoDeployAdc:        Channel[F, String],
@@ -1210,6 +1213,9 @@ object TcsChannels {
       aofo  <- service.getChannel[String](tcsTop.value, "aoFollow.A")
       aopk  <- service.getChannel[String](tcsTop.value, "aoPark.A")
       aofl2 <- service.getChannel[String](tcsTop.value, "aoFlatten.A")
+      aoco  <- service.getChannel[String](tcsTop.value, "aoCorrect.A")
+      aocm  <- service.getChannel[String](tcsTop.value, "aoCorrect.B")
+      aocg  <- service.getChannel[String](tcsTop.value, "aoCorrect.C")
       aoens <- service.getChannel[String](tcsTop.value, "aoEntShutter.A")
       aoexs <- service.getChannel[String](tcsTop.value, "aoExitShutter.A")
       adcd  <- service.getChannel[String](tcsTop.value, "aoDeployAdc.A")
@@ -1232,6 +1238,9 @@ object TcsChannels {
       aoFollow = aofo,
       aoPark = aopk,
       aoFlatten = aofl2,
+      aoCorrect = aoco,
+      aoCorrectMatrix = aocm,
+      aoCorrectGains = aocg,
       aoEntShutter = aoens,
       aoExitShutter = aoexs,
       aoDeployAdc = adcd,
