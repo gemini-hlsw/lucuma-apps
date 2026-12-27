@@ -18,6 +18,9 @@ import scala.scalajs.js.JSConverters.*
 /**
  * Comprehensive style data for canvas rendering
  */
+/** Diagonal lines filling a shape, the canvas version of the svg hatch patterns. */
+case class CanvasHatch(angleDeg: Int, lineWidthArcsec: Double)
+
 case class CanvasStyle(
   display:         String = "inline",
   stroke:          String = "white",
@@ -26,7 +29,8 @@ case class CanvasStyle(
   fillOpacity:     Double = 1.0,
   strokeDasharray: List[Double] = List.empty,
   strokeLinejoin:  String = "miter",
-  alpha:           Double = 1.0
+  alpha:           Double = 1.0,
+  hatch:           Option[CanvasHatch] = None
 ):
   def hasFill: Boolean = fill.nonEmpty && fill != "none"
 
@@ -101,22 +105,28 @@ object CssCanvasUtils:
       val style  = chain.last
       val stroke = style.getPropertyValue("stroke")
       val fill   = style.getPropertyValue("fill")
-      // shortcut: an svg pattern fill (GHOST hatch) is drawn as a faint solid fill, upgrade to a
-      // CanvasPattern if the hatch is missed
-      val hatch  = fill.startsWith("url(")
+      // Pattern fills are the hatches of visualization.hatchPatterns, which are not in the
+      // DOM without the svg overlay, so angle and width follow the pattern's name
+      val hatch  = Option.when(fill.startsWith("url(")):
+        val widthVar =
+          if fill.contains("selected") then "--hatch-line-width-selected" else "--hatch-line-width"
+        CanvasHatch(
+          if fill.contains("ifu2") then -45 else 45,
+          parseDouble(style.getPropertyValue(widthVar)) / 1000
+        )
 
       CanvasStyle(
         display =
           if chain.exists(_.getPropertyValue("display") == "none") then "none" else "inline",
         stroke = if stroke == "none" then "transparent" else stroke,
         strokeWidth = parsePixels(style.getPropertyValue("stroke-width")),
-        fill = if hatch then stroke else fill,
+        fill = if hatch.isDefined then stroke else fill,
         fillOpacity =
-          if hatch then if fill.contains("selected") then 0.3 else 0.15
-          else parseDouble(style.getPropertyValue("fill-opacity")),
+          if hatch.isDefined then 0.08 else parseDouble(style.getPropertyValue("fill-opacity")),
         strokeDasharray = parseDashArray(style.getPropertyValue("stroke-dasharray")),
         strokeLinejoin = style.getPropertyValue("stroke-linejoin"),
-        alpha = chain.map(c => parseDouble(c.getPropertyValue("opacity"))).product
+        alpha = chain.map(c => parseDouble(c.getPropertyValue("opacity"))).product,
+        hatch = hatch
       )
     finally document.body.removeChild(svg): Unit
 
