@@ -32,9 +32,6 @@ object ImagingOffsetPresets:
   def select(preset: ImagingOffsetPreset): ImagingVariant => ImagingVariant =
     ImagingVariant.patternAndRoundUp.replace((toImagingPattern(preset.pattern), true))
 
-  private val reset: ImagingVariant => ImagingVariant =
-    ImagingVariant.patternAndRoundUp.replace((ImagingPattern.Default, false))
-
   // Seeds and guide states are written as the ODB returns them.
   private def toImagingPattern(p: Pattern): ImagingPattern =
     val generators: List[Option[TelescopeConfigGenerator]] = p.generators.toList.map:
@@ -56,7 +53,7 @@ object ImagingOffsetPresets:
   ): VdomNode =
     ImagingVariant.patternAndRoundUp
       .getOption(variant.get)
-      .map[VdomNode]: (pattern, _) =>
+      .map[VdomNode]: _ =>
         <.div(
           LucumaPrimeStyles.FormColumnCompact,
           ExploreStyles.SlitTelescopeConfigEditor,
@@ -70,8 +67,8 @@ object ImagingOffsetPresets:
             activePreset = active[P](variant.get),
             onSelect = _.map(p => variant.mod(select(p))).orEmpty,
             disabled = readonly,
-            showRevert = !readonly && pattern =!= ImagingPattern.Default,
-            onRevert = variant.mod(reset),
+            showRevert = false,
+            onRevert = Callback.empty,
             title = "Offset Preset"
           )
         )
