@@ -14,6 +14,7 @@ import lucuma.core.model.sequence.gmos.imaging.DefaultPreImagingOffsets
 import lucuma.refined.*
 import monocle.Focus
 import monocle.Lens
+import monocle.Optional
 import monocle.Prism
 import monocle.macros.GenPrism
 
@@ -80,6 +81,20 @@ object ImagingVariant:
     GenPrism[ImagingVariant, ImagingVariant.Interleaved]
   val preImaging: Prism[ImagingVariant, ImagingVariant.PreImaging]   =
     GenPrism[ImagingVariant, ImagingVariant.PreImaging]
+
+  /** Both at once, so that changing them is a single edit. Pre-imaging has neither. */
+  val patternAndRoundUp: Optional[ImagingVariant, (ImagingPattern, Boolean)] =
+    Optional[ImagingVariant, (ImagingPattern, Boolean)] {
+      case Grouped(_, p, r, _)  => Some((p, r))
+      case Interleaved(p, r, _) => Some((p, r))
+      case _: PreImaging        => None
+    } { (p, r) =>
+      {
+        case g: Grouped     => g.copy(pattern = p, roundUp = r)
+        case i: Interleaved => i.copy(pattern = p, roundUp = r)
+        case v: PreImaging  => v
+      }
+    }
 
   object Grouped:
     val order: Lens[Grouped, WavelengthOrder]     = Focus[Grouped](_.order)

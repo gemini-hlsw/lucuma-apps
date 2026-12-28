@@ -389,6 +389,8 @@ _Avoid_: cycle, set, repetition
 A named, ready-made nod pattern (a full set of telescope configs) offered as a
 one-click starting point in the UI. A preset is **not stored** — selecting one
 writes the resolved telescope configs; the chosen name is never round-tripped.
+For GNIRS and F2 imaging a preset is an offset pattern instead, and selecting one
+also turns on round-up.
 _Avoid_: template, mode
 
 **Telluric**:

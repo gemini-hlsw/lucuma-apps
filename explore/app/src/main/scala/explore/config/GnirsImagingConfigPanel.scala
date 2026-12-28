@@ -11,9 +11,11 @@ import clue.data.syntax.*
 import crystal.react.View
 import crystal.react.hooks.*
 import eu.timepit.refined.types.numeric.PosInt
+import explore.Icons
 import explore.common.Aligner
 import explore.components.*
 import explore.components.ui.ExploreStyles
+import explore.config.offsets.ImagingOffsetPresets
 import explore.config.offsets.OffsetInput
 import explore.model.ExposureTimeRules
 import explore.model.Observation
@@ -122,6 +124,11 @@ object GnirsImagingConfigPanel
             .zoom(ObservingMode.GnirsImaging.filters, GnirsImagingInput.filters.modify)
             .view(_.toList.map(_.toInput).assign)
 
+        val presetExceedsField: Boolean =
+          ImagingOffsetPresets
+            .active[GnirsImagingOffsetPreset](variantView.get)
+            .exists(_.exceedsFieldOf(filtersView.get.toList.map(_.filter)))
+
         val acquisition
           : Aligner[ObservingMode.GnirsImaging.Acquisition, GnirsImagingAcquisitionInput] =
           props.observingMode.zoom(
@@ -228,7 +235,19 @@ object GnirsImagingConfigPanel
                 variantView,
                 filtersView.get.map(_.exposureTimeMode),
                 !props.permissions.isFullEdit,
-                preImagingCheckbox = false
+                preImagingCheckbox = false,
+                presets = React.Fragment(
+                  ImagingOffsetPresets[GnirsImagingOffsetPreset](
+                    variantView,
+                    !props.permissions.isFullEdit
+                  ),
+                  Option.when[VdomNode](presetExceedsField):
+                    <.div(ExploreStyles.ImagingPreImagingOffsetsLabel)(
+                      Icons.ExclamationTriangle.withClass(ExploreStyles.WarningIcon),
+                      " This preset is for keyhole filters, but a selected filter only sees the ",
+                      "smaller circular field."
+                    )
+                )
               )
             )
           ),
