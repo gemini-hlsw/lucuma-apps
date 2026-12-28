@@ -2797,9 +2797,11 @@ svg.fa-check.explore-success-icon {
     display: grid;
     padding: 0.5em;
     gap: 1em;
+
+    // The buttons stack in a column as wide as the widest one, the filters grid takes the rest.
     grid-template:
       'filters buttons' auto
-      / 2fr 1fr;
+      / 1fr auto;
 
     // The filters panel and the (optional) acquisition panel share the left grid cell,
     // so the grid keeps exactly two children whether or not acquisition is shown.
@@ -2902,6 +2904,8 @@ svg.fa-check.explore-success-icon {
     }
 
     .explore-advanced-configuration-buttons {
+      display: flex;
+      flex-direction: column;
       grid-area: buttons;
       justify-self: end;
 
@@ -5902,7 +5906,6 @@ span.explore-offsets-count {
 
   // Keep the unit next to the number instead of centered in a wide addon.
   .p-inputgroup-addon:has(.pl-blended-addon) {
-    min-width: 0;
     padding-left: 0;
   }
 }

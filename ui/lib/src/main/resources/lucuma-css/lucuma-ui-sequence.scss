@@ -89,6 +89,7 @@
 
   // Aligned to the right, as the offsets that are not being edited. Other inputs are centered.
   .lucuma-sequence-input input.lucuma-sequence-offset-input {
+    min-width: 0; // the table cell sets the width
     font-variant-numeric: tabular-nums;
     text-align: right;
   }
