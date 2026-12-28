@@ -84,8 +84,12 @@ case class SSOClient[F[_]: {Async, Random, Logger}](config: SSOConfig):
                   } yield UserVault(u.`lucuma-user`, Instant.ofEpochSecond(u.exp), t)
                 ).fold(msg => throw new RuntimeException(s"Error decoding the token: $msg"), _.some)
               )
-          case _                    =>
+          // SSO answers 403 when there is no session. Any other status means that it could not
+          // answer, which says nothing about the session.
+          case Status.Forbidden(_)  =>
             Applicative[F].pure(none[UserVault])
+          case r                    =>
+            Async[F].raiseError(new RuntimeException(s"Unexpected response status: ${r.status}"))
         }
     }(retryPolicy[F], ResultHandler.retryOnAllErrors(log = logError[F]("Calling whoami")))
       .adaptError { case t =>

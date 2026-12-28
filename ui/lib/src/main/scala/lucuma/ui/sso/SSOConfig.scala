@@ -17,7 +17,8 @@ import scala.concurrent.duration.FiniteDuration
 case class SSOConfig(
   uri:                           Uri,
   readTimeoutSeconds:            Long = 3,
-  expirationAnticipationSeconds: Long = 10 // time before expiration to renew
+  // Time before expiration to renew. It is also how long an SSO outage can last unnoticed.
+  expirationAnticipationSeconds: Long = 300
 ) derives Eq,
       Show,
       Decoder:

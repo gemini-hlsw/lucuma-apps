@@ -6,7 +6,6 @@ package lucuma.ui.components.state
 import cats.effect.Async
 import cats.effect.Sync
 import cats.syntax.all.*
-import crystal.react.*
 import crystal.react.hooks.*
 import eu.timepit.refined.types.string.NonEmptyString
 import japgolly.scalajs.react.*
@@ -19,6 +18,7 @@ import lucuma.ui.sso.SSOClient
 import lucuma.ui.sso.UserVault
 import org.typelevel.log4cats.Logger
 
+import java.time.Duration
 import java.time.Instant
 import scala.concurrent.duration.*
 
@@ -37,33 +37,68 @@ object SSOManager:
   // This ensures that we resync again if the computer goes to sleep.
   private val ExpirationCheckInterval: FiniteDuration = 1.second
 
+  // Pause between renewal attempts while SSO cannot answer. Each attempt has its own retries.
+  private val RenewalRetryInterval: FiniteDuration = 10.seconds
+
+  private val SessionExpired: NonEmptyString = "Your session has expired".refined
+
+  private val AuthenticationServerUnreachable: NonEmptyString =
+    "Your session has expired: could not reach the authentication server".refined
+
+  /**
+   * The instant to start renewing a token that expires at `expiration`: `anticipation` before it,
+   * but never before half of the remaining life, so that a token shorter than `anticipation` is not
+   * renewed in a loop.
+   */
+  def refreshInstant(now: Instant, expiration: Instant, anticipation: Duration): Instant =
+    val halfLife: Instant    = now.plus(Duration.between(now, expiration).dividedBy(2))
+    val anticipated: Instant = expiration.minus(anticipation)
+    if anticipated.isBefore(halfLife) then halfLife else anticipated
+
   private val component =
-    ScalaFnComponent
-      .withHooks[Props]
-      .useEffectStreamWithDepsBy(props => props.expiration): props =>
-        expiration =>
-          import props.given
+    ScalaFnComponent[Props]: props =>
+      import props.given
 
-          val refreshInstant: Instant =
-            expiration.minus(props.ssoClient.config.expirationAnticipation)
+      val now: DefaultA[Instant] = Sync[DefaultA].delay(Instant.now)
 
-          fs2.Stream.eval:
-            Logger[DefaultA].debug(s"Next token refresh: $refreshInstant")
-          ++ fs2.Stream
-            .awakeDelay(ExpirationCheckInterval)
-            .evalMap(_ => Sync[DefaultA].delay(Instant.now))
-            .takeThrough(_.isBefore(refreshInstant)) // When the stream ends, refresh the token.
-            .void ++
-            fs2.Stream.eval:
-              (for
-                _        <- Logger[DefaultA].debug("Refreshing user token")
-                vaultOpt <- props.ssoClient.whoami
-                _        <- Logger[DefaultA].debug:
-                              s"User token refreshed. New expiration: ${vaultOpt.map(_.expiration)}."
-                _        <- props.setVault(vaultOpt)
-                _        <- props.setMessage("Your session has expired".refined).whenA(vaultOpt.isEmpty)
-              yield ())
-                .onError:
-                  case t =>
-                    Logger[DefaultA].error(t)("Error refreshing user token") >> props.setVault(none)
-      .render(_ => EmptyVdom) // This is a "phantom" component. Doesn't render anything.
+      // The message goes first: clearing the vault unmounts this component and cancels the effect.
+      def logout(message: NonEmptyString): DefaultA[Unit] =
+        props.setMessage(message) >> props.setVault(none)
+
+      // SSO refusing the session logs the user out. While SSO cannot answer, the token in use is
+      // still valid, so we keep it and retry until it expires.
+      def renew(expiration: Instant): DefaultA[Unit] =
+        Logger[DefaultA].debug("Refreshing user token") >>
+          props.ssoClient.whoami.attempt.flatMap:
+            case Right(Some(vault)) =>
+              Logger[DefaultA].debug:
+                s"User token refreshed. New expiration: ${vault.expiration}."
+              >> props.setVault(vault.some)
+            case Right(None)        =>
+              logout(SessionExpired)
+            case Left(error)        =>
+              now.flatMap: instant =>
+                if instant.isBefore(expiration) then
+                  Logger[DefaultA].warn(error)("Error refreshing user token. Will retry.") >>
+                    Async[DefaultA].sleep(RenewalRetryInterval) >> renew(expiration)
+                else
+                  Logger[DefaultA].error(error)("Error refreshing user token") >>
+                    logout(AuthenticationServerUnreachable)
+
+      for _ <-
+          useEffectStreamWithDeps(props.expiration): expiration =>
+            fs2.Stream
+              .eval(now)
+              .flatMap: start =>
+                val refreshAt: Instant =
+                  refreshInstant(start, expiration, props.ssoClient.config.expirationAnticipation)
+
+                fs2.Stream.eval:
+                  Logger[DefaultA].debug(s"Next token refresh: $refreshAt")
+                ++ fs2.Stream
+                  .awakeDelay(ExpirationCheckInterval)
+                  .evalMap(_ => now)
+                  .takeThrough(_.isBefore(refreshAt)) // When the stream ends, refresh the token.
+                  .void ++
+                  fs2.Stream.eval(renew(expiration))
+      yield EmptyVdom // This is a "phantom" component. Doesn't render anything.
