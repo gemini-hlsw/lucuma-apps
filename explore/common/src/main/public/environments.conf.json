@@ -9,7 +9,7 @@
     "sso": {
       "uri": "https://sso-dev.gpp.gemini.edu",
       "readTimeoutSeconds": 10,
-      "expirationAnticipationSeconds": 10
+      "expirationAnticipationSeconds": 300
     },
     "otelEndpoint": "https://otel-collector.gpp.gemini.edu/v1/traces"
   },
@@ -23,7 +23,7 @@
     "sso": {
       "uri": "https://sso-test.gpp.gemini.edu",
       "readTimeoutSeconds": 10,
-      "expirationAnticipationSeconds": 10
+      "expirationAnticipationSeconds": 300
     },
     "otelEndpoint": "https://otel-collector.gpp.gemini.edu/v1/traces"
   },
@@ -37,7 +37,7 @@
     "sso": {
       "uri": "https://sso.gpp.gemini.edu",
       "readTimeoutSeconds": 10,
-      "expirationAnticipationSeconds": 10
+      "expirationAnticipationSeconds": 300
     },
     "otelEndpoint": "https://otel-collector.gpp.gemini.edu/v1/traces"
   }
