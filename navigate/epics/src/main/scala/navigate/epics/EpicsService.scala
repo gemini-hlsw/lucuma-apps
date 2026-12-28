@@ -8,6 +8,7 @@ import cats.effect.Resource
 import cats.syntax.option.*
 import eu.timepit.refined.types.string.NonEmptyString
 import org.epics.ca.Context
+import org.epics.ca.impl.LibraryConfiguration.PropertyNames.CA_MONITOR_NOTIFIER_IMPL
 import org.epics.ca.impl.LibraryConfiguration.PropertyNames.CA_REPEATER_DISABLE
 import org.epics.ca.impl.ProtocolConfiguration.PropertyNames.EPICS_CA_ADDR_LIST
 import org.epics.ca.impl.ProtocolConfiguration.PropertyNames.EPICS_CA_AUTO_ADDR_LIST
@@ -66,6 +67,11 @@ object EpicsService {
       .eval {
         Async[F].delay {
           val props: Properties = System.getProperties
+          // The default notifier uses a worker pool that can deliver monitor values out of order
+          props.setProperty(
+            CA_MONITOR_NOTIFIER_IMPL.toString,
+            "StripedExecutorServiceMonitorNotificationServiceImpl"
+          )
           addrList.foreach(l =>
             props.setProperty(EPICS_CA_ADDR_LIST.toString, l.map(_.getHostAddress).mkString(" "))
           )
