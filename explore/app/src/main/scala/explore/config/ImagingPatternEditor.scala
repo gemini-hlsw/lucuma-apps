@@ -20,6 +20,7 @@ import explore.config.offsets.TelescopeConfigEditorStyles
 import explore.config.offsets.TelescopeConfigGeneratorEditor
 import explore.config.offsets.TelescopeConfigGeneratorType
 import explore.model.inputCodecs
+import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.*
@@ -100,7 +101,8 @@ object ImagingPatternEditor
             icon:    FontAwesomeIcon,
             tooltip: String,
             enabled: Boolean,
-            onClick: Callback
+            onClick: Callback,
+            tid:     String
           ) =
             Button(
               icon = icon,
@@ -109,7 +111,7 @@ object ImagingPatternEditor
               text = true,
               severity = Button.Severity.Secondary,
               onClick = onClick
-            ).mini.compact
+            ).mini.compact.withMods(testId := tid)
 
           def row(rowView: View[SegmentRow], i: Int): TagMod =
             val r: SegmentRow            = rowView.get
@@ -124,7 +126,8 @@ object ImagingPatternEditor
             // Each cell is wrapped: a form field placed in the grid itself goes to the form's
             // own column.
             <.div(
-              ExploreStyles.OffsetSegmentRow |+| ExploreStyles.OffsetSegmentRowOpen.when_(isOpen)
+              ExploreStyles.OffsetSegmentRow |+| ExploreStyles.OffsetSegmentRowOpen.when_(isOpen),
+              testId := "explore-offset-segment-row"
             )(
               <.div(
                 Button(
@@ -135,7 +138,7 @@ object ImagingPatternEditor
                   text = true,
                   severity = Button.Severity.Secondary,
                   onClick = open.setState(Option.unless(isOpen)(i))
-                ).mini.compact
+                ).mini.compact.withMods(testId := "explore-offset-segment-settings")
               ),
               <.div((^.title := purposeLockedWhy).when(purposeLocked && !props.readonly))(
                 EnumDropdown[OffsetPurpose](
@@ -204,25 +207,29 @@ object ImagingPatternEditor
                   Icons.AngleUp,
                   "Move up",
                   i > 0,
-                  edit(SegmentRows.move(i, -1)) >> closeAfter
+                  edit(SegmentRows.move(i, -1)) >> closeAfter,
+                  "explore-offset-segment-up"
                 ),
                 iconButton(
                   Icons.AngleDown,
                   "Move down",
                   i < rows.length - 1,
-                  edit(SegmentRows.move(i, 1)) >> closeAfter
+                  edit(SegmentRows.move(i, 1)) >> closeAfter,
+                  "explore-offset-segment-down"
                 ),
                 iconButton(
                   Icons.Clone,
                   "Duplicate segment",
                   SegmentRows.canDuplicate(rows, i),
-                  edit(SegmentRows.duplicate(i)) >> closeAfter
+                  edit(SegmentRows.duplicate(i)) >> closeAfter,
+                  "explore-offset-segment-duplicate"
                 ),
                 iconButton(
                   Icons.Trash,
                   "Remove segment",
                   SegmentRows.canDelete(rows, i),
-                  edit(SegmentRows.delete(i)) >> closeAfter
+                  edit(SegmentRows.delete(i)) >> closeAfter,
+                  "explore-offset-segment-remove"
                 )
               ),
               Option.when(isOpen):
@@ -257,7 +264,7 @@ object ImagingPatternEditor
                 text = true,
                 severity = Button.Severity.Secondary,
                 onClick = edit(SegmentRows.add) >> open.setState(rows.length.some)
-              ).mini.compact,
+              ).mini.compact.withMods(testId := "explore-offset-segment-add"),
               <.span(
                 rows.toList
                   .indexWhere(_.isAll)
@@ -283,7 +290,9 @@ object ImagingPatternEditor
             .zoom(SegmentRows.rows)
             .toOptionView
             .fold[VdomNode](
-              <.div(ExploreStyles.ImagingPreImagingOffsetsLabel)(
+              <.div(ExploreStyles.ImagingPreImagingOffsetsLabel,
+                    testId := "explore-imaging-pattern-summary"
+              )(
                 props.pattern.get.segments.toList
                   .map(s => <.div(segmentSummary(props.pattern.get, s)))
                   .toTagMod,
