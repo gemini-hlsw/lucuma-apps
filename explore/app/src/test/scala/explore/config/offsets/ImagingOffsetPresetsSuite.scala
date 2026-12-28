@@ -48,7 +48,9 @@ class ImagingOffsetPresetsSuite extends munit.FunSuite:
 
   test("a preset is written as the ODB returns it: no grid seeds, explicit guide states"):
     val pattern = ImagingVariant.patternAndRoundUp
-      .getOption(ImagingOffsetPresets.select(GnirsImagingOffsetPreset.ExtendedSourceKeyhole)(grouped))
+      .getOption(
+        ImagingOffsetPresets.select(GnirsImagingOffsetPreset.ExtendedSourceKeyhole)(grouped)
+      )
       .map(_._1)
       .getOrElse(fail("No pattern"))
     assert(pattern.segments.forall(_.guiding.isDefined))
