@@ -6012,9 +6012,22 @@ span.explore-offsets-count {
 // One row per offset segment, spanning the parent form's label and field columns.
 // The title is as wide as the list, so the plot button after it ends where the rows do.
 .explore-offset-pattern-title,
-.explore-offset-segments {
+.explore-offset-segments,
+.explore-imaging-upper-grid .explore-slit-telescope-config-editor-inline {
   justify-self: stretch;
   max-width: 44em;
+}
+
+// The preset header lines up with the pattern title below it.
+.explore-imaging-upper-grid
+  .pl-form-column.explore-slit-telescope-config-editor
+  .explore-slit-telescope-config-editor-header {
+  justify-content: flex-start;
+  gap: 1em;
+
+  > .p-dropdown {
+    margin-left: auto;
+  }
 }
 
 .explore-offset-segments {

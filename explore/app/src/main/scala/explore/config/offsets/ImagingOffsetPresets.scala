@@ -9,7 +9,6 @@ import explore.components.ui.ExploreStyles
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.ImagingOffsetPreset
-import lucuma.core.geom.OffsetGenerator
 import lucuma.core.model.sequence.imaging.Pattern
 import lucuma.core.model.sequence.imaging.PatternGenerator
 import lucuma.core.util.Enumerated
@@ -39,13 +38,10 @@ object ImagingOffsetPresets:
   // Seeds and guide states are written as the ODB returns them.
   private def toImagingPattern(p: Pattern): ImagingPattern =
     val generators: List[Option[TelescopeConfigGenerator]] = p.generators.toList.map:
-      case PatternGenerator.NoOffsets            => none
-      case PatternGenerator.Enumerated(values)   => TelescopeConfigGenerator.Enumerated(values).some
-      case PatternGenerator.Computed(g, seed, n) =>
-        val seedOpt: Option[Long] = g match
-          case _: (OffsetGenerator.Random | OffsetGenerator.Spiral) => seed.some
-          case _                                                    => none
-        TelescopeConfigGenerator.FromOffsetGenerator(g, seedOpt, n).some
+      case PatternGenerator.NoOffsets          => none
+      case PatternGenerator.Enumerated(values) => TelescopeConfigGenerator.Enumerated(values).some
+      case PatternGenerator.Computed(g, _, n)  =>
+        TelescopeConfigGenerator.FromOffsetGenerator(g, none, n).some
     ImagingPattern(
       generators,
       p.segments.map: s =>
@@ -74,8 +70,7 @@ object ImagingOffsetPresets:
             activePreset = active[P](variant.get),
             onSelect = _.map(p => variant.mod(select(p))).orEmpty,
             disabled = readonly,
-            // The offsets editor only takes sky brackets: reverting is the way back to it.
-            showRevert = !readonly && ImagingPattern.skyBracket.getOption(pattern).isEmpty,
+            showRevert = !readonly && pattern =!= ImagingPattern.Default,
             onRevert = variant.mod(reset),
             title = "Offset Preset"
           )
