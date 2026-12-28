@@ -314,10 +314,21 @@
     opacity: 0.5;
   }
 
+  // The typed value comes first: these addons take only the room their content needs, and they
+  // are what gets clipped when the group is too narrow.
   .p-inputgroup-addon:has(.pl-blended-addon) {
+    min-width: 0;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    overflow: hidden;
     background-color: var(--surface-0);
     border-left: none;
   }
+}
+
+// Room for 5 characters plus the horizontal padding. `:where` keeps it easy to override.
+:where(.p-inputgroup:has(.pl-blended-addon)) .p-inputtext {
+  min-width: calc(5ch + 1rem);
 }
 
 .p-progress-spinner.pending-loader {
