@@ -83,8 +83,10 @@ object ImagingPatternEditor
               .shortName
           val guiding: String   =
             segment.guiding.fold("guiding per offset")(Display[StepGuideState].shortName)
+          val exposures: String =
+            segment.exposuresPerOffset.foldMap(n => s" · $n exposures per offset")
           s"${Display[OffsetPurpose].shortName(segment.purpose)} $count · $generator " +
-            s"(#${segment.generatorIdx}) · $guiding"
+            s"(#${segment.generatorIdx}) · $guiding$exposures"
 
         def rowsEditor(rowsView: View[SegmentRows.Rows]): VdomNode =
           val rows: SegmentRows.Rows = rowsView.get
@@ -179,6 +181,16 @@ object ImagingPatternEditor
                     disabled = props.readonly
                   )
               ),
+              <.div(^.title := "Exposures at each offset of this segment")(
+                FormInputTextView(
+                  id = id(i, "exposures"),
+                  value = rowView.zoom(SegmentRow.exposuresPerOffset),
+                  codec = inputCodecs.ExposureCount,
+                  placeholder =
+                    props.exposuresPerOffset.filter(_ => r.isObject).fold("1")(_.get.toString),
+                  disabled = props.readonly
+                )
+              ),
               <.div(
                 if r.isExplicit then <.span(^.title := "Guiding is set on each offset", "—")
                 else
@@ -252,6 +264,7 @@ object ImagingPatternEditor
               <.span("Purpose"),
               <.span("Positions from"),
               <.span("Count"),
+              <.span(^.title := "Exposures per offset", "Exp."),
               <.span("Guide"),
               <.span()
             ),

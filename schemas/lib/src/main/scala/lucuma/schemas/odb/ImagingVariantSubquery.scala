@@ -24,6 +24,7 @@ object ImagingVariantSubquery extends GraphQLSubquery.Typed[ObservationDB, Imagi
             purpose
             count
             guiding
+            exposuresPerOffset
           }
         }
         roundUp
@@ -37,6 +38,7 @@ object ImagingVariantSubquery extends GraphQLSubquery.Typed[ObservationDB, Imagi
             purpose
             count
             guiding
+            exposuresPerOffset
           }
         }
         roundUp
