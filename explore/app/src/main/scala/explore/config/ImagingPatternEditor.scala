@@ -315,13 +315,15 @@ object ImagingPatternEditor
                 )
               )
             )(rowsEditor),
-          props.exposuresPerOffset.map[VdomNode]:
-            ImagingPatternEditor.exposuresPerOffsetInput(
-              "exposures-per-offset".refined,
-              _,
-              props.readonly
-            )
-          ,
+          props.exposuresPerOffset.map[VdomNode]: epo =>
+            <.div(ExploreStyles.OffsetPatternExposures)(
+              ImagingPatternEditor.exposuresPerOffsetInput(
+                "exposures-per-offset".refined,
+                epo,
+                props.readonly,
+                "Exposures per Offset (object default)"
+              )
+            ),
           <.div(ExploreStyles.ImagingPreImagingOffsetsLabel |+| ExploreStyles.OffsetRoundUp)(
             CheckboxView(
               id = "round-up".refined,
@@ -335,12 +337,13 @@ object ImagingPatternEditor
   def exposuresPerOffsetInput(
     id:                 NonEmptyString,
     exposuresPerOffset: View[PosInt],
-    readonly:           Boolean
+    readonly:           Boolean,
+    label:              String = "Exposures per Offset"
   ): VdomElement =
     FormInputTextView(
       id = id,
       label = React.Fragment(
-        "Exposures per Offset",
+        label,
         HelpIcon("configuration/imaging/exposures-per-offset.md".refined)
       ),
       value = exposuresPerOffset,
