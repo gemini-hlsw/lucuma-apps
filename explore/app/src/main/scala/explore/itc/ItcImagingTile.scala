@@ -101,6 +101,8 @@ object ItcImagingTile
         val config  = instrumentConfig
         def enabled = true
 
+        def missingGuideStar: Boolean = false
+
         private def withResult[A](
           f: (TimeSpan, PosInt, Option[SignalToNoiseAt]) => A
         ): Option[A] =

@@ -124,29 +124,53 @@ class AltairModeRowsSuite extends FunSuite:
                  List("GNIRS SC", "GNIRS SC AO:NGS", "GNIRS SC AO:LGS", "GNIRS SC AO:LGS+P1")
     )
 
-  test("an Altair row without parameters for its mode is hidden"):
-    val row = spectroscopyRow(gnirsSpectroscopy).copy(altair = AltairMode.Lgs.some)
-    assertEquals(row.withAltairParameters(Map(AltairMode.Ngs -> ngsParameters)), none)
-    assertEquals(row.withAltairParameters(Map.empty), none)
+  test("an Altair row without parameters for its mode is kept but unusable"):
+    val row: SpectroscopyModeRow =
+      spectroscopyRow(gnirsSpectroscopy).copy(altair = AltairMode.Lgs.some)
+    List(Map(AltairMode.Ngs -> ngsParameters), Map.empty[AltairMode, AltairParameters]).foreach:
+      params =>
+        val result: SpectroscopyModeRow = row.withAltairParameters(params)
+        assert(result.missingGuideStar)
+        assert(!result.enabled)
+        assertEquals(result.instrumentConfig, gnirsSpectroscopy)
+
+  test("an imaging NGS row without parameters is missing its guide star"):
+    val row: ImagingModeRow =
+      imagingRow(gnirsImaging(GnirsFilter.Order4)).copy(altair = AltairMode.Ngs.some)
+    assert(row.withAltairParameters(Map.empty).missingGuideStar)
+    assert(!row.withAltairParameters(Map.empty).enabled)
 
   test("an LGS+P1 row needs no guide star parameters"):
-    val row = spectroscopyRow(gnirsSpectroscopy).copy(altair = AltairMode.LgsP1.some)
-    assertEquals(row.withAltairParameters(Map.empty).flatMap(_.instrumentConfig.altairMode),
-                 AltairMode.LgsP1.some
-    )
+    val row: SpectroscopyModeRow    =
+      spectroscopyRow(gnirsSpectroscopy).copy(altair = AltairMode.LgsP1.some)
+    val result: SpectroscopyModeRow = row.withAltairParameters(Map.empty)
+    assert(!result.missingGuideStar)
+    assertEquals(result.instrumentConfig.altairMode, AltairMode.LgsP1.some)
 
   test("an Altair row gets the parameters of its mode"):
-    val row      = spectroscopyRow(gnirsSpectroscopy).copy(altair = AltairMode.Ngs.some)
-    val params   = Map(AltairMode.Ngs -> ngsParameters, AltairMode.Lgs -> lgsParameters)
-    val expected = gnirsSpectroscopy.withAltair(ngsParameters.some)
-    assertEquals(row.withAltairParameters(params).map(_.instrumentConfig), expected.some)
+    val row: SpectroscopyModeRow                  =
+      spectroscopyRow(gnirsSpectroscopy).copy(altair = AltairMode.Ngs.some)
+    val params: Map[AltairMode, AltairParameters] =
+      Map(AltairMode.Ngs -> ngsParameters, AltairMode.Lgs -> lgsParameters)
+    val expected: ItcInstrumentConfig             = gnirsSpectroscopy.withAltair(ngsParameters.some)
+    assertEquals(row.withAltairParameters(params).instrumentConfig, expected)
+
+  test("a flagged row that gets parameters is no longer flagged"):
+    val flagged: SpectroscopyModeRow =
+      spectroscopyRow(gnirsSpectroscopy)
+        .copy(altair = AltairMode.Ngs.some)
+        .withAltairParameters(Map.empty)
+    val result: SpectroscopyModeRow  =
+      flagged.withAltairParameters(Map(AltairMode.Ngs -> ngsParameters))
+    assert(!result.missingGuideStar)
 
   test("plain rows are left untouched"):
-    val row = spectroscopyRow(gnirsSpectroscopy)
-    assertEquals(row.withAltairParameters(Map(AltairMode.Ngs -> ngsParameters)), row.some)
-    assertEquals(row.withAltairParameters(Map.empty), row.some)
-    val img = imagingRow(gnirsImaging(GnirsFilter.Order4))
-    assertEquals(img.withAltairParameters(Map.empty), img.some)
+    val row: SpectroscopyModeRow = spectroscopyRow(gnirsSpectroscopy)
+    assertEquals(row.withAltairParameters(Map(AltairMode.Ngs -> ngsParameters)), row)
+    assertEquals(row.withAltairParameters(Map.empty), row)
+    assert(!row.withAltairParameters(Map.empty).missingGuideStar)
+    val img: ImagingModeRow      = imagingRow(gnirsImaging(GnirsFilter.Order4))
+    assertEquals(img.withAltairParameters(Map.empty), img)
 
   test("the Altair mode of a configuration follows its parameters"):
     assertEquals(gnirsSpectroscopy.altairMode, none)

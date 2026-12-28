@@ -79,8 +79,10 @@ trait ModesTableCommon:
       }.flatten
 
   trait TableRowWithResult:
-    val result: Pot[EitherNec[ItcTargetProblem, ItcResult]]
-    val config: ItcInstrumentConfig
+    def result: Pot[EitherNec[ItcTargetProblem, ItcResult]]
+    def config: ItcInstrumentConfig
+    def missingGuideStar: Boolean
+
     lazy val configAndResult: InstrumentConfigAndItcResult =
       InstrumentConfigAndItcResult(config, result.toOption)
 
@@ -96,25 +98,26 @@ trait ModesTableCommon:
   /**
    * Re-points the selection at the current rows, dropping selections whose row is gone. Rows are
    * matched by mode, since a reverted configuration carries the observation's Altair guide star,
-   * not the table's. A selection whose row is gone is kept when `retain` holds for its
-   * configuration (see `retainAltairSelection`).
+   * not the table's. Rows missing a guide star never match. A selection whose row is gone is kept
+   * when `retain` holds for its configuration (see `retainAltairSelection`).
    */
   def resyncSelection[Row <: TableRowWithResult](
     rows:      List[Row],
     selection: View[ConfigSelection],
     retain:    ItcInstrumentConfig => Boolean
   ): Callback =
-    val oldCfgs = selection.get.configs
-    val newCfgs = oldCfgs.flatMap: cfg =>
-      rows
+    val oldCfgs           = selection.get.configs
+    val usable: List[Row] = rows.filterNot(_.missingGuideStar)
+    val newCfgs           = oldCfgs.flatMap: cfg =>
+      usable
         .find(_.config.sameModeAs(cfg.instrumentConfig))
         .map(_.configAndResult)
         .orElse(Option.when(retain(cfg.instrumentConfig))(cfg))
     Callback.when(oldCfgs =!= newCfgs)(selection.set(ConfigSelection.fromList(newCfgs)))
 
   /**
-   * Altair selections survive a missing row while the guide star search runs, as their rows only
-   * appear once it is done. A row the AO filter hides is dropped like any other missing row.
+   * Altair selections survive a missing row while the guide star search runs, as their rows are
+   * only usable once it is done. A row the AO filter hides is dropped like any other missing row.
    */
   def retainAltairSelection(
     agsRunning: Boolean,
@@ -454,7 +457,7 @@ trait ModesTableCommon:
                       itcResults.get.cache
 
                     // The cache returns an error for unsupported instruments
-                    row.config.instrument match
+                    row.missingGuideStar || (row.config.instrument match
                       case i if ItcSupportedInstruments.contains_(i) =>
                         cache.contains:
                           ItcRequestParams(
@@ -463,7 +466,7 @@ trait ModesTableCommon:
                             customSedTimestamps,
                             row.config
                           )
-                      case _                                         => true
+                      case _                                         => true)
 
               Option
                 .when(modes.nonEmpty):

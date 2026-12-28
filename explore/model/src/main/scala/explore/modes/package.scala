@@ -18,6 +18,7 @@ import lucuma.itc.AltairParameters
 trait ModeRow:
   def instrumentConfig: ItcInstrumentConfig
   def enabled: Boolean
+  def missingGuideStar: Boolean
   def itcSupported: Boolean = enabled
 
 object ModeWavelength extends NewType[Wavelength]
@@ -59,8 +60,7 @@ object AltairModeRows:
       if ao(row) === ModeAO.AO then row :: TableAltairModes.map(withAltair(row, _))
       else List(row)
 
-  // NGS and LGS rows are only usable with the parameters of a guide star for their mode. LGS+P1
-  // needs no guide star.
+  // Empty for an NGS or LGS mode without the parameters of a guide star. LGS+P1 needs none.
   def instrumentConfigWith(
     instrumentConfig: ItcInstrumentConfig,
     altair:           Option[AltairMode],

@@ -143,6 +143,7 @@ object ImagingModesTable extends ModesTableCommon:
   ) extends TableRowWithResult:
     val rowId: RowId                = RowId(entry.id.orEmpty.toString)
     val config: ItcInstrumentConfig = entry.instrumentConfig
+    def missingGuideStar: Boolean   = entry.missingGuideStar
 
   private val ColDef =
     ColumnDef[ImagingModeRowWithResult].WithTableMeta[TableMeta].WithColumnFilters
@@ -187,7 +188,7 @@ object ImagingModesTable extends ModesTableCommon:
     List(
       column(InstrumentColumnId, row => row.entry.instrumentLabel)
         .withCell(_.value: String)
-        .withColumnSize(Resizable(120.toPx, min = 50.toPx, max = 150.toPx))
+        .withColumnSize(Resizable(186.toPx, min = 50.toPx, max = 186.toPx))
         .sortable
         .withFilterMethod(selectFilter[String](identity)),
       column(TimeColumnId, _.totalItcTime.orUndefined)
@@ -279,9 +280,9 @@ object ImagingModesTable extends ModesTableCommon:
                             ) =>
                               matrix
                                 .filtered(minimumFov, fts, capability, dec, instrument)
-                                .flatMap(_.withAltairParameters(altairParams.toOption.getOrElse(Map.empty)))
+                                .map(_.withAltairParameters(altairParams.toOption.getOrElse(Map.empty)))
                                 .filter(row => aoFilter.admits(row.altair))
-                                .sortBy(!_.enabled)
+                                .sortBy(row => !(row.enabled || row.missingGuideStar))
                                 // The ODB computes the default binning from the full asterism
                                 .map(
                                   _.withDefaultCcdMode(
@@ -302,6 +303,9 @@ object ImagingModesTable extends ModesTableCommon:
                                   val result: Option[EitherNec[ItcTargetProblem, ItcResult]] =
                                     // Visitors don't need ITC
                                     if !rowWithEtm.instrumentConfig.needsItc then none
+                                    // Shown even before the ITC can be queried
+                                    else if rowWithEtm.missingGuideStar then
+                                      ItcQueryProblem.MissingAltairGuideStar.toTargetProblem.leftNec.some
                                     else
                                       // the etm is in the row, but we only want to request results when an etm is set in the UI
                                       etm.map: _ =>
@@ -389,7 +393,8 @@ object ImagingModesTable extends ModesTableCommon:
         useMemo((sortedRows, props.selectedConfigs.get)): (sortRows, selectedConfigs) =>
           selectedConfigs.configs
             .map: c =>
-              sortRows.indexWhere(_.entry.instrumentConfig === c.instrumentConfig)
+              sortRows.indexWhere: r =>
+                !r.missingGuideStar && r.entry.instrumentConfig === c.instrumentConfig
             .sorted
       visibleRows      <- useStateView(none[Range.Inclusive])
       atTop            <- useStateView(false)
@@ -473,7 +478,10 @@ object ImagingModesTable extends ModesTableCommon:
                   testId         := "explore-config-row",
                   dataInstrument := row.original.entry.instrumentConfig.instrument.tag,
                   ^.disabled     := !row.original.entry.enabled,
+                  ExploreStyles.ModesTableRowMissingGuideStar
+                    .when(row.original.entry.missingGuideStar),
                   ExploreStyles.TableRowSelected.when:
+                    !row.original.entry.missingGuideStar &&
                     props.selectedConfigs.get.contains(row.original.entry.instrumentConfig)
                   ,
                   (^.onClick                ==> clickHandler(row.original)).when(row.original.entry.enabled)
