@@ -97,6 +97,7 @@ private object SpectroscopyModesTable extends ModesTableCommon:
   ) extends TableRowWithResult:
     val rowId: RowId                = RowId(entry.id.orEmpty.toString)
     val config: ItcInstrumentConfig = entry.instrumentConfig
+    def missingGuideStar: Boolean   = entry.missingGuideStar
 
   private val ColDef =
     ColumnDef[SpectroscopyModeRowWithResult].WithTableMeta[TableMeta].WithColumnFilters
@@ -201,7 +202,7 @@ private object SpectroscopyModesTable extends ModesTableCommon:
         _.entry.instrumentLabel
       )
         .withCell(_.value: String)
-        .withColumnSize(Resizable(120.toPx, min = 50.toPx, max = 150.toPx))
+        .withColumnSize(Resizable(186.toPx, min = 50.toPx, max = 186.toPx))
         .sortable
         .withFilterMethod(selectFilter[String](identity)),
       column(TimeColumnId, _.totalItcTime.orUndefined)
@@ -325,10 +326,11 @@ private object SpectroscopyModesTable extends ModesTableCommon:
               declination = dec,
               instrument = instrument
             )
-            .flatMap(_.withAltairParameters(altair.toOption.getOrElse(Map.empty)))
+            .map(_.withAltairParameters(altair.toOption.getOrElse(Map.empty)))
             .filter(row => aoFilter.admits(row.altair))
 
-        val sortedRows: List[SpectroscopyModeRow]    = rows.sortBy(!_.enabled)
+        val sortedRows: List[SpectroscopyModeRow]    =
+          rows.sortBy(row => !(row.enabled || row.missingGuideStar))
         // Computes the mode overrides for the current parameters
         val fixedModeRows: List[SpectroscopyModeRow] =
           sortedRows
@@ -354,6 +356,9 @@ private object SpectroscopyModesTable extends ModesTableCommon:
           val result: Option[EitherNec[ItcTargetProblem, ItcResult]] =
             // Visitors don't need itc, skip the query altogether
             if !rowWithEtm.instrumentConfig.needsItc then none
+            // Shown even before the ITC can be queried
+            else if rowWithEtm.missingGuideStar then
+              ItcQueryProblem.MissingAltairGuideStar.toTargetProblem.leftNec.some
             else
               (s.wavelength, etm).mapN: (_, _) =>
                 targets.flatMap: asterism =>
@@ -427,7 +432,8 @@ private object SpectroscopyModesTable extends ModesTableCommon:
         selectedIndex  <-
           useMemo((sortedRows, props.selectedConfig.get)): (sortRows, selectedConfig) =>
             selectedConfig.headOption.map: head =>
-              sortRows.indexWhere(_.entry.instrumentConfig === head.instrumentConfig)
+              sortRows.indexWhere: r =>
+                !r.missingGuideStar && r.entry.instrumentConfig === head.instrumentConfig
         visibleRows    <- useStateView(none[Range.Inclusive])
         atTop          <- useStateView(false)
         virtualizerRef <- useRef(none[HTMLTableVirtualizer])
@@ -481,8 +487,11 @@ private object SpectroscopyModesTable extends ModesTableCommon:
                     dataInstrument := row.original.entry.instrumentConfig.instrument.tag,
                     dataFocalPlane := row.original.entry.focalPlane.tag,
                     ^.disabled     := !row.original.entry.enabled,
+                    ExploreStyles.ModesTableRowMissingGuideStar
+                      .when(row.original.entry.missingGuideStar),
                     ExploreStyles.TableRowSelected
                       .when:
+                        !row.original.entry.missingGuideStar &&
                         props.selectedConfig.get.headOption
                           .exists(_.instrumentConfig === row.original.entry.instrumentConfig)
                     ,

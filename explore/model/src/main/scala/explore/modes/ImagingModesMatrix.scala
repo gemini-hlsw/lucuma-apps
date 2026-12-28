@@ -30,9 +30,11 @@ case class ImagingModeRow(
   ao:               ModeAO,
   fov:              Angle,
   capability:       Option[ImagingCapability],
-  altair:           Option[AltairMode]
+  altair:           Option[AltairMode],
+  missingGuideStar: Boolean = false
 ) extends ModeRow derives Eq:
-  val enabled                                                    = SupportedInstruments.contains_(instrumentConfig.instrument)
+  val enabled: Boolean                                           =
+    !missingGuideStar && SupportedInstruments.contains_(instrumentConfig.instrument)
   val instrumentLabel: String                                    =
     display.withAltairSuffix(instrumentConfig.instrumentLabel, altair)
   // Alopeke, Zorro and SCORPIO rows stand for their whole filter set, given as a comma separated
@@ -68,10 +70,11 @@ case class ImagingModeRow(
 
   def withAltairParameters(
     parameters: Map[AltairMode, AltairParameters]
-  ): Option[ImagingModeRow] =
+  ): ImagingModeRow =
     AltairModeRows
       .instrumentConfigWith(instrumentConfig, altair, parameters)
-      .map(i => copy(instrumentConfig = i))
+      .fold(copy(missingGuideStar = true)): i =>
+        copy(instrumentConfig = i, missingGuideStar = false)
 
   // Sets the GMOS ccd mode the ODB would default to for these targets.
   def withDefaultCcdMode(

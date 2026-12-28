@@ -612,6 +612,7 @@ object ExploreStyles:
   val ModesTableFilter: Css                = Css("explore-modes-table-filter")
   val ModesTableFilterPanel: Css           = Css("explore-modes-table-filter-panel")
   val ModesTable: Css                      = Css("explore-modes-table")
+  val ModesTableRowMissingGuideStar: Css   = Css("explore-modes-table-row-missing-guide-star")
   val ModesHeader: Css                     = Css("explore-modes-header")
   val ScrollButton: Css                    = Css("scroll-button")
   val SelectedUp: Css                      = Css("selected-up")

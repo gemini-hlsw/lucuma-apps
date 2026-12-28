@@ -44,6 +44,8 @@ object ItcQueryProblem:
         f"Source too bright, well half filled in $wellHalfFilledSeconds%.2f seconds"
       )
   case class GenericError(msg: String) extends ItcQueryProblem(msg)
+  case object MissingAltairGuideStar
+      extends ItcQueryProblem("No Altair guide star found for this mode.")
 
 case class ItcTargetProblem(targetName: Option[NonEmptyString], problem: ItcQueryProblem)
     derives Eq:

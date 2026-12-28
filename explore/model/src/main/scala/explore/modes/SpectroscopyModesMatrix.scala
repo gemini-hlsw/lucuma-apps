@@ -94,7 +94,8 @@ case class SpectroscopyModeRow(
   resolution:       PosInt,
   slitLength:       SlitLength,
   slitWidth:        SlitWidth,
-  altair:           Option[AltairMode]
+  altair:           Option[AltairMode],
+  missingGuideStar: Boolean = false
 ) extends ModeCommonWavelengths
     with ModeRow derives Eq {
   val instrumentLabel: String =
@@ -102,10 +103,11 @@ case class SpectroscopyModeRow(
 
   def withAltairParameters(
     parameters: Map[AltairMode, AltairParameters]
-  ): Option[SpectroscopyModeRow] =
+  ): SpectroscopyModeRow =
     AltairModeRows
       .instrumentConfigWith(instrumentConfig, altair, parameters)
-      .map(i => copy(instrumentConfig = i))
+      .fold(copy(missingGuideStar = true)): i =>
+        copy(instrumentConfig = i, missingGuideStar = false)
 
   inline def hasFilter: Boolean = instrumentConfig.hasFilter
 
@@ -131,8 +133,9 @@ case class SpectroscopyModeRow(
   private def isMaroonX: Boolean =
     instrumentConfig.instrument === Instrument.MaroonX
 
-  val enabled =
-    (isSingleSlit || isSupportedIfu || isGmosMos || isFlamingos2Mos || isMaroonX) &&
+  val enabled: Boolean =
+    !missingGuideStar &&
+      (isSingleSlit || isSupportedIfu || isGmosMos || isFlamingos2Mos || isMaroonX) &&
       SupportedInstruments.contains_(instrumentConfig.instrument) &&
       instrumentConfig.canBeAccepted
 

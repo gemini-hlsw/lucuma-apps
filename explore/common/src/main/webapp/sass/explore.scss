@@ -4954,6 +4954,10 @@ $help-title-height: 40px;
 .explore-modes-table {
   grid-area: table;
 
+  .p-datatable-tbody > tr.explore-modes-table-row-missing-guide-star {
+    color: var(--disabled-row-color);
+  }
+
   // Filter inputs sit in narrow columns
   .explore-modes-table-filter {
     font-size: 0.8em;

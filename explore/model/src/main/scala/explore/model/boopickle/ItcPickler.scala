@@ -275,6 +275,7 @@ trait ItcPicklers extends CommonPicklers {
   given Pickler[ItcQueryProblem.MissingBrightness.type]       = generatePickler
   given Pickler[ItcQueryProblem.SourceTooBright]              = generatePickler
   given Pickler[ItcQueryProblem.GenericError]                 = generatePickler
+  given Pickler[ItcQueryProblem.MissingAltairGuideStar.type]  = generatePickler
 
   given Pickler[ItcTargetProblem] = generatePickler
 
@@ -287,6 +288,7 @@ trait ItcPicklers extends CommonPicklers {
       .addConcreteType[ItcQueryProblem.MissingBrightness.type]
       .addConcreteType[ItcQueryProblem.SourceTooBright]
       .addConcreteType[ItcQueryProblem.GenericError]
+      .addConcreteType[ItcQueryProblem.MissingAltairGuideStar.type]
 
   given Pickler[ItcRequestParams] = generatePickler
 

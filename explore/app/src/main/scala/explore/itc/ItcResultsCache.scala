@@ -17,10 +17,12 @@ case class ItcResultsCache(
   cache: Map[ItcRequestParams, EitherNec[ItcTargetProblem, ItcResult]]
 ) {
   def mode(r: ModeRow): EitherNec[ItcQueryProblem, ItcInstrumentConfig] =
-    Either.fromOption(
-      r.itcSupported.option(r.instrumentConfig),
-      NonEmptyChain.of(ItcQueryProblem.UnsupportedMode)
-    )
+    if r.missingGuideStar then Left(NonEmptyChain.of(ItcQueryProblem.MissingAltairGuideStar))
+    else
+      Either.fromOption(
+        r.itcSupported.option(r.instrumentConfig),
+        NonEmptyChain.of(ItcQueryProblem.UnsupportedMode)
+      )
 
   private def targets(
     r: Option[NonEmptyList[ItcTarget]]
