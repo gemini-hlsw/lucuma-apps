@@ -110,6 +110,7 @@ object OffsetsButton
             header = props.segment.fold("Offsets")(n => s"Offsets of segment $n"),
             position = DialogPosition.Top,
             modal = true,
+            dismissableMask = true,
             resizable = false
           )(
             // The dialog's content is built even while it is closed.
