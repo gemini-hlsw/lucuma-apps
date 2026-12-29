@@ -61,7 +61,7 @@ object ImagingOffsetPresets:
         )(
           OffsetPresetsHeader[P](
             id = "imaging-offset-preset".refined,
-            helpId = "configuration/imaging/offsets.md".refined,
+            helpId = "configuration/imaging/offset-presets.md".refined,
             presets = Enumerated[P].all,
             label = _.description,
             activePreset = active[P](variant.get),

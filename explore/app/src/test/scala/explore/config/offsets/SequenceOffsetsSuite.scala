@@ -32,14 +32,25 @@ class SequenceOffsetsSuite extends munit.FunSuite:
   private def sky(p: Int, q: Int): TelescopeConfig =
     TelescopeConfig(offset(p, q), StepGuideState.Disabled, OffsetPurpose.Sky)
 
-  test("science and sky are split, each position once, in visiting order"):
+  private def ofScience(visits: Offset*): SequenceOffsets =
+    SequenceOffsets(visits.toList.distinct, Nil, visits.toList)
+
+  test("each position is given once, and the visits keep the returns"):
     val configs =
       List(sky(60, 0), obj(1, 1), obj(1, 1), obj(2, 2), sky(60, 0), sky(70, 0), obj(1, 1))
     assertEquals(
       SequenceOffsets.fromTelescopeConfigs(configs),
       SequenceOffsets(
         science = List(offset(1, 1), offset(2, 2)),
-        sky = List(offset(60, 0), offset(70, 0))
+        sky = List(offset(60, 0), offset(70, 0)),
+        visits = List(
+          offset(60, 0),
+          offset(1, 1),
+          offset(2, 2),
+          offset(60, 0),
+          offset(70, 0),
+          offset(1, 1)
+        )
       )
     )
 
@@ -53,7 +64,8 @@ class SequenceOffsetsSuite extends munit.FunSuite:
       ImagingVariant.PreImaging(offsets(0), offsets(1), offsets(2), offsets(3), 1.refined)
     assertEquals(
       SequenceOffsets.fromVariant(variant, NonEmptyList.of(none)),
-      SequenceOffsets(offsets, Nil).some
+      // The 10 nominal exposures go around more than twice.
+      ofScience((offsets ++ offsets ++ offsets.take(2))*).some
     )
 
   test("a sky bracket variant visits its object and sky positions"):
@@ -64,10 +76,13 @@ class SequenceOffsetsSuite extends munit.FunSuite:
       roundUp = false,
       exposuresPerOffset = 1.refined
     )
-    assertEquals(
-      SequenceOffsets.fromVariant(variant, NonEmptyList.of(2.refined[Positive].some, none)),
-      SequenceOffsets(List(offset(1, 1), offset(9, 9)), List(offset(60, 0))).some
-    )
+    val offsets   =
+      SequenceOffsets.fromVariant(variant, NonEmptyList.of(2.refined[Positive].some, none)).get
+    assertEquals(offsets.science, List(offset(1, 1), offset(9, 9)))
+    assertEquals(offsets.sky, List(offset(60, 0)))
+    assertEquals(offsets.all, List(offset(60, 0), offset(1, 1), offset(9, 9)))
+    // The bracket ends on the sky.
+    assertEquals(offsets.visits.lastOption, offset(60, 0).some)
 
   private def segment(idx: Int, purpose: OffsetPurpose, n: Int): Segment =
     Segment(idx, purpose, none, PosInt.unsafeFrom(n).some)
@@ -95,8 +110,8 @@ class SequenceOffsetsSuite extends munit.FunSuite:
     val exposures = NonEmptyList.of(6.refined[Positive].some)
     val whole     = SequenceOffsets.fromVariant(variant, exposures).get
     val segments  = SequenceOffsets.segmentsFromVariant(variant, exposures).map(_.get)
-    assertEquals(segments(0), SequenceOffsets(List(Offset.Zero), Nil))
-    assertEquals(segments(1), SequenceOffsets(Nil, List(offset(60, 0))))
+    assertEquals(segments(0), ofScience(Offset.Zero))
+    assertEquals(segments(1), SequenceOffsets(Nil, List(offset(60, 0)), List(offset(60, 0))))
     assertEquals(segments(2).science.length, 4)
     assert(!segments(2).science.contains(Offset.Zero))
     assertEquals((segments(0).science ++ segments(2).science).toSet, whole.science.toSet)
@@ -171,9 +186,9 @@ class SequenceOffsetsSuite extends munit.FunSuite:
       SkyBracket(TelescopeConfigGenerator.Enumerated(positions).some, 0.refined, none).toPattern
     assertEquals(
       SequenceOffsets.fromPattern(pattern, roundUp = false, 2.refined),
-      SequenceOffsets(List(offset(1, 1), offset(2, 2)), Nil).some
+      ofScience(offset(1, 1), offset(2, 2)).some
     )
     assertEquals(
       SequenceOffsets.fromPattern(pattern, roundUp = false, 4.refined),
-      SequenceOffsets(List(offset(1, 1), offset(2, 2), offset(3, 3)), Nil).some
+      ofScience(offset(1, 1), offset(2, 2), offset(3, 3), offset(1, 1)).some
     )

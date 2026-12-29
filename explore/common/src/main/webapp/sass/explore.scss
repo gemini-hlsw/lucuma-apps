@@ -6017,13 +6017,11 @@ span.explore-offsets-count {
 }
 
 // One row per offset segment, spanning the parent form's label and field columns.
-// The title is as wide as the list, so the plot button after it ends where the rows do.
 .explore-offset-pattern-title,
 .explore-offset-pattern-exposures,
 .explore-offset-segments,
 .explore-imaging-upper-grid .explore-slit-telescope-config-editor-inline {
   justify-self: stretch;
-  max-width: 44em;
 }
 
 // The preset header lines up with the pattern title below it.
@@ -6032,10 +6030,6 @@ span.explore-offsets-count {
   .explore-slit-telescope-config-editor-header {
   justify-content: flex-start;
   gap: 1em;
-
-  > .p-dropdown {
-    margin-left: auto;
-  }
 }
 
 .explore-offset-pattern-exposures {
@@ -6229,12 +6223,12 @@ span.explore-offsets-count {
   }
 }
 
+// Object and sky share one plot, so it is as large as the screen allows.
 .explore-sequence-offsets {
-  display: flex;
-  gap: 1em;
+  --offsets-plot-size: min(600px, 70vh, 85vw);
 
   > div {
-    width: 400px;
+    width: var(--offsets-plot-size);
     display: flex;
     flex-direction: column;
   }
@@ -6246,7 +6240,8 @@ span.explore-offsets-count {
 
   .offset-grid-display {
     flex: none;
-    height: 400px;
+    height: var(--offsets-plot-size);
+    min-height: 0;
   }
 }
 

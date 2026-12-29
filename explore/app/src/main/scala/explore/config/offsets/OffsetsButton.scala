@@ -21,12 +21,12 @@ import lucuma.react.primereact.TooltipOptions
 import lucuma.ui.primereact.*
 
 /**
- * A button that opens a dialog with the science and the sky positions.
+ * A button that opens a dialog that plots the science and the sky positions together.
  *
  * @param offsets
  *   the positions of the whole pattern, `None` when there are too many to show
  * @param note
- *   a caveat shown under the plots
+ *   a caveat shown under the plot
  * @param segments
  *   the positions of each segment. They are costly, so they are only computed for an open dialog.
  * @param segment
@@ -55,34 +55,38 @@ object OffsetsButton
         val tooMany: String =
           s"Too many positions to show, the limit is ${SequenceOffsets.MaxPositions}"
 
-        def panel(
-          name:      String,
-          shown:     SequenceOffsets,
-          positions: SequenceOffsets => List[Offset]
-        ): Option[VdomNode] =
-          Option.when(positions(shown).nonEmpty):
-            val segments: List[(Option[SequenceOffsets], Int)] =
-              if props.segment.isEmpty then props.segments.value.zipWithIndex else Nil
-            // A position that several segments visit takes the colour of the first one.
-            val groups: Map[Offset, Int]                       =
-              if segments.sizeIs > 1 then
-                segments.reverse.flatMap((s, i) => s.foldMap(positions).tupleRight(i)).toMap
-              else Map.empty
-            <.div(
-              <.h4(s"$name (${positions(shown).length})"),
-              OffsetGridDisplay(
-                positions(shown),
-                id = s"explore-imaging-offsets-${name.toLowerCase}",
-                groups = groups
-              ),
-              <.div(OffsetGridStyles.Legend)(
-                segments
-                  .filter((s, _) => groups.nonEmpty && s.exists(positions(_).nonEmpty))
-                  .toTagMod(using
-                    (_, i) => <.span(<.span(OffsetGridStyles.group(i)), s"Segment ${i + 1}")
-                  )
+        def plot(shown: SequenceOffsets): VdomNode =
+          val counts: String =
+            List("Object" -> shown.science, "Sky" -> shown.sky)
+              .collect { case (name, ps) if ps.nonEmpty => s"$name (${ps.length})" }
+              .mkString(", ")
+
+          // Without segments to tell apart, the colours only separate object from sky.
+          val named: List[(String, List[Offset])] =
+            if props.segment.isDefined then Nil
+            else if props.segments.value.isEmpty then
+              List("Object" -> shown.science, "Sky" -> shown.sky)
+            else
+              props.segments.value.zipWithIndex.map: (s, i) =>
+                val purpose = if s.exists(_.sky.nonEmpty) then "Sky" else "Object"
+                (s"Segment ${i + 1} ($purpose)", s.foldMap(_.all))
+
+          val legend: List[OffsetGroup] =
+            named.zipWithIndex
+              .collect { case ((name, ps), i) if ps.nonEmpty => OffsetGroup(i, name, ps) }
+              .some
+              .filter(_.sizeIs > 1)
+              .orEmpty
+
+          <.div(
+            <.h4(counts),
+            OffsetGridDisplay(shown.visits, id = "explore-imaging-offsets", groups = legend),
+            <.div(OffsetGridStyles.Legend)(
+              legend.toTagMod(using
+                g => <.span(<.span(OffsetGridStyles.group(g.index)), g.name)
               )
             )
+          )
 
         React.Fragment(
           Button(
@@ -116,10 +120,7 @@ object OffsetsButton
             // The dialog's content is built even while it is closed.
             if show.get then
               props.shown.fold[VdomNode](<.div(tooMany)): o =>
-                <.div(ExploreStyles.SequenceOffsets)(
-                  panel("Science", o, _.science),
-                  panel("Sky", o, _.sky)
-                )
+                <.div(ExploreStyles.SequenceOffsets)(plot(o))
             else EmptyVdom,
             props.note.map[VdomNode](<.div(_))
           )
