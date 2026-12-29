@@ -309,11 +309,11 @@ object ImagingPatternEditor
               )(
                 props.pattern.get.segments.toList
                   .map: s =>
-                    val generator       = props.pattern.get.generators.lift(s.generatorIdx).flatten
-                    val summary: String =
+                    val generator = props.pattern.get.generators.lift(s.generatorIdx).flatten
+                    <.div(
                       SegmentRow(generator, s.purpose, s.count, s.guiding, s.exposuresPerOffset)
                         .summary(perOffset.toLowerCase, s.generatorIdx.some)
-                    <.div(ExploreStyles.OffsetSegmentSummary, ^.title := summary, summary)
+                    )
                   .toTagMod,
                 <.div(
                   "Segments of this offset pattern share a generator. " +

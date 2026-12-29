@@ -6102,13 +6102,10 @@ span.explore-offsets-count {
   }
 }
 
-.explore-offset-segment-summary {
+.explore-offset-segment-row > .explore-offset-segment-summary {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.explore-offset-segment-row > .explore-offset-segment-summary {
   cursor: pointer;
 }
 
