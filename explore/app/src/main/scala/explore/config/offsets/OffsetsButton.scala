@@ -80,7 +80,7 @@ object OffsetsButton
 
           <.div(
             <.h4(counts),
-            OffsetGridDisplay(shown.all, id = "explore-imaging-offsets", groups = legend),
+            OffsetGridDisplay(shown.visits, id = "explore-imaging-offsets", groups = legend),
             <.div(OffsetGridStyles.Legend)(
               legend.toTagMod(using
                 g => <.span(<.span(OffsetGridStyles.group(g.index)), g.name)

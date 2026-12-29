@@ -23,19 +23,23 @@ import lucuma.schemas.model.ImagingVariant
 import lucuma.schemas.model.TelescopeConfigGenerator
 
 /**
- * The positions of an imaging sequence, each one once, in visiting order.
+ * The science and sky positions of an imaging sequence, each one once, in visiting order.
  *
- * @param all
- *   the science and the sky positions together
+ * @param visits
+ *   where the telescope goes, with every return to a position but without staying at one
  */
-case class SequenceOffsets(science: List[Offset], sky: List[Offset], all: List[Offset]) derives Eq:
+case class SequenceOffsets(science: List[Offset], sky: List[Offset], visits: List[Offset])
+    derives Eq:
+  def all: List[Offset] = visits.distinct
+
   def hasOffsets: Boolean = all.exists(_ =!= Offset.Zero)
 
 object SequenceOffsets:
   val Empty: SequenceOffsets = SequenceOffsets(Nil, Nil, Nil)
 
-  def ofScience(offsets: List[Offset]): SequenceOffsets = SequenceOffsets(offsets, Nil, offsets)
-  def ofSky(offsets:     List[Offset]): SequenceOffsets = SequenceOffsets(Nil, offsets, offsets)
+  private def withoutStays(offsets: List[Offset]): List[Offset] =
+    offsets.foldRight(List.empty[Offset]): (o, visits) =>
+      if visits.headOption.contains_(o) then visits else o :: visits
 
   /** Exposures assumed for a filter whose number of exposures is not known. */
   val NominalExposures: PosInt = 10.refined
@@ -133,8 +137,11 @@ object SequenceOffsets:
           .toOption
           .fold(Empty.some):
             expand(_).map: o =>
-              if segments(i).isObject then ofScience(o.science.filter(_ =!= Elsewhere))
-              else ofSky(o.sky)
+              SequenceOffsets(
+                o.science.filter(_ =!= Elsewhere),
+                o.sky,
+                withoutStays(o.visits.filter(_ =!= Elsewhere))
+              )
 
   /** As [[fromPattern]], for each segment. */
   def segmentsFromPattern(
@@ -214,5 +221,5 @@ object SequenceOffsets:
     SequenceOffsets(
       science.map(_.offset).distinct,
       sky.map(_.offset).distinct,
-      configs.map(_.offset).distinct
+      withoutStays(configs.map(_.offset))
     )

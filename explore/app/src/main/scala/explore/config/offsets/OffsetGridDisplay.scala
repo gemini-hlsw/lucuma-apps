@@ -17,9 +17,11 @@ import lucuma.refined.*
 case class OffsetGroup(index: Int, name: String, offsets: List[Offset])
 
 /**
+ * @param offsets
+ *   in visiting order. A repeated one is drawn once, with an arrow for each different move.
  * @param groups
- *   give the offsets their colour. An offset in several takes the first one, and an offset in none
- *   has the default colour.
+ *   give the offsets their colour. An offset in several takes the colour of the first one and the
+ *   names of all, and an offset in none has the default colour.
  */
 case class OffsetGridDisplay(
   offsets:          List[Offset],
@@ -258,13 +260,13 @@ object OffsetGridDisplay {
     )
 
   private def offsetArrows(
-    offsetValues: List[OffsetValues],
-    maxOffset:    BigDecimal,
-    centerX:      Double,
-    centerY:      Double,
-    gridSize:     Int,
-    id:           String,
-    css:          Css
+    moves:     List[(OffsetValues, OffsetValues)],
+    maxOffset: BigDecimal,
+    centerX:   Double,
+    centerY:   Double,
+    gridSize:  Int,
+    id:        String,
+    css:       Css
   ): VdomNode =
     def arrow(from: OffsetValues, to: OffsetValues, idx: Int) =
       val x1 = centerX - (from.p.toDouble / maxOffset.toDouble) * (gridSize / 2)
@@ -278,7 +280,7 @@ object OffsetGridDisplay {
 
       if (length > 0) {
         val scaleFactor     =
-          if (offsetValues.length > 50) 0.7 else if (offsetValues.length > 20) 0.8 else 1.0
+          if (moves.length > 50) 0.7 else if (moves.length > 20) 0.8 else 1.0
         val arrowheadLength = 8.0 * scaleFactor
         val arrowheadWidth  = 4.0 * scaleFactor
 
@@ -313,13 +315,9 @@ object OffsetGridDisplay {
 
     <.g(
       css,
-      offsetValues
-        .zip(offsetValues.drop(1))
-        .zipWithIndex
-        .map { case ((from, to), idx) =>
-          arrow(from, to, idx)
-        }
-        .toTagMod
+      moves.zipWithIndex.map { case ((from, to), idx) =>
+        arrow(from, to, idx)
+      }.toTagMod
     )
 
   private def offsetPoints(
@@ -335,25 +333,25 @@ object OffsetGridDisplay {
     fontSize:     String,
     groups:       List[OffsetGroup]
   ): VdomNode =
-    val groupOf: Map[Offset, OffsetGroup] =
-      groups.reverse.flatMap(g => g.offsets.tupleRight(g)).toMap
+    val groupsOf: Map[Offset, List[OffsetGroup]] =
+      groups.flatMap(g => g.offsets.tupleRight(g)).groupMap(_._1)(_._2)
 
     def offsetPoint(offsetValue: OffsetValues, idx: Int) =
-      val group = groupOf.get(offsetValue.originalOffset)
-      val p     = offsetValue.p.toDouble
-      val q     = offsetValue.q.toDouble
-      val x     = centerX - (p / maxOffset) * (gridSize / 2)
-      val y     = centerY - (q / maxOffset) * (gridSize / 2)
+      val pointGroups = groupsOf.getOrElse(offsetValue.originalOffset, Nil)
+      val p           = offsetValue.p.toDouble
+      val q           = offsetValue.q.toDouble
+      val x           = centerX - (p / maxOffset) * (gridSize / 2)
+      val y           = centerY - (q / maxOffset) * (gridSize / 2)
 
       React.Fragment(
         <.circle(
-          group.map(g => OffsetGridStyles.group(g.index)).orEmpty,
+          pointGroups.headOption.map(g => OffsetGridStyles.group(g.index)).orEmpty,
           ^.key := s"$id-offset-$idx",
           ^.cx  := x.toDouble,
           ^.cy  := y.toDouble,
           ^.r   := pointRadius,
           <.title(
-            f"p: $p%.2f″, q: $q%.2f″" + group.foldMap(g => s", ${g.name}")
+            f"p: $p%.2f″, q: $q%.2f″" + pointGroups.foldMap(g => s", ${g.name}")
           )
         ),
         if (showNumbers)
@@ -374,13 +372,16 @@ object OffsetGridDisplay {
     )
 
   val component = ScalaFnComponent[Props]: props =>
-    val offsetValues = props.offsets.map(offset =>
+    val visits = props.offsets.map(offset =>
       OffsetValues(
         Offset.P.signedDecimalArcseconds.get(offset.p),
         Offset.Q.signedDecimalArcseconds.get(offset.q),
         offset
       )
     )
+
+    val offsetValues = visits.distinct
+    val moves        = visits.zip(visits.drop(1)).distinct
 
     val pValues = offsetValues.map(_.p).distinct
     val qValues = offsetValues.map(_.q).distinct
@@ -438,7 +439,7 @@ object OffsetGridDisplay {
             axisLabels(gridSize, padding.toInt, props.id, props.labelsCss)
               .when(showLabels),
             offsetArrows(
-              offsetValues,
+              moves,
               axisExtent,
               centerX,
               centerY,
