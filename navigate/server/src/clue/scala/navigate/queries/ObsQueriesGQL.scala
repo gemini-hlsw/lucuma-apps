@@ -30,6 +30,7 @@ object ObsQueriesGQL:
           WHERE: {
             site: { EQ: $$site },
             program: {
+              type: { NEQ: SYSTEM },
               AND: [
                 { activeStart: { LTE: $$endDate } },
                 { activeEnd: { GTE: $$startDate } }
