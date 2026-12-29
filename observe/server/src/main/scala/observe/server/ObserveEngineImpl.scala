@@ -16,6 +16,7 @@ import coulomb.integrations.cats.all.given
 import fs2.Stream
 import lucuma.core.enums.Breakpoint
 import lucuma.core.enums.Instrument
+import lucuma.core.enums.ProgramType
 import lucuma.core.enums.SequenceType
 import lucuma.core.enums.SkyBackground
 import lucuma.core.enums.WaterVapor
@@ -804,6 +805,11 @@ private class ObserveEngineImpl[F[_]: {Async, Logger as L}](
       services.odb.resetAcquisition(obsId) >>
         services.odb
           .read(obsId)
+          .flatTap: odbData =>
+            ObserveFailure
+              .InvalidOp(s"Observation $obsId belongs to a system program and cannot be executed")
+              .raiseError[F, Unit]
+              .whenA(odbData.observation.program.programType === ProgramType.System)
           .map: odbData =>
             val (errs: List[Throwable], stepGen: Option[StepGen[F]]) =
               translator.nextStep(odbData, SequenceType.Acquisition.asLeft)

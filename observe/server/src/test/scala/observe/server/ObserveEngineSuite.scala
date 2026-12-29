@@ -135,6 +135,7 @@ class ObserveEngineSuite extends TestCommon {
     Timestamp.fromInstantTruncatedAndBounded(Instant.ofEpochSecond(31816800)).some,
     ODBObservation.Program(
       Program.Id(PosLong.unsafeFrom(123)),
+      ProgramType.Science,
       None,
       ODBObservation.Program.Goa(NonNegInt.unsafeFrom(0)),
       List.empty
@@ -251,6 +252,37 @@ class ObserveEngineSuite extends TestCommon {
       assertEquals(observerOf(reloaded), reloader.some)
     }
   }
+
+  test("ObserveEngine loadSequence should refuse an observation of a system program"):
+    val systemObs =
+      defaultObs.copy(program = defaultObs.program.copy(programType = ProgramType.System))
+
+    for {
+      odb                <-
+        TestOdbProxy.build[IO](
+          Map(
+            Instrument.GmosNorth -> TestOdbProxy.InstrumentState(
+              seqObsId1,
+              staticCfg1,
+              TestOdbProxy.SequenceState(none, List.empty)
+            )
+          ),
+          systemObs.some
+        )
+      (_, observeEngine) <- bothEngines(defaultServices.map(_.copy(odb = odb)))
+      st                 <-
+        EngineObserver(observeEngine).executeAndWaitResult(
+          _.loadSequence(Instrument.GmosNorth, seqObsId1, observer, user, clientId),
+          {
+            case EventResult.UserCommandResponse(
+                  _,
+                  _,
+                  Some(SeqEvent.NotifyUser(Notification.LoadingFailed(_, _), _))
+                ) =>
+              true
+          }
+        )
+    } yield assert(EngineState.atSequence[IO](seqObsId1).getOption(st).isEmpty)
 
   test("ObserveEngine should not run 2nd sequence because it's using the same subsystem") {
     for {
@@ -933,6 +965,7 @@ class ObserveEngineSuite extends TestCommon {
       Timestamp.fromInstantTruncatedAndBounded(Instant.ofEpochSecond(31816800)).some,
       ODBObservation.Program(
         Program.Id(PosLong.unsafeFrom(123)),
+        ProgramType.Science,
         None,
         ODBObservation.Program.Goa(NonNegInt.unsafeFrom(0)),
         List.empty
@@ -1201,6 +1234,7 @@ class ObserveEngineSuite extends TestCommon {
       Timestamp.fromInstantTruncatedAndBounded(Instant.ofEpochSecond(31816800)).some,
       ODBObservation.Program(
         Program.Id(PosLong.unsafeFrom(123)),
+        ProgramType.Science,
         None,
         ODBObservation.Program.Goa(NonNegInt.unsafeFrom(0)),
         List.empty

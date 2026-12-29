@@ -33,6 +33,7 @@ import lucuma.core.enums.GmosYBinning
 import lucuma.core.enums.Instrument
 import lucuma.core.enums.MosPreImaging
 import lucuma.core.enums.OffsetPurpose
+import lucuma.core.enums.ProgramType
 import lucuma.core.enums.SequenceType
 import lucuma.core.enums.Site
 import lucuma.core.enums.SkyBackground
@@ -378,6 +379,7 @@ object TestCommon {
       Timestamp.fromInstantTruncatedAndBounded(Instant.ofEpochSecond(31816800)).some,
       ODBObservation.Program(
         Program.Id(PosLong.unsafeFrom(123)),
+        ProgramType.Science,
         None,
         ODBObservation.Program.Goa(NonNegInt.unsafeFrom(0)),
         List.empty

@@ -27,6 +27,7 @@ object ObsQueriesGql:
           observationTime
           program {
             id
+            programType: type
             name
             goa { proprietaryMonths }
             attachments {
