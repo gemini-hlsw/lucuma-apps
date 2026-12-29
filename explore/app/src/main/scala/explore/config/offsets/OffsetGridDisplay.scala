@@ -13,15 +13,18 @@ import lucuma.react.common.*
 import lucuma.react.resizeDetector.hooks.*
 import lucuma.refined.*
 
+/** Offsets drawn in the colour of the given index. */
+case class OffsetGroup(index: Int, name: String, offsets: List[Offset])
+
 /**
  * @param groups
- *   the segment of each offset, from 0, which gives its colour. An offset in none has the default
- *   one.
+ *   give the offsets their colour. An offset in several takes the first one, and an offset in none
+ *   has the default colour.
  */
 case class OffsetGridDisplay(
   offsets:          List[Offset],
   id:               String = "offset-grid",
-  groups:           Map[Offset, Int] = Map.empty,
+  groups:           List[OffsetGroup] = Nil,
   padding:          PosInt = 40.refined,
   verticalLines:    PosInt = 11.refined,
   horizontalLines:  PosInt = 11.refined,
@@ -330,24 +333,27 @@ object OffsetGridDisplay {
     id:           String,
     css:          Css,
     fontSize:     String,
-    groups:       Map[Offset, Int]
+    groups:       List[OffsetGroup]
   ): VdomNode =
+    val groupOf: Map[Offset, OffsetGroup] =
+      groups.reverse.flatMap(g => g.offsets.tupleRight(g)).toMap
+
     def offsetPoint(offsetValue: OffsetValues, idx: Int) =
-      val p = offsetValue.p.toDouble
-      val q = offsetValue.q.toDouble
-      val x = centerX - (p / maxOffset) * (gridSize / 2)
-      val y = centerY - (q / maxOffset) * (gridSize / 2)
+      val group = groupOf.get(offsetValue.originalOffset)
+      val p     = offsetValue.p.toDouble
+      val q     = offsetValue.q.toDouble
+      val x     = centerX - (p / maxOffset) * (gridSize / 2)
+      val y     = centerY - (q / maxOffset) * (gridSize / 2)
 
       React.Fragment(
         <.circle(
-          groups.get(offsetValue.originalOffset).map(OffsetGridStyles.group).orEmpty,
+          group.map(g => OffsetGridStyles.group(g.index)).orEmpty,
           ^.key := s"$id-offset-$idx",
           ^.cx  := x.toDouble,
           ^.cy  := y.toDouble,
           ^.r   := pointRadius,
           <.title(
-            f"p: $p%.2f″, q: $q%.2f″" +
-              groups.get(offsetValue.originalOffset).foldMap(g => s", segment ${g + 1}")
+            f"p: $p%.2f″, q: $q%.2f″" + group.foldMap(g => s", ${g.name}")
           )
         ),
         if (showNumbers)
