@@ -321,8 +321,8 @@ importers:
         specifier: 10.1.0
         version: 10.1.0(@types/react@19.2.10)(react@19.3.1)(supports-color@10.2.2)
       react-resizable:
-        specifier: 4.0.2
-        version: 4.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 5.0.0
+        version: 5.0.0(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       rehype-external-links:
         specifier: 3.0.0
         version: 3.0.0
@@ -3110,12 +3110,6 @@ packages:
     peerDependencies:
       '@types/react': '>=18'
       react: '>=18'
-
-  react-resizable@4.0.2:
-    resolution: {integrity: sha512-jZD9ghYRmyJCw0+awYctSZ+9pmX1WXQvzDrTovELYc8obC/BShTI2r4c14LIVzeQ+vJZNb0yKM7bG2eqv7Vfyg==}
-    peerDependencies:
-      react: '>= 16.3'
-      react-dom: '>= 16.3'
 
   react-resizable@5.0.0:
     resolution: {integrity: sha512-+QOIQX4p9ieQN4RrulwIjaCx3ApE5eWjsrxcbZwL1788tyom4cQUhEkcnVG7Lkd7cYU2A1TIO8SFseasL/BTcQ==}
@@ -6638,13 +6632,6 @@ snapshots:
       vfile: 6.0.3
     transitivePeerDependencies:
       - supports-color
-
-  react-resizable@4.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
-    dependencies:
-      prop-types: 15.8.1
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      react-draggable: 4.7.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   react-resizable@5.0.0(@types/react@19.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
