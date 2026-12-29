@@ -13,6 +13,7 @@ import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosLong
 import lucuma.core.enums.CalibrationRole
 import lucuma.core.enums.Instrument
+import lucuma.core.enums.ProgramType
 import lucuma.core.enums.SkyBackground
 import lucuma.core.enums.WaterVapor
 import lucuma.core.model.CloudExtinction
@@ -310,6 +311,7 @@ object TestOdbProxy {
                       t.some,
                       Data.Observation.Program(
                         Program.Id(PosLong.unsafeFrom(1)),
+                        ProgramType.Science,
                         None,
                         ODBObservation.Program.Goa(NonNegInt.unsafeFrom(0)),
                         List.empty
