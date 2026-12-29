@@ -73,6 +73,9 @@ object ImagingPatternEditor
           case StepGuideState.Enabled  => "Guided"
           case StepGuideState.Disabled => "Not guided"
 
+        // A mode without exposures per offset takes one step at each offset.
+        val perOffset: String = if props.exposuresPerOffset.isEmpty then "Steps" else "Exposures"
+
         def segmentSummary(pattern: ImagingPattern, segment: Segment): String =
           val count: String     = segment.count.fold("all")(n => s"× $n")
           val generator: String =
@@ -83,8 +86,10 @@ object ImagingPatternEditor
               .shortName
           val guiding: String   =
             segment.guiding.fold("guiding per offset")(Display[StepGuideState].shortName)
+          val exposures: String =
+            segment.exposuresPerOffset.foldMap(n => s" · $n ${perOffset.toLowerCase} per offset")
           s"${Display[OffsetPurpose].shortName(segment.purpose)} $count · $generator " +
-            s"(#${segment.generatorIdx}) · $guiding"
+            s"(#${segment.generatorIdx}) · $guiding$exposures"
 
         def rowsEditor(rowsView: View[SegmentRows.Rows]): VdomNode =
           val rows: SegmentRows.Rows = rowsView.get
@@ -179,6 +184,16 @@ object ImagingPatternEditor
                     disabled = props.readonly
                   )
               ),
+              <.div(^.title := s"$perOffset at each offset of this segment")(
+                FormInputTextView(
+                  id = id(i, "exposures"),
+                  value = rowView.zoom(SegmentRow.exposuresPerOffset),
+                  codec = inputCodecs.ExposureCount,
+                  placeholder =
+                    props.exposuresPerOffset.filter(_ => r.isObject).fold("1")(_.get.toString),
+                  disabled = props.readonly
+                )
+              ),
               <.div(
                 if r.isExplicit then <.span(^.title := "Guiding is set on each offset", "—")
                 else
@@ -252,6 +267,10 @@ object ImagingPatternEditor
               <.span("Purpose"),
               <.span("Positions from"),
               <.span("Count"),
+              <.span(
+                ^.title := s"$perOffset per offset",
+                if props.exposuresPerOffset.isEmpty then "Steps" else "Exp."
+              ),
               <.span("Guide"),
               <.span()
             ),
@@ -302,13 +321,15 @@ object ImagingPatternEditor
                 )
               )
             )(rowsEditor),
-          props.exposuresPerOffset.map[VdomNode]:
-            ImagingPatternEditor.exposuresPerOffsetInput(
-              "exposures-per-offset".refined,
-              _,
-              props.readonly
-            )
-          ,
+          props.exposuresPerOffset.map[VdomNode]: epo =>
+            <.div(ExploreStyles.OffsetPatternExposures)(
+              ImagingPatternEditor.exposuresPerOffsetInput(
+                "exposures-per-offset".refined,
+                epo,
+                props.readonly,
+                "Exposures per Offset (object default)"
+              )
+            ),
           <.div(ExploreStyles.ImagingPreImagingOffsetsLabel |+| ExploreStyles.OffsetRoundUp)(
             CheckboxView(
               id = "round-up".refined,
@@ -322,12 +343,13 @@ object ImagingPatternEditor
   def exposuresPerOffsetInput(
     id:                 NonEmptyString,
     exposuresPerOffset: View[PosInt],
-    readonly:           Boolean
+    readonly:           Boolean,
+    label:              String = "Exposures per Offset"
   ): VdomElement =
     FormInputTextView(
       id = id,
       label = React.Fragment(
-        "Exposures per Offset",
+        label,
         HelpIcon("configuration/imaging/exposures-per-offset.md".refined)
       ),
       value = exposuresPerOffset,

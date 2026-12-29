@@ -89,7 +89,8 @@ trait ImagingVariantDecoders:
       purpose   <- c.downField("purpose").as[OffsetPurpose]
       count     <- c.downField("count").as[Option[PosInt]]
       guiding   <- c.downField("guiding").as[Option[StepGuideState]]
-    yield Segment(generator.value, purpose, guiding, count)
+      exposures <- c.downField("exposuresPerOffset").as[Option[PosInt]]
+    yield Segment(generator.value, purpose, guiding, count, exposures)
 
   given Decoder[ImagingPattern] = Decoder.instance: c =>
     for

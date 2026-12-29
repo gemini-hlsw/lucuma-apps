@@ -518,6 +518,7 @@ object ObservingModeByTypeSubquery extends GraphQLSubquery.Typed[ObservationDB, 
                 purpose
                 count
                 guiding
+                exposuresPerOffset
               }
             }
             roundUp

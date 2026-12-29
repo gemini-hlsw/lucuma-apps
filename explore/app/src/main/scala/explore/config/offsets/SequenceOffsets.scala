@@ -35,6 +35,9 @@ object SequenceOffsets:
   /** The most positions the ODB allows in a sequence. */
   val MaxPositions: Int = 10000
 
+  /** The most exposures the ODB allows in a sequence. */
+  val MaxExposures: Int = 100000
+
   private def patternGenerator(g: Option[TelescopeConfigGenerator]): PatternGenerator =
     g match
       case None                                                            => PatternGenerator.NoOffsets
@@ -47,14 +50,19 @@ object SequenceOffsets:
   private def positionBound(in: Expansion.Input[?]): BigInt =
     def counts(ss: List[Segment]): BigInt = ss.foldMap(_.count.foldMap(n => BigInt(n.value)))
 
+    def e(s: Segment): Int = s.exposuresPerOffset.getOrElse(in.exposuresPerOffset).value
+
     val stops: BigInt     = in.filters.foldMap: (_, n) =>
-      val objects = BigInt((n.value - 1) / in.exposuresPerOffset.value + 1)
       in.pattern match
-        case Pattern.Repeating(_, segments)          =>
-          val perCycle = counts(segments.filter(_.isObject)).max(1)
-          ((objects - 1) / perCycle + 1) * counts(segments.toList)
-        case Pattern.SinglePass(_, before, _, after) =>
-          val sky = counts(before ++ after)
+        case Pattern.Repeating(_, segments)            =>
+          val perCycle = segments
+            .filter(_.isObject)
+            .foldMap(s => s.count.foldMap(c => BigInt(c.value)) * e(s))
+            .max(1)
+          ((BigInt(n.value) - 1) / perCycle + 1) * counts(segments.toList)
+        case Pattern.SinglePass(_, before, all, after) =>
+          val objects = BigInt((n.value - 1) / e(all) + 1)
+          val sky     = counts(before ++ after)
           in.order match
             case Expansion.FilterOrder.Grouped     => objects + sky
             case Expansion.FilterOrder.Interleaved => objects * (sky + 1)
@@ -74,8 +82,14 @@ object SequenceOffsets:
     epo:     PosInt,
     roundUp: Boolean
   ): Option[SequenceOffsets] =
-    val in = Expansion.Input(pattern, order, filters, epo, roundUp)
-    Option.when(positionBound(in) <= MaxPositions):
+    val in        = Expansion.Input(pattern, order, filters, epo, roundUp)
+    // shortcut: no exposure bound as in the ODB, only what keeps core's Int sums from overflowing
+    val most: Int =
+      pattern.segments.toList
+        .flatMap(_.exposuresPerOffset)
+        .map(_.value)
+        .foldLeft(epo.value)(_ max _)
+    Option.when(positionBound(in) <= MaxPositions && most <= MaxExposures):
       fromTelescopeConfigs(Expansion.expand(in).map(_.telescopeConfig))
 
   // An offset no generator gives. It stands in for the other object segments, which must stay in

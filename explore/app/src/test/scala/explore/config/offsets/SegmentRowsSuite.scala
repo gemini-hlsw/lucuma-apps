@@ -42,6 +42,16 @@ class SegmentRowsSuite extends munit.FunSuite:
     assertEquals(back, bracket)
     assertEquals(ImagingPattern.skyBracket.getOption(back).isDefined, true)
 
+  test("a segment's exposures per offset survives the rows"):
+    val rs =
+      rowsOf(bracket).map(r => r.copy(exposuresPerOffset = PosInt1.some.filter(_ => !r.isAll)))
+    val p  = SegmentRows.rows.replace(rs)(bracket)
+    assertEquals(p.segments.map(_.exposuresPerOffset).toList,
+                 List(PosInt1.some, none, PosInt1.some)
+    )
+    assertEquals(rowsOf(p), rs)
+    assertEquals(ImagingPattern.skyBracket.getOption(p), none)
+
   private def positionGuiding(r: SegmentRow): List[StepGuideState] =
     r.generator
       .flatMap(TelescopeConfigGenerator.enumerated.getOption)
@@ -106,8 +116,8 @@ class SegmentRowsSuite extends munit.FunSuite:
 
   test("an object row without offsets gets some when it becomes sky"):
     val two  = NonEmptyList.of(
-      SegmentRow(none, OffsetPurpose.Object, PosInt1.some, StepGuideState.Enabled.some),
-      SegmentRow(grid, OffsetPurpose.Object, PosInt1.some, StepGuideState.Enabled.some)
+      SegmentRow(none, OffsetPurpose.Object, PosInt1.some, StepGuideState.Enabled.some, none),
+      SegmentRow(grid, OffsetPurpose.Object, PosInt1.some, StepGuideState.Enabled.some, none)
     )
     val head = SegmentRows.setPurpose(0, OffsetPurpose.Sky)(two).head
     assert(head.generator.isDefined)

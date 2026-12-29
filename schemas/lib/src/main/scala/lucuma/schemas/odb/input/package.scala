@@ -801,7 +801,8 @@ extension (p: ImagingPattern)
           generator = NonNegInt.unsafeFrom(s.generatorIdx),
           purpose = s.purpose,
           count = s.count.orUnassign,
-          guiding = s.guiding.orUnassign
+          guiding = s.guiding.orUnassign,
+          exposuresPerOffset = s.exposuresPerOffset.orUnassign
         )
     )
 

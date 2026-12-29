@@ -34,7 +34,8 @@ trait ArbImagingVariant:
       purpose   <- arbitrary[OffsetPurpose]
       count     <- arbitrary[Option[PosInt]]
       guiding   <- arbitrary[Option[StepGuideState]]
-    yield Segment(generator.value, purpose, guiding, count)
+      exposures <- arbitrary[Option[PosInt]]
+    yield Segment(generator.value, purpose, guiding, count, exposures)
 
   /** A sky generator only when there are sky positions, as the editor keeps it. */
   given Arbitrary[ImagingPattern.SkyBracket] = Arbitrary:
@@ -86,8 +87,8 @@ trait ArbImagingVariant:
       Gen.oneOf(genGrouped, genInterleaved, genPreImaging)
 
   given Cogen[Segment] =
-    Cogen[(Int, OffsetPurpose, Option[PosInt], Option[StepGuideState])]
-      .contramap(s => (s.generatorIdx, s.purpose, s.count, s.guiding))
+    Cogen[(Int, OffsetPurpose, Option[PosInt], Option[StepGuideState], Option[PosInt])]
+      .contramap(s => (s.generatorIdx, s.purpose, s.count, s.guiding, s.exposuresPerOffset))
 
   given Cogen[ImagingPattern] =
     Cogen[(List[Option[TelescopeConfigGenerator]], NonEmptyList[Segment])]

@@ -21,10 +21,11 @@ import monocle.Optional
 
 /** An offset segment together with the generator it draws from. See ADR-0014. */
 case class SegmentRow(
-  generator: Option[TelescopeConfigGenerator],
-  purpose:   OffsetPurpose,
-  count:     Option[PosInt],
-  guiding:   Option[StepGuideState]
+  generator:          Option[TelescopeConfigGenerator],
+  purpose:            OffsetPurpose,
+  count:              Option[PosInt],
+  guiding:            Option[StepGuideState],
+  exposuresPerOffset: Option[PosInt]
 ) derives Eq:
   def isObject: Boolean   = purpose === OffsetPurpose.Object
   def isAll: Boolean      = count.isEmpty
@@ -37,6 +38,8 @@ object SegmentRow:
   val generator: Lens[SegmentRow, Option[TelescopeConfigGenerator]] = Focus[SegmentRow](_.generator)
   val count: Lens[SegmentRow, Option[PosInt]]                       = Focus[SegmentRow](_.count)
   val guiding: Lens[SegmentRow, Option[StepGuideState]]             = Focus[SegmentRow](_.guiding)
+  val exposuresPerOffset: Lens[SegmentRow, Option[PosInt]]          =
+    Focus[SegmentRow](_.exposuresPerOffset)
 
   /** The count of a row that may not be an all segment. */
   val fixedCount: Lens[SegmentRow, PosInt] =
@@ -53,7 +56,8 @@ object SegmentRow:
       TelescopeConfigGeneratorType.FixedGrid.init,
       OffsetPurpose.Sky,
       PosInt.MinValue.some,
-      StepGuideState.Disabled.some
+      StepGuideState.Disabled.some,
+      none
     )
 
 /** Edits of the rows that keep the pattern one the ODB accepts. */
@@ -68,14 +72,22 @@ object SegmentRows:
     Optional[ImagingPattern, Rows](p =>
       val idxs: List[Int] = p.segments.toList.map(_.generatorIdx)
       Option.when(idxs.distinct.length === idxs.length && idxs.forall(p.generators.isDefinedAt)):
-        p.segments.map(s => SegmentRow(p.generators(s.generatorIdx), s.purpose, s.count, s.guiding))
+        p.segments.map: s =>
+          SegmentRow(
+            p.generators(s.generatorIdx),
+            s.purpose,
+            s.count,
+            s.guiding,
+            s.exposuresPerOffset
+          )
     )(rs =>
       _ =>
         val (all, counted)   = rs.toList.zipWithIndex.partition((r, _) => r.isAll)
         val order: List[Int] = (all ++ counted).map((_, i) => i)
         ImagingPattern(
           order.map(rs.toList(_).generator),
-          rs.zipWithIndex.map((r, i) => Segment(order.indexOf(i), r.purpose, r.guiding, r.count))
+          rs.zipWithIndex.map: (r, i) =>
+            Segment(order.indexOf(i), r.purpose, r.guiding, r.count, r.exposuresPerOffset)
         )
     )
 
