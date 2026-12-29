@@ -102,6 +102,16 @@ class SequenceOffsetsSuite extends munit.FunSuite:
     assertEquals((segments(0).science ++ segments(2).science).toSet, whole.science.toSet)
     assertEquals(segments(1).sky, whole.sky)
 
+  test("a segment with more exposures per offset than the ODB allows is not expanded"):
+    val huge    = segment(0, OffsetPurpose.Object, 2)
+      .copy(exposuresPerOffset = PosInt.unsafeFrom(1073741824).some)
+    val variant = ImagingVariant.Interleaved(
+      ImagingPattern(List(none), NonEmptyList.one(huge)),
+      roundUp = true,
+      exposuresPerOffset = 1.refined
+    )
+    assertEquals(SequenceOffsets.fromVariant(variant, NonEmptyList.of(none)), none)
+
   test("segments that share a generator are not told apart"):
     val away    = TelescopeConfigGenerator.Enumerated(NonEmptyList.of(sky(60, 0), sky(70, 0))).some
     val variant = ImagingVariant.Interleaved(

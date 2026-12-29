@@ -73,6 +73,9 @@ object ImagingPatternEditor
           case StepGuideState.Enabled  => "Guided"
           case StepGuideState.Disabled => "Not guided"
 
+        // A mode without exposures per offset takes one step at each offset.
+        val perOffset: String = if props.exposuresPerOffset.isEmpty then "Steps" else "Exposures"
+
         def segmentSummary(pattern: ImagingPattern, segment: Segment): String =
           val count: String     = segment.count.fold("all")(n => s"× $n")
           val generator: String =
@@ -84,7 +87,7 @@ object ImagingPatternEditor
           val guiding: String   =
             segment.guiding.fold("guiding per offset")(Display[StepGuideState].shortName)
           val exposures: String =
-            segment.exposuresPerOffset.foldMap(n => s" · $n exposures per offset")
+            segment.exposuresPerOffset.foldMap(n => s" · $n ${perOffset.toLowerCase} per offset")
           s"${Display[OffsetPurpose].shortName(segment.purpose)} $count · $generator " +
             s"(#${segment.generatorIdx}) · $guiding$exposures"
 
@@ -181,7 +184,7 @@ object ImagingPatternEditor
                     disabled = props.readonly
                   )
               ),
-              <.div(^.title := "Exposures at each offset of this segment")(
+              <.div(^.title := s"$perOffset at each offset of this segment")(
                 FormInputTextView(
                   id = id(i, "exposures"),
                   value = rowView.zoom(SegmentRow.exposuresPerOffset),
@@ -264,7 +267,10 @@ object ImagingPatternEditor
               <.span("Purpose"),
               <.span("Positions from"),
               <.span("Count"),
-              <.span(^.title := "Exposures per offset", "Exp."),
+              <.span(
+                ^.title := s"$perOffset per offset",
+                if props.exposuresPerOffset.isEmpty then "Steps" else "Exp."
+              ),
               <.span("Guide"),
               <.span()
             ),
