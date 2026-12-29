@@ -6,6 +6,7 @@ package navigate.epics
 import cats.effect.IO
 import cats.effect.kernel.Resource
 import cats.effect.std.Dispatcher
+import cats.syntax.all.*
 import munit.CatsEffectSuite
 
 import java.util.concurrent.TimeUnit
@@ -118,6 +119,23 @@ class EpicsServiceSpec extends CatsEffectSuite {
         .timeout(FiniteDuration(5, TimeUnit.SECONDS)),
       List.range(0, 5)
     )
+  }
+
+  epicsServer.test("Stream keeps the order of a burst of values") { srv =>
+    val count = 1000
+    (
+      for {
+        dsp <- Dispatcher.sequential[IO]
+        ch  <- srv.getChannel[Int]("test:intVal")
+        _   <- Resource.eval(ch.connect)
+        s   <- ch.valueStream(using dsp)
+      } yield (ch, s)
+    ).use { (ch, s) =>
+      List.range(1, count + 1).traverse_(ch.put) *>
+        s.takeThrough(_ =!= count).compile.toList
+    }.timeout(FiniteDuration(10, TimeUnit.SECONDS))
+      // Values may be skipped but never go backwards
+      .map(l => assertEquals(l, l.sorted.distinct))
   }
 
   epicsServer.test("Write to Int channel") { srv =>
