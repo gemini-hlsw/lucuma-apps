@@ -5,8 +5,13 @@ package explore.config.offsets
 
 import cats.data.NonEmptyList
 import cats.syntax.all.*
+import eu.timepit.refined.types.numeric.PosInt
+import lucuma.core.enums.FixedGridShape
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.StepGuideState
+import lucuma.core.geom.OffsetGenerator
+import lucuma.core.math.Offset
+import lucuma.core.math.syntax.int.*
 import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.model.sequence.imaging.Segment
 import lucuma.refined.*
@@ -132,6 +137,101 @@ class SegmentRowsSuite extends munit.FunSuite:
     assertEquals(
       copies.head.generator,
       TelescopeConfigGeneratorType.Random.init.map(_.seeded(7L))
+    )
+
+  private def offset(p: Int, q: Int): Offset =
+    Offset.signedDecimalArcseconds.reverseGet((BigDecimal(p), BigDecimal(q)))
+
+  private def summary(
+    purpose:   OffsetPurpose,
+    count:     Option[PosInt],
+    guiding:   Option[StepGuideState],
+    generator: Option[OffsetGenerator]
+  ): String =
+    SegmentRow(
+      generator.map(TelescopeConfigGenerator.FromOffsetGenerator(_)),
+      purpose,
+      count,
+      guiding,
+      none
+    ).summary("exposures")
+
+  test("a row is summarized in one line"):
+    val guided = StepGuideState.Enabled.some
+    assertEquals(
+      summary(OffsetPurpose.Object, none, guided, none),
+      "Object × all · No Offsets · guided"
+    )
+    assertEquals(
+      summary(
+        OffsetPurpose.Object,
+        PosInt.unsafeFrom(4).some,
+        guided,
+        OffsetGenerator.Uniform(offset(-10, -10), offset(10, 10)).some
+      ),
+      "Object × 4 · Uniform, corners (−10, −10) to (10, 10) · guided"
+    )
+    assertEquals(
+      summary(
+        OffsetPurpose.Object,
+        PosInt.unsafeFrom(5).some,
+        guided,
+        OffsetGenerator.Spiral(20.arcsec, Offset.Zero).some
+      ),
+      "Object × 5 · Spiral, size 20″, center (0, 0) · guided"
+    )
+    assertEquals(
+      summary(
+        OffsetPurpose.Sky,
+        PosInt1.some,
+        StepGuideState.Disabled.some,
+        OffsetGenerator.Random(30.arcsec, offset(120, 0)).some
+      ),
+      "Sky × 1 · Random, size 30″, center (120, 0) · unguided"
+    )
+    assertEquals(
+      summary(
+        OffsetPurpose.Object,
+        PosInt.unsafeFrom(2).some,
+        guided,
+        OffsetGenerator.FixedGrid(FixedGridShape.TwoByTwo, 10.arcsec, 10.arcsec).some
+      ),
+      "Object × 2 · Fixed Grid 2×2, Δp 10″, Δq 10″, center (0, 0) · guided"
+    )
+
+  test("an explicit row lists its first three offsets"):
+    def explicit(offsets: Offset*): SegmentRow =
+      SegmentRow(
+        NonEmptyList
+          .fromList(offsets.toList.map(o => TelescopeConfig.Default.copy(offset = o)))
+          .map(TelescopeConfigGenerator.Enumerated(_)),
+        OffsetPurpose.Object,
+        PosInt.unsafeFrom(2).some,
+        none,
+        none
+      )
+    assertEquals(
+      explicit(offset(0, 0), offset(2, 2), offset(-2, 2), offset(2, -2), offset(-2, -2))
+        .summary("exposures"),
+      "Object × 2 · Explicit, 5 offsets: (0, 0), (2, 2), (−2, 2), … · guiding per offset"
+    )
+    assertEquals(
+      explicit(Offset.signedDecimalArcseconds.reverseGet((BigDecimal("1.5"), BigDecimal("-0.126"))))
+        .summary("exposures"),
+      "Object × 2 · Explicit, 1 offset: (1.5, −0.13) · guiding per offset"
+    )
+
+  test("the summary of a shared generator names it"):
+    assertEquals(
+      SegmentRow(none, OffsetPurpose.Sky, PosInt1.some, none, none).summary("exposures", 1.some),
+      "Sky × 1 · No Offsets (#1) · unguided"
+    )
+
+  test("the summary tells the exposures per offset of a row that sets them"):
+    assertEquals(
+      SegmentRow(none, OffsetPurpose.Sky, PosInt1.some, none, PosInt.unsafeFrom(3).some)
+        .summary("steps"),
+      "Sky × 1 · No Offsets · unguided · 3 steps per offset"
     )
 
   private def PosInt1 = SegmentRow.NewSky.count.get

@@ -6046,7 +6046,7 @@ span.explore-offsets-count {
 .explore-offset-segments {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr) 3em 3em auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.25em;
   align-items: center;
 
@@ -6076,8 +6076,7 @@ span.explore-offsets-count {
   }
 }
 
-// The header and each row are cards that share the columns of the list.
-.explore-offset-segments-header,
+// Each row is a card that shares the columns of the list.
 .explore-offset-segment-row {
   grid-column: 1 / -1;
   display: grid;
@@ -6086,7 +6085,7 @@ span.explore-offsets-count {
   padding: 0 0.3em;
 }
 
-.explore-offset-segments-header,
+.explore-offset-segment-fields > :is(label, span),
 .explore-offset-segments-footer > span,
 .explore-offset-round-up label {
   font-size: smaller;
@@ -6101,6 +6100,23 @@ span.explore-offsets-count {
   &.explore-offset-segment-row-open {
     background: var(--tile-title-background);
   }
+}
+
+.explore-offset-segment-row > .explore-offset-segment-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+// Labels in the first row, the controls of the segment in the second.
+.explore-offset-segment-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 3em 3em auto;
+  gap: 0.25em;
+  align-items: center;
+  margin-bottom: 0.5em;
 }
 
 .explore-offset-segment-settings {

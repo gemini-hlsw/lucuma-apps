@@ -9,9 +9,15 @@ import cats.derived.*
 import cats.syntax.all.*
 import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
+import explore.model.display.given
+import lucuma.core.enums.FixedGridShape
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.StepGuideState
+import lucuma.core.geom.OffsetGenerator
+import lucuma.core.math.Angle
+import lucuma.core.math.Offset
 import lucuma.core.model.sequence.imaging.Segment
+import lucuma.core.util.Display
 import lucuma.refined.*
 import lucuma.schemas.model.ImagingPattern
 import lucuma.schemas.model.TelescopeConfigGenerator
@@ -34,6 +40,23 @@ case class SegmentRow(
 
   def guideState: StepGuideState = guiding.getOrElse(SegmentRow.defaultGuiding(purpose))
 
+  /**
+   * One line that tells the segment apart from the others.
+   *
+   * @param perOffset
+   *   what the mode takes at each offset, as "exposures"
+   * @param generatorIdx
+   *   shown for a pattern where segments share a generator
+   */
+  def summary(perOffset: String, generatorIdx: Option[Int] = None): String =
+    val guide: String =
+      if isExplicit then "guiding per offset"
+      else if guideState === StepGuideState.Enabled then "guided"
+      else "unguided"
+    s"$purpose × ${count.fold("all")(_.toString)} · " +
+      s"${SegmentRow.generatorSummary(generator)}${generatorIdx.foldMap(i => s" (#$i)")} · $guide" +
+      exposuresPerOffset.foldMap(n => s" · $n $perOffset per offset")
+
 object SegmentRow:
   val generator: Lens[SegmentRow, Option[TelescopeConfigGenerator]] = Focus[SegmentRow](_.generator)
   val count: Lens[SegmentRow, Option[PosInt]]                       = Focus[SegmentRow](_.count)
@@ -44,6 +67,41 @@ object SegmentRow:
   /** The count of a row that may not be an all segment. */
   val fixedCount: Lens[SegmentRow, PosInt] =
     Lens[SegmentRow, PosInt](_.count.getOrElse(1.refined))(n => _.copy(count = n.some))
+
+  private val MaxOffsetsShown: Int = 3
+
+  // Two decimals, as the fields of the editor show.
+  private def arcsec(d: BigDecimal): String =
+    d.setScale(2, BigDecimal.RoundingMode.HALF_UP)
+      .bigDecimal
+      .stripTrailingZeros
+      .toPlainString
+      .replace('-', '−')
+
+  private def size(a: Angle): String = s"${arcsec(Angle.signedDecimalArcseconds.get(a))}″"
+
+  private def pair(o: Offset): String =
+    val (p, q) = Offset.signedDecimalArcseconds.get(o)
+    s"(${arcsec(p)}, ${arcsec(q)})"
+
+  private def generatorSummary(generator: Option[TelescopeConfigGenerator]): String =
+    val details: String =
+      generator match
+        case None                                                        => ""
+        case Some(TelescopeConfigGenerator.Enumerated(values))           =>
+          val n: Int = values.length
+          s", $n offset${if n === 1 then "" else "s"}: " +
+            values.toList.take(MaxOffsetsShown).map(c => pair(c.offset)).mkString(", ") +
+            (if n > MaxOffsetsShown then ", …" else "")
+        case Some(TelescopeConfigGenerator.FromOffsetGenerator(g, _, _)) =>
+          g match
+            case OffsetGenerator.Uniform(a, b)                  => s", corners ${pair(a)} to ${pair(b)}"
+            case OffsetGenerator.Spiral(s, center)              => s", size ${size(s)}, center ${pair(center)}"
+            case OffsetGenerator.Random(s, center)              => s", size ${size(s)}, center ${pair(center)}"
+            case OffsetGenerator.FixedGrid(shape, p, q, center) =>
+              s" ${Display[FixedGridShape].shortName(shape)}, Δp ${size(p)}, " +
+                s"Δq ${size(q)}, center ${pair(center)}"
+    TelescopeConfigGeneratorType.fromTelescopeConfigGenerator(generator).shortName + details
 
   def defaultGuiding(purpose: OffsetPurpose): StepGuideState =
     purpose match

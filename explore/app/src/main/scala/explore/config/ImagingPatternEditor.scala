@@ -24,7 +24,6 @@ import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.*
-import lucuma.core.model.sequence.imaging.Segment
 import lucuma.core.util.Display
 import lucuma.react.common.*
 import lucuma.react.fa.FontAwesomeIcon
@@ -76,21 +75,6 @@ object ImagingPatternEditor
         // A mode without exposures per offset takes one step at each offset.
         val perOffset: String = if props.exposuresPerOffset.isEmpty then "Steps" else "Exposures"
 
-        def segmentSummary(pattern: ImagingPattern, segment: Segment): String =
-          val count: String     = segment.count.fold("all")(n => s"× $n")
-          val generator: String =
-            TelescopeConfigGeneratorType
-              .fromTelescopeConfigGenerator(
-                pattern.generators.lift(segment.generatorIdx).flatten
-              )
-              .shortName
-          val guiding: String   =
-            segment.guiding.fold("guiding per offset")(Display[StepGuideState].shortName)
-          val exposures: String =
-            segment.exposuresPerOffset.foldMap(n => s" · $n ${perOffset.toLowerCase} per offset")
-          s"${Display[OffsetPurpose].shortName(segment.purpose)} $count · $generator " +
-            s"(#${segment.generatorIdx}) · $guiding$exposures"
-
         def rowsEditor(rowsView: View[SegmentRows.Rows]): VdomNode =
           val rows: SegmentRows.Rows = rowsView.get
 
@@ -120,7 +104,9 @@ object ImagingPatternEditor
 
           def row(rowView: View[SegmentRow], i: Int): TagMod =
             val r: SegmentRow            = rowView.get
-            val isOpen: Boolean          = open.value.contains(i) && r.generator.isDefined
+            val isOpen: Boolean          = open.value.contains(i)
+            val summary: String          = r.summary(perOffset.toLowerCase)
+            val toggle: Callback         = open.setState(Option.unless(isOpen)(i))
             val purposeLocked: Boolean   = SegmentRows.purposeLocked(rows, i)
             val closeAfter: Callback     = open.setState(none)
             val purposeLockedWhy: String =
@@ -130,21 +116,7 @@ object ImagingPatternEditor
 
             // Each cell is wrapped: a form field placed in the grid itself goes to the form's
             // own column.
-            <.div(
-              ExploreStyles.OffsetSegmentRow |+| ExploreStyles.OffsetSegmentRowOpen.when_(isOpen),
-              testId := "explore-offset-segment-row"
-            )(
-              <.div(
-                Button(
-                  label = s"${i + 1}",
-                  icon = if isOpen then Icons.ChevronDown else Icons.ChevronRight,
-                  tooltip = "Segment settings",
-                  disabled = r.generator.isEmpty,
-                  text = true,
-                  severity = Button.Severity.Secondary,
-                  onClick = open.setState(Option.unless(isOpen)(i))
-                ).mini.compact.withMods(testId := "explore-offset-segment-settings")
-              ),
+            val fields: TagMod  = React.Fragment(
               <.div((^.title := purposeLockedWhy).when(purposeLocked && !props.readonly))(
                 EnumDropdown[OffsetPurpose](
                   id = id(i, "purpose"),
@@ -164,7 +136,7 @@ object ImagingPatternEditor
                     else Set(TelescopeConfigGeneratorType.NoOffsets),
                   disabled = props.readonly,
                   clazz = LucumaPrimeStyles.FormField,
-                  onChange = t => edit(SegmentRows.setType(i, t)) >> open.setState(t.init.as(i))
+                  onChange = t => edit(SegmentRows.setType(i, t))
                 )
               ),
               <.div(
@@ -213,7 +185,9 @@ object ImagingPatternEditor
                         .zoom(SegmentRow.guiding)
                         .set((if b then StepGuideState.Enabled else StepGuideState.Disabled).some)
                   ).mini.compact
-              ),
+              )
+            )
+            val actions: TagMod =
               <.div(
                 props.segmentOffsets.map[VdomNode]:
                   OffsetsButton(none, none, _, (i + 1).some, r.generator.isDefined)
@@ -246,9 +220,43 @@ object ImagingPatternEditor
                   edit(SegmentRows.delete(i)) >> closeAfter,
                   "explore-offset-segment-remove"
                 )
+              )
+
+            <.div(
+              ExploreStyles.OffsetSegmentRow |+| ExploreStyles.OffsetSegmentRowOpen.when_(isOpen),
+              testId := "explore-offset-segment-row"
+            )(
+              <.div(
+                Button(
+                  label = s"${i + 1}",
+                  icon = if isOpen then Icons.ChevronDown else Icons.ChevronRight,
+                  tooltip = "Segment settings",
+                  text = true,
+                  severity = Button.Severity.Secondary,
+                  onClick = toggle
+                ).mini.compact.withMods(testId := "explore-offset-segment-settings")
               ),
+              <.span(
+                ExploreStyles.OffsetSegmentSummary,
+                ^.title := summary,
+                ^.onClick --> toggle,
+                summary
+              ),
+              actions,
               Option.when(isOpen):
                 <.div(ExploreStyles.OffsetSegmentSettings)(
+                  <.div(ExploreStyles.OffsetSegmentFields)(
+                    <.span("Purpose"),
+                    <.span("Positions from"),
+                    <.label(^.htmlFor      := id(i, "count").value, "Count"),
+                    <.label(
+                      ^.htmlFor := id(i, "exposures").value,
+                      ^.title   := s"$perOffset per offset",
+                      if props.exposuresPerOffset.isEmpty then "Steps" else "Exp."
+                    ),
+                    <.span("Guide"),
+                    fields
+                  ),
                   TelescopeConfigGeneratorEditor(
                     id = id(i, "generator"),
                     label = EmptyVdom,
@@ -260,20 +268,7 @@ object ImagingPatternEditor
                   )
                 )
             )
-
           <.div(ExploreStyles.OffsetSegments)(
-            <.div(ExploreStyles.OffsetSegmentsHeader)(
-              <.span(),
-              <.span("Purpose"),
-              <.span("Positions from"),
-              <.span("Count"),
-              <.span(
-                ^.title := s"$perOffset per offset",
-                if props.exposuresPerOffset.isEmpty then "Steps" else "Exp."
-              ),
-              <.span("Guide"),
-              <.span()
-            ),
             rowsView.toNelOfViews.toList.zipWithIndex.map(row).toTagMod,
             <.div(ExploreStyles.OffsetSegmentsFooter)(
               Button(
@@ -313,7 +308,12 @@ object ImagingPatternEditor
                     testId := "explore-imaging-pattern-summary"
               )(
                 props.pattern.get.segments.toList
-                  .map(s => <.div(segmentSummary(props.pattern.get, s)))
+                  .map: s =>
+                    val generator = props.pattern.get.generators.lift(s.generatorIdx).flatten
+                    <.div(
+                      SegmentRow(generator, s.purpose, s.count, s.guiding, s.exposuresPerOffset)
+                        .summary(perOffset.toLowerCase, s.generatorIdx.some)
+                    )
                   .toTagMod,
                 <.div(
                   "Segments of this offset pattern share a generator. " +
