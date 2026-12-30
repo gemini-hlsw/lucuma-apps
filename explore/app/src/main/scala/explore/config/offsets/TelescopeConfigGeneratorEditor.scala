@@ -11,6 +11,7 @@ import explore.model.display.given
 import explore.model.inputCodecs
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
+import lucuma.core.enums.RandomOffsetShape
 import lucuma.core.enums.StepGuideState
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.*
@@ -25,16 +26,19 @@ import monocle.Lens
 /**
  * @param explicitGuiding
  *   the guide state of an offset added to an explicit list
+ * @param defaultRandomShape
+ *   the shape a new random generator starts with
  */
 final case class TelescopeConfigGeneratorEditor(
-  id:              NonEmptyString,
-  label:           VdomNode,
-  value:           View[Option[TelescopeConfigGenerator]],
-  showCenter:      Boolean,
-  readonly:        Boolean,
-  maxExplicit:     Int = Int.MaxValue,
-  typeSelector:    Boolean = true,
-  explicitGuiding: StepGuideState = StepGuideState.Enabled
+  id:                 NonEmptyString,
+  label:              VdomNode,
+  value:              View[Option[TelescopeConfigGenerator]],
+  showCenter:         Boolean,
+  readonly:           Boolean,
+  maxExplicit:        Int = Int.MaxValue,
+  typeSelector:       Boolean = true,
+  explicitGuiding:    StepGuideState = StepGuideState.Enabled,
+  defaultRandomShape: RandomOffsetShape = RandomOffsetShape.Square
 ) extends ReactFnProps(TelescopeConfigGeneratorEditor)
 
 object TelescopeConfigGeneratorEditor
@@ -71,7 +75,7 @@ object TelescopeConfigGeneratorEditor
             id = fieldId("grid-type"),
             label = props.label,
             value = TelescopeConfigGeneratorType.fromTelescopeConfigGenerator(props.value.get),
-            onChange = gt => props.value.set(gt.init),
+            onChange = gt => props.value.set(gt.initWith(props.defaultRandomShape)),
             disabled = props.readonly
           )
         ,
@@ -86,9 +90,18 @@ object TelescopeConfigGeneratorEditor
             ),
           randomOpt.map { random =>
             React.Fragment(
+              FormEnumDropdownView(
+                id = fieldId("random-shape"),
+                label = "Shape:",
+                value = random.zoom(OffsetGenerator.Random.shape),
+                disabled = props.readonly
+              ),
               FormInputTextView(
                 id = fieldId("random-size"),
-                label = "Size:",
+                label = random.get.shape match
+                  case RandomOffsetShape.Square => "Side:"
+                  case RandomOffsetShape.Circle => "Diameter:"
+                ,
                 units = "\"",
                 value = random.zoom(OffsetGenerator.Random.size),
                 codec = inputCodecs.DecimalArcseconds,

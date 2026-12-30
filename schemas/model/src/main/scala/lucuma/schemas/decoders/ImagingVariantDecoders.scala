@@ -13,6 +13,7 @@ import io.circe.refined.given
 import lucuma.core.enums.FixedGridShape
 import lucuma.core.enums.ImagingVariantType
 import lucuma.core.enums.OffsetPurpose
+import lucuma.core.enums.RandomOffsetShape
 import lucuma.core.enums.StepGuideState
 import lucuma.core.enums.TelescopeConfigGeneratorType
 import lucuma.core.enums.WavelengthOrder
@@ -50,8 +51,9 @@ trait ImagingVariantDecoders:
               center <- random.downField("center").as[Offset]
               seed   <- random.downField("seed").as[Option[Long]]
               count  <- random.downField("count").as[Option[PosInt]]
+              shape  <- random.downField("shape").as[RandomOffsetShape]
             yield TelescopeConfigGenerator
-              .FromOffsetGenerator(OffsetGenerator.Random(size, center), seed, count)
+              .FromOffsetGenerator(OffsetGenerator.Random(size, center, shape), seed, count)
               .some
           case TelescopeConfigGeneratorType.Spiral      =>
             val spiral = c.downField("spiral")

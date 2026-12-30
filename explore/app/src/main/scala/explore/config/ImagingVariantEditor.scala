@@ -41,13 +41,16 @@ import scala.scalajs.LinkingInfo
  *   whether pre-imaging is toggled by [[MosPreImagingCheckbox]] instead of the variant dropdown
  * @param presets
  *   shown before the offsets, for the modes with offset presets
+ * @param defaultRandomShape
+ *   the shape a new random offset generator starts with
  */
 final case class ImagingVariantEditor(
   variant:            View[ImagingVariant],
   exposureTimeModes:  NonEmptyList[ExposureTimeMode],
   readonly:           Boolean,
   preImagingCheckbox: Boolean,
-  presets:            VdomNode = EmptyVdom
+  presets:            VdomNode = EmptyVdom,
+  defaultRandomShape: RandomOffsetShape = RandomOffsetShape.Square
 ) extends ReactFnProps(ImagingVariantEditor)
 
 object ImagingVariantEditor
@@ -130,7 +133,8 @@ object ImagingVariantEditor
                 grouped.zoom(ImagingVariant.Grouped.exposuresPerOffset).some,
                 props.readonly,
                 offsetsButton,
-                offsets.value._3.some
+                offsets.value._3.some,
+                props.defaultRandomShape
               )
             ),
           interleavedView.map[VdomNode]: interleaved =>
@@ -142,7 +146,8 @@ object ImagingVariantEditor
                 interleaved.zoom(ImagingVariant.Interleaved.exposuresPerOffset).some,
                 props.readonly,
                 offsetsButton,
-                offsets.value._3.some
+                offsets.value._3.some,
+                props.defaultRandomShape
               )
             ),
           preImagingView.map[VdomNode]: preImaging =>

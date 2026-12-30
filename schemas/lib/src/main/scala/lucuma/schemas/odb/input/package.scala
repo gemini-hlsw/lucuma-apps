@@ -744,7 +744,7 @@ extension (tcg: TelescopeConfigGenerator)
           EnumeratedTelescopeConfigGeneratorInput(values.toList.map(_.toEnumeratedInput)).assign
         )
       case TelescopeConfigGenerator.FromOffsetGenerator(
-            OffsetGenerator.Random(size, center),
+            OffsetGenerator.Random(size, center, shape),
             seed,
             count
           ) =>
@@ -753,7 +753,8 @@ extension (tcg: TelescopeConfigGenerator)
             size.toInput,
             center.toInput.assign,
             seed.orUnassign,
-            count.orUnassign
+            count.orUnassign,
+            shape.assign
           ).assign
         )
       case TelescopeConfigGenerator.FromOffsetGenerator(

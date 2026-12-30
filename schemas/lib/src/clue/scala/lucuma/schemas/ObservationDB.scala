@@ -208,6 +208,7 @@ trait ObservationDB {
     type ProposalStatus                      = enums.ProposalStatus
     type ProposalSummaryGenerationState      = enums.ProposalSummaryGenerationState
     type QuasarSpectrum                      = enums.QuasarSpectrum
+    type RandomOffsetShape                   = enums.RandomOffsetShape
     type SchedulingMode                      = enums.SchedulingMode
     type ScienceBand                         = enums.ScienceBand
     type ScienceMode                         = enums.ScienceMode

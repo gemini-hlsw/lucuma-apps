@@ -57,7 +57,8 @@ final case class ImagingPatternEditor(
   exposuresPerOffset: Option[View[PosInt]],
   readonly:           Boolean,
   labelExtra:         VdomNode = EmptyVdom,
-  segmentOffsets:     Option[Eval[List[Option[SequenceOffsets]]]] = None
+  segmentOffsets:     Option[Eval[List[Option[SequenceOffsets]]]] = None,
+  defaultRandomShape: RandomOffsetShape = RandomOffsetShape.Square
 ) extends ReactFnProps(ImagingPatternEditor)
 
 object ImagingPatternEditor
@@ -136,7 +137,7 @@ object ImagingPatternEditor
                     else Set(TelescopeConfigGeneratorType.NoOffsets),
                   disabled = props.readonly,
                   clazz = LucumaPrimeStyles.FormField,
-                  onChange = t => edit(SegmentRows.setType(i, t))
+                  onChange = t => edit(SegmentRows.setType(i, t, props.defaultRandomShape))
                 )
               ),
               <.div(
@@ -264,7 +265,8 @@ object ImagingPatternEditor
                     showCenter = true,
                     readonly = props.readonly,
                     typeSelector = false,
-                    explicitGuiding = SegmentRow.defaultGuiding(r.purpose)
+                    explicitGuiding = SegmentRow.defaultGuiding(r.purpose),
+                    defaultRandomShape = props.defaultRandomShape
                   )
                 )
             )

@@ -6,6 +6,7 @@ package explore.config.offsets
 import cats.data.NonEmptyList
 import cats.syntax.option.*
 import lucuma.core.enums.FixedGridShape
+import lucuma.core.enums.RandomOffsetShape
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.*
 import lucuma.core.math.syntax.int.*
@@ -13,12 +14,17 @@ import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.util.Display
 import lucuma.core.util.Enumerated
 import lucuma.schemas.model.TelescopeConfigGenerator
+import monocle.Optional
 
 enum TelescopeConfigGeneratorType(
   val tag:       String,
   val shortName: String,
   val init:      Option[TelescopeConfigGenerator]
 ) derives Enumerated:
+  /** `init`, with a random generator filling `shape`. */
+  def initWith(shape: RandomOffsetShape): Option[TelescopeConfigGenerator] =
+    init.map(TelescopeConfigGeneratorType.randomShape.replace(shape))
+
   case NoOffsets extends TelescopeConfigGeneratorType("none", "No Offsets", none)
   case Explicit
       extends TelescopeConfigGeneratorType(
@@ -64,6 +70,12 @@ enum TelescopeConfigGeneratorType(
       )
 
 object TelescopeConfigGeneratorType:
+  val randomShape: Optional[TelescopeConfigGenerator, RandomOffsetShape] =
+    TelescopeConfigGenerator.fromOffsetGenerator
+      .andThen(TelescopeConfigGenerator.FromOffsetGenerator.offsetGenerator)
+      .andThen(OffsetGenerator.random)
+      .andThen(OffsetGenerator.Random.shape)
+
   def fromTelescopeConfigGenerator(
     og: Option[TelescopeConfigGenerator]
   ): TelescopeConfigGeneratorType =
