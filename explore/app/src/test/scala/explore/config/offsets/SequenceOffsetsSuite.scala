@@ -8,7 +8,6 @@ import cats.syntax.all.*
 import eu.timepit.refined.numeric.Positive
 import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
-import lucuma.core.enums.FixedGridShape
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.StepGuideState
 import lucuma.core.geom.OffsetGenerator
@@ -91,7 +90,7 @@ class SequenceOffsetsSuite extends munit.FunSuite:
     val grid      =
       TelescopeConfigGenerator
         .FromOffsetGenerator:
-          OffsetGenerator.FixedGrid(FixedGridShape.TwoByTwo, 10.arcsec, 10.arcsec)
+          OffsetGenerator.FixedGrid(2.refined, 2.refined, 10.arcsec, 10.arcsec)
         .some
     val away      = TelescopeConfigGenerator.Enumerated(NonEmptyList.of(sky(60, 0))).some
     // Two object segments, the first without offsets, and a sky segment between them.

@@ -4,6 +4,7 @@
 package explore.config.offsets
 
 import cats.data.NonEmptyList
+import cats.syntax.eq.*
 import crystal.react.*
 import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
@@ -20,6 +21,7 @@ import lucuma.core.math.*
 import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.model.sequence.TelescopeConfigSpec
 import lucuma.react.common.*
+import lucuma.react.primereact.Checkbox
 import lucuma.schemas.model.TelescopeConfigGenerator
 import lucuma.ui.primereact.*
 import lucuma.ui.primereact.given
@@ -189,10 +191,18 @@ object TelescopeConfigGeneratorEditor
           },
           fixedGridOpt.map { grid =>
             React.Fragment(
-              FormEnumDropdownView(
-                id = fieldId("fixed-grid-shape"),
-                label = "Shape:",
-                value = grid.zoom(OffsetGenerator.FixedGrid.shape),
+              FormInputTextView(
+                id = fieldId("fixed-grid-rows"),
+                label = "Rows:",
+                value = grid.zoom(OffsetGenerator.FixedGrid.rows),
+                codec = inputCodecs.FixedGridSize,
+                disabled = props.readonly
+              ),
+              FormInputTextView(
+                id = fieldId("fixed-grid-columns"),
+                label = "Columns:",
+                value = grid.zoom(OffsetGenerator.FixedGrid.columns),
+                codec = inputCodecs.FixedGridSize,
                 disabled = props.readonly
               ),
               FormInputTextView(
@@ -209,6 +219,22 @@ object TelescopeConfigGeneratorEditor
                 units = "\"",
                 value = grid.zoom(OffsetGenerator.FixedGrid.stepQ),
                 codec = inputCodecs.PositiveArcseconds,
+                disabled = props.readonly
+              ),
+              <.label(^.htmlFor := fieldId("fixed-grid-add-center").value, "Add center:"),
+              // With odd rows and columns the center is already a grid position.
+              Checkbox(
+                id = fieldId("fixed-grid-add-center-box").value,
+                inputId = fieldId("fixed-grid-add-center").value,
+                checked = grid.get.addCenter,
+                onChange = grid.zoom(OffsetGenerator.FixedGrid.addCenter).set,
+                disabled = props.readonly ||
+                  (grid.get.rows.value % 2 === 1 && grid.get.columns.value % 2 === 1)
+              ),
+              FormEnumDropdownView(
+                id = fieldId("fixed-grid-order"),
+                label = "Order:",
+                value = grid.zoom(OffsetGenerator.FixedGrid.order),
                 disabled = props.readonly
               ),
               if props.showCenter then

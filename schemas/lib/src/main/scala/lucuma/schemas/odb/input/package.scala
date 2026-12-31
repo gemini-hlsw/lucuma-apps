@@ -10,6 +10,7 @@ import clue.data.Input
 import clue.data.syntax.*
 import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosBigDecimal
+import eu.timepit.refined.types.numeric.PosInt
 import eu.timepit.refined.types.string.NonEmptyString
 import lucuma.core.enums.ArcType
 import lucuma.core.enums.Band
@@ -783,16 +784,19 @@ extension (tcg: TelescopeConfigGenerator)
           ).assign
         )
       case TelescopeConfigGenerator.FromOffsetGenerator(
-            OffsetGenerator.FixedGrid(shape, stepP, stepQ, center),
+            OffsetGenerator.FixedGrid(rows, columns, stepP, stepQ, center, addCenter, order),
             _,
             _
           ) =>
         TelescopeConfigGeneratorInput(fixedGrid =
           FixedGridTelescopeConfigGeneratorInput(
-            shape,
-            stepP.toInput,
-            stepQ.toInput,
-            center.toInput.assign
+            rows = PosInt.unsafeFrom(rows.value),
+            columns = PosInt.unsafeFrom(columns.value),
+            stepP = stepP.toInput,
+            stepQ = stepQ.toInput,
+            center = center.toInput.assign,
+            addCenter = addCenter.assign,
+            order = order.assign
           ).assign
         )
       case _                                           =>

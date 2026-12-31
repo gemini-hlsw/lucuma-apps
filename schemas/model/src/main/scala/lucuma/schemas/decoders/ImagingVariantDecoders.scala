@@ -10,7 +10,7 @@ import eu.timepit.refined.types.numeric.PosInt
 import io.circe.ACursor
 import io.circe.Decoder
 import io.circe.refined.given
-import lucuma.core.enums.FixedGridShape
+import lucuma.core.enums.FixedGridOrder
 import lucuma.core.enums.ImagingVariantType
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.RandomOffsetShape
@@ -77,13 +77,16 @@ trait ImagingVariantDecoders:
           case TelescopeConfigGeneratorType.FixedGrid   =>
             val fixedGrid: ACursor = c.downField("fixedGrid")
             for
-              shape  <- fixedGrid.downField("shape").as[FixedGridShape]
-              stepP  <- fixedGrid.downField("stepP").as[Angle]
-              stepQ  <- fixedGrid.downField("stepQ").as[Angle]
-              center <- fixedGrid.downField("center").as[Offset]
+              rows      <- fixedGrid.downField("rows").as[OffsetGenerator.FixedGrid.Size]
+              columns   <- fixedGrid.downField("columns").as[OffsetGenerator.FixedGrid.Size]
+              stepP     <- fixedGrid.downField("stepP").as[Angle]
+              stepQ     <- fixedGrid.downField("stepQ").as[Angle]
+              center    <- fixedGrid.downField("center").as[Offset]
+              addCenter <- fixedGrid.downField("addCenter").as[Boolean]
+              order     <- fixedGrid.downField("order").as[FixedGridOrder]
             yield TelescopeConfigGenerator
               .FromOffsetGenerator(
-                OffsetGenerator.FixedGrid(shape, stepP, stepQ, center)
+                OffsetGenerator.FixedGrid(rows, columns, stepP, stepQ, center, addCenter, order)
               )
               .some
 

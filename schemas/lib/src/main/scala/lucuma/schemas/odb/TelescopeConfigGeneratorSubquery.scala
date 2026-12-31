@@ -42,10 +42,13 @@ object TelescopeConfigGeneratorSubquery
         count
       }
       fixedGrid {
-        shape
+        rows
+        columns
         stepP $AngleSubquery
         stepQ $AngleSubquery
         center $OffsetSubquery
+        addCenter
+        order
       }
     }
   """

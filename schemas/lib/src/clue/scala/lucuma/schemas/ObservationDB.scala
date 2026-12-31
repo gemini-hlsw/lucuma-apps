@@ -117,7 +117,7 @@ trait ObservationDB {
     type EphemerisKeyType                    = enums.EphemerisKeyType
     type FieldLens                           = enums.FieldLens
     type FilterType                          = enums.FilterType
-    type FixedGridShape                      = enums.FixedGridShape
+    type FixedGridOrder                      = enums.FixedGridOrder
     type Flamingos2AcquisitionType           = enums.Flamingos2AcquisitionType
     type Flamingos2CustomSlitWidth           = enums.Flamingos2CustomSlitWidth
     type Flamingos2Decker                    = enums.Flamingos2Decker

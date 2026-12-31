@@ -10,7 +10,7 @@ import cats.syntax.all.*
 import eu.timepit.refined.cats.given
 import eu.timepit.refined.types.numeric.PosInt
 import explore.model.display.given
-import lucuma.core.enums.FixedGridShape
+import lucuma.core.enums.FixedGridOrder
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.RandomOffsetShape
 import lucuma.core.enums.StepGuideState
@@ -96,13 +96,16 @@ object SegmentRow:
             (if n > MaxOffsetsShown then ", …" else "")
         case Some(TelescopeConfigGenerator.FromOffsetGenerator(g, _, _)) =>
           g match
-            case OffsetGenerator.Uniform(a, b)                  => s", corners ${pair(a)} to ${pair(b)}"
-            case OffsetGenerator.Spiral(s, center)              => s", size ${size(s)}, center ${pair(center)}"
-            case OffsetGenerator.Random(s, center, _)           =>
+            case OffsetGenerator.Uniform(a, b)                                            => s", corners ${pair(a)} to ${pair(b)}"
+            case OffsetGenerator.Spiral(s, center)                                        => s", size ${size(s)}, center ${pair(center)}"
+            case OffsetGenerator.Random(s, center, _)                                     =>
               s", size ${size(s)}, center ${pair(center)}"
-            case OffsetGenerator.FixedGrid(shape, p, q, center) =>
-              s" ${Display[FixedGridShape].shortName(shape)}, Δp ${size(p)}, " +
-                s"Δq ${size(q)}, center ${pair(center)}"
+            case OffsetGenerator.FixedGrid(rows, columns, p, q, center, addCenter, order) =>
+              s" ${rows.value}×${columns.value}" +
+                (if addCenter then " + center" else "") +
+                (if order === FixedGridOrder.Rings then ""
+                 else s", ${Display[FixedGridOrder].shortName(order).toLowerCase}") +
+                s", Δp ${size(p)}, Δq ${size(q)}, center ${pair(center)}"
     TelescopeConfigGeneratorType.fromTelescopeConfigGenerator(generator).shortName + details
 
   def defaultGuiding(purpose: OffsetPurpose): StepGuideState =
