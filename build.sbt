@@ -42,6 +42,12 @@ ThisBuild / resolvers += "Gemini Repository".at(
   "https://github.com/gemini-hlsw/maven-repo/raw/master/releases"
 )
 
+// GitHub Packages needs a token even for public packages
+ThisBuild / resolvers += "GitHub Packages".at("https://maven.pkg.github.com/gemini-hlsw/_")
+ThisBuild / credentials ++= sys.env
+  .get("GITHUB_TOKEN")
+  .map(Credentials("GitHub Package Registry", "maven.pkg.github.com", "_", _))
+
 ThisBuild / evictionErrorLevel := Level.Info
 
 ThisBuild / githubWorkflowArtifactUpload := false // Necessary when disabling coverage.
