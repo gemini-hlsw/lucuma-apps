@@ -12,6 +12,7 @@ import eu.timepit.refined.types.numeric.PosInt
 import explore.model.display.given
 import lucuma.core.enums.FixedGridShape
 import lucuma.core.enums.OffsetPurpose
+import lucuma.core.enums.RandomOffsetShape
 import lucuma.core.enums.StepGuideState
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.Angle
@@ -97,7 +98,8 @@ object SegmentRow:
           g match
             case OffsetGenerator.Uniform(a, b)                  => s", corners ${pair(a)} to ${pair(b)}"
             case OffsetGenerator.Spiral(s, center)              => s", size ${size(s)}, center ${pair(center)}"
-            case OffsetGenerator.Random(s, center)              => s", size ${size(s)}, center ${pair(center)}"
+            case OffsetGenerator.Random(s, center, _)           =>
+              s", size ${size(s)}, center ${pair(center)}"
             case OffsetGenerator.FixedGrid(shape, p, q, center) =>
               s" ${Display[FixedGridShape].shortName(shape)}, Δp ${size(p)}, " +
                 s"Δq ${size(q)}, center ${pair(center)}"
@@ -190,11 +192,17 @@ object SegmentRows:
    * An explicit list has a guide state in each position instead of one for the segment, and starts
    * with the one the segment had.
    */
-  def setType(i: Int, tpe: TelescopeConfigGeneratorType)(rs: Rows): Rows =
+  def setType(
+    i:           Int,
+    tpe:         TelescopeConfigGeneratorType,
+    randomShape: RandomOffsetShape = RandomOffsetShape.Square
+  )(rs: Rows): Rows =
     modAt(rs, i): r =>
       val generator: Option[TelescopeConfigGenerator] =
-        tpe.init.map:
-          explicitValues.modify(_.map(_.copy(guiding = r.guideState)))
+        tpe
+          .initWith(randomShape)
+          .map:
+            explicitValues.modify(_.map(_.copy(guiding = r.guideState)))
       val updated: SegmentRow                         = r.copy(generator = generator)
       updated.copy(guiding = Option.unless(updated.isExplicit)(r.guideState))
 

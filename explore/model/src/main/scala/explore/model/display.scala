@@ -312,6 +312,10 @@ trait DisplayImplicits:
     case FixedGridShape.TwoByTwoCenter => "2×2 + center"
     case FixedGridShape.ThreeByThree   => "3×3"
 
+  given Display[RandomOffsetShape] = Display.byShortName:
+    case RandomOffsetShape.Square => "Square"
+    case RandomOffsetShape.Circle => "Circle"
+
   given Display[ScienceBand] = Display.byShortName:
     case ScienceBand.Band1 => "Band-1"
     case ScienceBand.Band2 => "Band-2"

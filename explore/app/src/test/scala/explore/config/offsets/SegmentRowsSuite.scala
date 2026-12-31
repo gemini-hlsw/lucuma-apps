@@ -8,6 +8,7 @@ import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
 import lucuma.core.enums.FixedGridShape
 import lucuma.core.enums.OffsetPurpose
+import lucuma.core.enums.RandomOffsetShape
 import lucuma.core.enums.StepGuideState
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.Offset
@@ -232,6 +233,26 @@ class SegmentRowsSuite extends munit.FunSuite:
       SegmentRow(none, OffsetPurpose.Sky, PosInt1.some, none, PosInt.unsafeFrom(3).some)
         .summary("steps"),
       "Sky × 1 · No Offsets · unguided · 3 steps per offset"
+    )
+
+  test("a new random row takes the given shape, other types ignore it"):
+    def shapeOf(
+      tpe: TelescopeConfigGeneratorType,
+      rs:  SegmentRows.Rows
+    ): Option[RandomOffsetShape] =
+      SegmentRows
+        .setType(0, tpe, RandomOffsetShape.Circle)(rs)
+        .head
+        .generator
+        .flatMap(TelescopeConfigGeneratorType.randomShape.getOption)
+    assertEquals(
+      shapeOf(TelescopeConfigGeneratorType.Random, rowsOf(bracket)),
+      RandomOffsetShape.Circle.some
+    )
+    assertEquals(shapeOf(TelescopeConfigGeneratorType.Spiral, rowsOf(bracket)), none)
+    assertEquals(
+      TelescopeConfigGeneratorType.Spiral.initWith(RandomOffsetShape.Circle),
+      TelescopeConfigGeneratorType.Spiral.init
     )
 
   private def PosInt1 = SegmentRow.NewSky.count.get

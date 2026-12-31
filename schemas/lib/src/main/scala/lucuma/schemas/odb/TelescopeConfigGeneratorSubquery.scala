@@ -28,6 +28,7 @@ object TelescopeConfigGeneratorSubquery
         center $OffsetSubquery
         seed
         count
+        shape
       }
       spiral {
         size $AngleSubquery

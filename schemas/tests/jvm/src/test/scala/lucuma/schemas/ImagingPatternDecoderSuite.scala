@@ -31,7 +31,8 @@ class ImagingPatternDecoderSuite extends FunSuite:
           "size": $zero,
           "center": { "p": $zero, "q": $zero },
           "seed": $seed,
-          "count": $count
+          "count": $count,
+          "shape": "SQUARE"
         }
       }
     """

@@ -115,7 +115,8 @@ object Flamingos2ImagingConfigPanel
                 presets = ImagingOffsetPresets[Flamingos2ImagingOffsetPreset](
                   variantView,
                   props.readonly
-                )
+                ),
+                defaultRandomShape = RandomOffsetShape.Circle
               )
             ).when(props.calibrationRole.needsOffsets)
           ),

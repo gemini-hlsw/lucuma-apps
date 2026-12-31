@@ -4318,6 +4318,14 @@ input EnumeratedTelescopeConfigGeneratorInput {
   values: [TelescopeConfigInput!]!
 }
 
+enum RandomOffsetShape {
+  """Offsets fill a square whose side is `size`."""
+  SQUARE
+
+  """Offsets fill a circle whose diameter is `size`."""
+  CIRCLE
+}
+
 type RandomTelescopeConfigGenerator {
   size: Angle!
   center: Offset!
@@ -4325,10 +4333,13 @@ type RandomTelescopeConfigGenerator {
 
   """When set, this many positions are generated once and then repeat."""
   count: PosInt
+  shape: RandomOffsetShape!
 }
 
 input RandomTelescopeConfigGeneratorInput {
-  """Radius defining the circular area in which all offsets will be placed."""
+  """
+  Side of the square, or diameter of the circle, in which all offsets will be placed.
+  """
   size: AngleInput!
 
   """Center of the random pattern.  Defaults to (0, 0)."""
@@ -4344,6 +4355,9 @@ input RandomTelescopeConfigGeneratorInput {
   every position is new.
   """
   count: PosInt
+
+  """Area the offsets fill.  Defaults to SQUARE."""
+  shape: RandomOffsetShape
 }
 
 type SpiralTelescopeConfigGenerator {
