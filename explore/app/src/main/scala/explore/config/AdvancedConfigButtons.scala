@@ -69,6 +69,7 @@ object AdvancedConfigButtons
               severity = Button.Severity.Secondary,
               onClick = props.editState.set(ConfigEditState.SimpleEdit)
             ).compact.small
+              .withMods(testId := "explore-config-customize")
               .when(props.editState.get === ConfigEditState.View && props.showCustomizeButton),
             Button(
               label = "Advanced Customization",
@@ -76,6 +77,7 @@ object AdvancedConfigButtons
               severity = Button.Severity.Secondary,
               onClick = props.editState.set(ConfigEditState.AdvancedEdit)
             ).compact.small
+              .withMods(testId := "explore-config-advanced-customization")
               .when(props.editState.get === ConfigEditState.SimpleEdit && props.showAdvancedButton)
           )
     )

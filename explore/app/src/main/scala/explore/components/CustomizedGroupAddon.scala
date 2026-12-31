@@ -5,6 +5,7 @@ package explore.components
 
 import explore.Icons
 import explore.components.ui.ExploreStyles
+import explore.utils.testId
 import japgolly.scalajs.react.Callback
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.react.common.ReactFnComponent
@@ -27,7 +28,8 @@ object CustomizedGroupAddon
         else <.div(s"Customized from '${props.original}'")
 
       <.span(
-        ^.cls := "fa-layers fa-fw",
+        ^.cls  := "fa-layers fa-fw",
+        testId := "explore-config-customized",
         Icons.ExclamationDiamond
           .withClass(ExploreStyles.WarningIcon)
           .withSize(IconSize.X1),
