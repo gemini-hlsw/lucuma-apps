@@ -144,6 +144,8 @@ abstract class GmosSpectroscopyPanelBuilder[
         val disableSimpleEdit        =
           disableAdvancedEdit && editState.get =!= ConfigEditState.SimpleEdit
         val disableAdvancedAcqEdit   = disableAdvancedEdit && !props.permissions.isOnlyForOngoing
+        // Once an observation starts, the ODB takes only acquisition edits, even from staff.
+        val lockedOnceStarted        = !props.permissions.isFullEdit
         val showCustomization        = props.showCustomization
         val allowRevertCustomization = props.allowRevertCustomization
         val showAcquisitionConfig    = props.calibrationRole.needsAcquisitionConfig
@@ -237,7 +239,7 @@ abstract class GmosSpectroscopyPanelBuilder[
                 ExploreStyles.SlitTelescopeConfigEditor,
                 ExploreStyles.SlitTelescopeConfigEditorInline
               )(
-                props.offsetsControl(props.permissions.isReadonly)
+                props.offsetsControl(lockedOnceStarted)
               ).when(props.calibrationRole.needsOffsets)
             ),
             <.div(LucumaPrimeStyles.FormColumnCompact)(
@@ -268,7 +270,7 @@ abstract class GmosSpectroscopyPanelBuilder[
                 calibrationRole = props.calibrationRole,
                 idPrefix = "gmosSpectroscopy".refined
               ),
-              props.modeSpecificFields(props.permissions.isReadonly)
+              props.modeSpecificFields(lockedOnceStarted)
             ),
             <.div(LucumaPrimeStyles.FormColumnCompact)(
               // Provide better accessibility by using aria-label directly
@@ -330,7 +332,7 @@ abstract class GmosSpectroscopyPanelBuilder[
           ),
           <.div(ExploreStyles.GmosSpectroscopyLowerGrid)(
             props
-              .nodAndShuffleSection(props.permissions.isReadonly)
+              .nodAndShuffleSection(lockedOnceStarted)
               .map: section =>
                 Panel(
                   header = <.span(
