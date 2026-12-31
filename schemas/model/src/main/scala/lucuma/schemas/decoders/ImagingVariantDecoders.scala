@@ -61,16 +61,18 @@ trait ImagingVariantDecoders:
               size   <- spiral.downField("size").as[Angle]
               center <- spiral.downField("center").as[Offset]
               seed   <- spiral.downField("seed").as[Option[Long]]
+              count  <- spiral.downField("count").as[Option[PosInt]]
             yield TelescopeConfigGenerator
-              .FromOffsetGenerator(OffsetGenerator.Spiral(size, center), seed)
+              .FromOffsetGenerator(OffsetGenerator.Spiral(size, center), seed, count)
               .some
           case TelescopeConfigGeneratorType.Uniform     =>
             val uniform = c.downField("uniform")
             for
               cornerA <- uniform.downField("cornerA").as[Offset]
               cornerB <- uniform.downField("cornerB").as[Offset]
+              count   <- uniform.downField("count").as[Option[PosInt]]
             yield TelescopeConfigGenerator
-              .FromOffsetGenerator(OffsetGenerator.Uniform(cornerA, cornerB))
+              .FromOffsetGenerator(OffsetGenerator.Uniform(cornerA, cornerB), count = count)
               .some
           case TelescopeConfigGeneratorType.FixedGrid   =>
             val fixedGrid: ACursor = c.downField("fixedGrid")

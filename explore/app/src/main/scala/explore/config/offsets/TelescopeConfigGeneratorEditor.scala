@@ -5,6 +5,8 @@ package explore.config.offsets
 
 import cats.data.NonEmptyList
 import crystal.react.*
+import eu.timepit.refined.cats.given
+import eu.timepit.refined.types.numeric.PosInt
 import eu.timepit.refined.types.string.NonEmptyString
 import explore.components.ui.ExploreStyles
 import explore.model.display.given
@@ -57,6 +59,13 @@ object TelescopeConfigGeneratorEditor
               TelescopeConfigGenerator.FromOffsetGenerator.offsetGenerator
           .toOptionView
 
+      val totalOpt: Option[View[Option[PosInt]]] =
+        valueOpt.flatMap:
+          _.zoom:
+            TelescopeConfigGenerator.fromOffsetGenerator.andThen:
+              TelescopeConfigGenerator.FromOffsetGenerator.count
+          .toOptionView
+
       val randomOpt: Option[View[OffsetGenerator.Random]]       =
         offsetGeneratorOpt.flatMap(_.zoom(OffsetGenerator.random).toOptionView)
       val spiralOpt: Option[View[OffsetGenerator.Spiral]]       =
@@ -68,6 +77,18 @@ object TelescopeConfigGeneratorEditor
 
       def fieldId(suffix: String): NonEmptyString =
         NonEmptyString.unsafeFrom(s"${props.id.value}-$suffix")
+
+      // Empty means as many positions as the sequence needs.
+      val totalInput: Option[VdomNode] =
+        totalOpt.map: total =>
+          FormInputTextView(
+            id = fieldId("total"),
+            label = "Total offsets:",
+            value = total,
+            codec = inputCodecs.ExposureCount,
+            disabled = props.readonly,
+            placeholder = "As needed"
+          )
 
       React.Fragment(
         Option.when(props.typeSelector):
@@ -118,7 +139,8 @@ object TelescopeConfigGeneratorEditor
                     inputClass = LucumaPrimeStyles.FormField
                   )
                 )
-              else EmptyVdom
+              else EmptyVdom,
+              totalInput
             )
           },
           spiralOpt.map { spiral =>
@@ -142,7 +164,8 @@ object TelescopeConfigGeneratorEditor
                     inputClass = LucumaPrimeStyles.FormField
                   )
                 )
-              else EmptyVdom
+              else EmptyVdom,
+              totalInput
             )
           },
           uniformOpt.map { uniform =>
@@ -160,7 +183,8 @@ object TelescopeConfigGeneratorEditor
                 offset = uniform.zoom(OffsetGenerator.Uniform.cornerB),
                 readonly = props.readonly,
                 inputClass = LucumaPrimeStyles.FormField
-              )
+              ),
+              totalInput
             )
           },
           fixedGridOpt.map { grid =>

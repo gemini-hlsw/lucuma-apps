@@ -20,7 +20,10 @@ import monocle.macros.GenPrism
 enum TelescopeConfigGenerator derives Eq:
   case Enumerated(values: NonEmptyList[TelescopeConfig]) extends TelescopeConfigGenerator
 
-  /** `seed` applies to random and spiral, `count` to random only. */
+  /**
+   * `seed` applies to random and spiral. `count` applies to random, spiral and uniform: when set,
+   * that many positions are generated once and then repeat.
+   */
   case FromOffsetGenerator(
     offsetGenerator: OffsetGenerator,
     seed:            Option[Long] = None,
@@ -47,3 +50,5 @@ object TelescopeConfigGenerator:
   object FromOffsetGenerator:
     val offsetGenerator: Lens[TelescopeConfigGenerator.FromOffsetGenerator, OffsetGenerator] =
       Focus[TelescopeConfigGenerator.FromOffsetGenerator](_.offsetGenerator)
+    val count: Lens[TelescopeConfigGenerator.FromOffsetGenerator, Option[PosInt]]            =
+      Focus[TelescopeConfigGenerator.FromOffsetGenerator](_.count)
