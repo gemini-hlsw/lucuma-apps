@@ -20,6 +20,7 @@ import explore.model.inputCodecs
 import explore.model.syntax.all.*
 import explore.modes.SpectroscopyModesMatrix
 import explore.syntax.ui.*
+import explore.utils.testId
 import japgolly.scalajs.react.*
 import japgolly.scalajs.react.vdom.html_<^.*
 import lucuma.core.enums.*
@@ -333,6 +334,7 @@ abstract class GmosSpectroscopyPanelBuilder[
               .map: section =>
                 Panel(
                   header = <.span(
+                    testId := "explore-config-nod-and-shuffle-header",
                     "Nod & Shuffle",
                     HelpIcon("configuration/gmos/nod-and-shuffle.md".refined)
                   ),
@@ -341,6 +343,7 @@ abstract class GmosSpectroscopyPanelBuilder[
               .whenDefined,
             Panel(
               header = <.span(
+                testId := "explore-config-acquisition-header",
                 "Acquisition",
                 HelpIcon("configuration/gmos/acquisition-customization.md".refined)
               ),
