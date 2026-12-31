@@ -760,22 +760,27 @@ extension (tcg: TelescopeConfigGenerator)
       case TelescopeConfigGenerator.FromOffsetGenerator(
             OffsetGenerator.Spiral(size, center),
             seed,
-            _
+            count
           ) =>
         TelescopeConfigGeneratorInput(spiral =
           SpiralTelescopeConfigGeneratorInput(
             size.toInput,
             center.toInput.assign,
-            seed.orUnassign
+            seed.orUnassign,
+            count.orUnassign
           ).assign
         )
       case TelescopeConfigGenerator.FromOffsetGenerator(
             OffsetGenerator.Uniform(cornerA, cornerB),
             _,
-            _
+            count
           ) =>
         TelescopeConfigGeneratorInput(uniform =
-          UniformTelescopeConfigGeneratorInput(cornerA.toInput, cornerB.toInput).assign
+          UniformTelescopeConfigGeneratorInput(
+            cornerA.toInput,
+            cornerB.toInput,
+            count.orUnassign
+          ).assign
         )
       case TelescopeConfigGenerator.FromOffsetGenerator(
             OffsetGenerator.FixedGrid(shape, stepP, stepQ, center),

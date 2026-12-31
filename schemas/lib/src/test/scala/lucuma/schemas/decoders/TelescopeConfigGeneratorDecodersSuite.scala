@@ -4,6 +4,7 @@
 package lucuma.schemas.decoders
 
 import cats.syntax.all.*
+import eu.timepit.refined.types.numeric.PosInt
 import io.circe.parser.decode
 import lucuma.core.enums.RandomOffsetShape
 import lucuma.core.geom.OffsetGenerator
@@ -38,3 +39,28 @@ class TelescopeConfigGeneratorDecodersSuite extends munit.FunSuite:
             .some
             .asRight
         )
+
+  private val zero: String = """{ "p": { "microarcseconds": 0 }, "q": { "microarcseconds": 0 } }"""
+
+  private def decoded(json: String): Option[TelescopeConfigGenerator] =
+    decode[Option[TelescopeConfigGenerator]](json).fold(e => fail(e.getMessage), identity)
+
+  private def countOf(json: String): Option[PosInt] =
+    decoded(json).flatMap(TelescopeConfigGenerator.fromOffsetGenerator.getOption).flatMap(_.count)
+
+  test("spiral and uniform generators decode their count"):
+    def spiral(count: String): String  =
+      s"""{
+        "generatorType": "SPIRAL",
+        "spiral": {
+          "size": { "microarcseconds": 10000000 }, "center": $zero, "seed": 7, "count": $count
+        }
+      }"""
+    def uniform(count: String): String =
+      s"""{
+        "generatorType": "UNIFORM",
+        "uniform": { "cornerA": $zero, "cornerB": $zero, "count": $count }
+      }"""
+    List(spiral, uniform).foreach: json =>
+      assertEquals(countOf(json("4")), PosInt.unsafeFrom(4).some)
+      assertEquals(countOf(json("null")), none)

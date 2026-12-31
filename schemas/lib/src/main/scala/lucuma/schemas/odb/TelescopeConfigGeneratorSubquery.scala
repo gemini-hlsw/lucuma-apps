@@ -34,10 +34,12 @@ object TelescopeConfigGeneratorSubquery
         size $AngleSubquery
         center $OffsetSubquery
         seed
+        count
       }
       uniform {
         cornerA $OffsetSubquery
         cornerB $OffsetSubquery
+        count
       }
       fixedGrid {
         shape
