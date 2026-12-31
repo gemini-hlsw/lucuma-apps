@@ -7,6 +7,7 @@ import cats.data.NonEmptyChain
 import cats.syntax.all.*
 import eu.timepit.refined.api.Refined
 import eu.timepit.refined.collection.NonEmpty
+import eu.timepit.refined.numeric.Interval
 import eu.timepit.refined.types.numeric.NonNegInt
 import eu.timepit.refined.types.numeric.PosInt
 import eu.timepit.refined.types.numeric.PosShort
@@ -15,6 +16,7 @@ import explore.model.enums.WavelengthUnits
 import explore.model.formats.*
 import lucuma.core.data.EmailAddress
 import lucuma.core.enums.ObserveClass
+import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.Angle
 import lucuma.core.math.ApparentRadialVelocity
 import lucuma.core.math.BrightnessValue
@@ -42,6 +44,7 @@ import lucuma.core.model.sequence.ghost as ghost
 import lucuma.core.model.sequence.gnirs.GnirsFocusMotorStepRefinement
 import lucuma.core.model.sequence.igrins2 as igrins2
 import lucuma.core.optics.ValidFilter
+import lucuma.core.syntax.validation.*
 import lucuma.core.util.TimeSpan
 import lucuma.core.validation.*
 import lucuma.refined.*
@@ -197,6 +200,12 @@ trait inputCodecs:
     ExploreModelValidators.GnirsFocusMotorStepsValidSplitEpi.toCodec.withIntegerMask()
   val PositiveInt: InputCodec[PosInt]                                             =
     InputValidSplitEpi.posInt.toCodec.withIntegerMask(allowMinus = false)
+  val FixedGridSize: InputCodec[OffsetGenerator.FixedGrid.Size]                   =
+    InputValidSplitEpi
+      .refinedInt[Interval.Closed[1, 100]]
+      .withErrorMessage(_ => "Must be between 1 and 100".refined)
+      .toCodec
+      .withIntegerMask(allowMinus = false)
   val MaxCalibrationSetCount: PosInt                                              = 1000.refined
   val CalibrationSetCount: InputCodec[PosInt]                                     =
     InputValidSplitEpi.posInt

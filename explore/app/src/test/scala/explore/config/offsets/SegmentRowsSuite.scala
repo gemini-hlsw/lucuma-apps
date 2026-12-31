@@ -6,7 +6,7 @@ package explore.config.offsets
 import cats.data.NonEmptyList
 import cats.syntax.all.*
 import eu.timepit.refined.types.numeric.PosInt
-import lucuma.core.enums.FixedGridShape
+import lucuma.core.enums.FixedGridOrder
 import lucuma.core.enums.OffsetPurpose
 import lucuma.core.enums.RandomOffsetShape
 import lucuma.core.enums.StepGuideState
@@ -195,9 +195,27 @@ class SegmentRowsSuite extends munit.FunSuite:
         OffsetPurpose.Object,
         PosInt.unsafeFrom(2).some,
         guided,
-        OffsetGenerator.FixedGrid(FixedGridShape.TwoByTwo, 10.arcsec, 10.arcsec).some
+        OffsetGenerator.FixedGrid(2.refined, 2.refined, 10.arcsec, 10.arcsec).some
       ),
       "Object × 2 · Fixed Grid 2×2, Δp 10″, Δq 10″, center (0, 0) · guided"
+    )
+    assertEquals(
+      summary(
+        OffsetPurpose.Object,
+        PosInt.unsafeFrom(2).some,
+        guided,
+        OffsetGenerator
+          .FixedGrid(
+            4.refined,
+            2.refined,
+            10.arcsec,
+            10.arcsec,
+            addCenter = true,
+            order = FixedGridOrder.Serpentine
+          )
+          .some
+      ),
+      "Object × 2 · Fixed Grid 4×2 + center, serpentine, Δp 10″, Δq 10″, center (0, 0) · guided"
     )
 
   test("an explicit row lists its first three offsets"):

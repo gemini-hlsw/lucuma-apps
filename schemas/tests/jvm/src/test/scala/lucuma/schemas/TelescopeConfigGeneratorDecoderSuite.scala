@@ -6,7 +6,7 @@ package lucuma.schemas
 import cats.syntax.option.*
 import io.circe.Json
 import io.circe.syntax.*
-import lucuma.core.enums.FixedGridShape
+import lucuma.core.enums.FixedGridOrder
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.Angle
 import lucuma.core.math.Offset
@@ -22,10 +22,13 @@ class TelescopeConfigGeneratorDecoderSuite extends FunSuite:
     val json: Json = Json.obj(
       "generatorType" -> "FIXED_GRID".asJson,
       "fixedGrid"     -> Json.obj(
-        "shape"  -> "TWO_BY_TWO_CENTER".asJson,
-        "stepP"  -> µas(15_000_000),
-        "stepQ"  -> µas(10_000_000),
-        "center" -> Json.obj("p" -> µas(1_000_000), "q" -> µas(-2_000_000))
+        "rows"      -> 4.asJson,
+        "columns"   -> 2.asJson,
+        "stepP"     -> µas(15_000_000),
+        "stepQ"     -> µas(10_000_000),
+        "center"    -> Json.obj("p" -> µas(1_000_000), "q" -> µas(-2_000_000)),
+        "addCenter" -> true.asJson,
+        "order"     -> "SERPENTINE".asJson
       )
     )
 
@@ -35,10 +38,13 @@ class TelescopeConfigGeneratorDecoderSuite extends FunSuite:
         TelescopeConfigGenerator
           .FromOffsetGenerator(
             OffsetGenerator.FixedGrid(
-              FixedGridShape.TwoByTwoCenter,
+              OffsetGenerator.FixedGrid.Size.unsafeFrom(4),
+              OffsetGenerator.FixedGrid.Size.unsafeFrom(2),
               Angle.fromMicroarcseconds(15_000_000),
               Angle.fromMicroarcseconds(10_000_000),
-              Offset.signedMicroarcseconds.reverseGet((1_000_000L, -2_000_000L))
+              Offset.signedMicroarcseconds.reverseGet((1_000_000L, -2_000_000L)),
+              addCenter = true,
+              order = FixedGridOrder.Serpentine
             )
           )
           .some

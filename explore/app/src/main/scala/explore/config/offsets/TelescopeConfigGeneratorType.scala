@@ -5,7 +5,6 @@ package explore.config.offsets
 
 import cats.data.NonEmptyList
 import cats.syntax.option.*
-import lucuma.core.enums.FixedGridShape
 import lucuma.core.enums.RandomOffsetShape
 import lucuma.core.geom.OffsetGenerator
 import lucuma.core.math.*
@@ -13,6 +12,7 @@ import lucuma.core.math.syntax.int.*
 import lucuma.core.model.sequence.TelescopeConfig
 import lucuma.core.util.Display
 import lucuma.core.util.Enumerated
+import lucuma.refined.*
 import lucuma.schemas.model.TelescopeConfigGenerator
 import monocle.Optional
 
@@ -65,7 +65,7 @@ enum TelescopeConfigGeneratorType(
         "Fixed Grid",
         TelescopeConfigGenerator
           .FromOffsetGenerator:
-            OffsetGenerator.FixedGrid(FixedGridShape.ThreeByThree, 10.arcsec, 10.arcsec)
+            OffsetGenerator.FixedGrid(3.refined, 3.refined, 10.arcsec, 10.arcsec)
           .some
       )
 

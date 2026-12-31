@@ -307,10 +307,10 @@ trait DisplayImplicits:
     case GraphType.SignalPixelGraph => "Pixel"
     case GraphType.S2NGraph         => "S/N"
 
-  given Display[FixedGridShape] = Display.byShortName:
-    case FixedGridShape.TwoByTwo       => "2×2"
-    case FixedGridShape.TwoByTwoCenter => "2×2 + center"
-    case FixedGridShape.ThreeByThree   => "3×3"
+  given Display[FixedGridOrder] = Display.byShortName:
+    case FixedGridOrder.Rings      => "Rings"
+    case FixedGridOrder.Serpentine => "Serpentine"
+    case FixedGridOrder.Even       => "Even"
 
   given Display[RandomOffsetShape] = Display.byShortName:
     case RandomOffsetShape.Square => "Square"
