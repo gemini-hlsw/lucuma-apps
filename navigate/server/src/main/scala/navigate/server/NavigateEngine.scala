@@ -37,6 +37,7 @@ import monocle.Lens
 import monocle.syntax.all.focus
 import navigate.model.AcMechsState
 import navigate.model.AcWindow
+import navigate.model.AltairGuideConfig
 import navigate.model.BafflesState
 import navigate.model.CommandResult
 import navigate.model.Distance
@@ -135,7 +136,10 @@ trait NavigateEngine[F[_]] {
   def altairPark: F[CommandResult]
   def altairUnpark: F[CommandResult]
   def oiwfsFollow(enable:                            Boolean): F[CommandResult]
-  def enableGuide(config:                            TelescopeGuideConfig): F[CommandResult]
+  def enableGuide(
+    config: TelescopeGuideConfig,
+    altair: Option[AltairGuideConfig]
+  ): F[CommandResult]
   def disableGuide: F[CommandResult]
   def pwfs1Observe(period:                           TimeSpan): F[CommandResult]
   def pwfs1StopObserve: F[CommandResult]
@@ -523,14 +527,17 @@ object NavigateEngine {
         services.tcsCommon.rotTrackingConfig(config)
       )
 
-    override def enableGuide(config: TelescopeGuideConfig): F[CommandResult] =
+    override def enableGuide(
+      config: TelescopeGuideConfig,
+      altair: Option[AltairGuideConfig]
+    ): F[CommandResult] =
       command(
         engine,
-        EnableGuide(config),
+        EnableGuide(config, altair),
         cats.data.State
           .modify[State](_.focus(_.guideConfig.tcsGuide).replace(config))
           .as(
-            services.tcsCommon.enableGuide(config)
+            services.tcsCommon.enableGuide(config, altair)
           )
       ) <* postTelescopeGuideConfig(GuideConfig(config, None))
 

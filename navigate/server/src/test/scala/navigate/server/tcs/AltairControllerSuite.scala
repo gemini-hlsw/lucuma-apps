@@ -11,9 +11,15 @@ import cats.syntax.all.*
 import lucuma.core.enums.AltairMode
 import lucuma.core.enums.AltairNdFilter
 import lucuma.core.enums.FieldLens
+import lucuma.core.util.TimeSpan
 import monocle.syntax.all.focus
 import munit.CatsEffectSuite
+import navigate.epics.TestChannel
 import navigate.model.AltairConfig
+import navigate.model.AltairGuideConfig
+import navigate.model.AltairGuideMode
+import navigate.model.AltairSfoGuideConfig
+import navigate.model.AltairTtgsGuideConfig
 import navigate.server.acm.CadDirective
 import navigate.server.acm.CarState
 import org.typelevel.log4cats.Logger
@@ -28,16 +34,16 @@ class AltairControllerSuite extends CatsEffectSuite {
     AltairTestConfig(mode, FieldLens.In.some, AltairNdFilter.In)
 
   // Runs the test on a virtual clock, so the waits don't take real time
-  private def altairTest(name: String)(
+  private def altairTest(name: String, mirrorLoop: Boolean = true)(
     body: (
       AltairController[IO],
       Ref[IO, TestTcsEpicsSystem.State],
       Ref[IO, TestAltairEpicsSystem.State]
     ) => IO[Any]
   )(using munit.Location): Unit =
-    altairScsTest(name)((ctrl, tcs, ao, _) => body(ctrl, tcs, ao))
+    altairScsTest(name, mirrorLoop)((ctrl, tcs, ao, _) => body(ctrl, tcs, ao))
 
-  private def altairScsTest(name: String)(
+  private def altairScsTest(name: String, mirrorLoop: Boolean = true)(
     body: (
       AltairController[IO],
       Ref[IO, TestTcsEpicsSystem.State],
@@ -53,10 +59,11 @@ class AltairControllerSuite extends CatsEffectSuite {
             tcs  <- Ref.of[IO, TestTcsEpicsSystem.State](TestTcsEpicsSystem.defaultState)
             ao   <- Ref.of[IO, TestAltairEpicsSystem.State](TestAltairEpicsSystem.defaultState)
             scs  <- Ref.of[IO, TestScsEpicsSystem.State](TestScsEpicsSystem.defaultState)
-            ctrl <- AltairController.fromEpics[IO](TestAltairEpicsSystem.build(ao),
-                                                   TestTcsEpicsSystem.build(tcs),
-                                                   TestScsEpicsSystem.build(scs),
-                                                   5.seconds
+            ctrl <- AltairController.fromEpics[IO](
+                      TestAltairEpicsSystem.build(ao, tcs.some.filter(_ => mirrorLoop)),
+                      TestTcsEpicsSystem.build(tcs),
+                      TestScsEpicsSystem.build(scs),
+                      5.seconds
                     )
             _    <- body(ctrl, tcs, ao, scs)
           } yield ()
@@ -177,6 +184,283 @@ class AltairControllerSuite extends CatsEffectSuite {
       _ <- ctrl.configure(none)
       _ <- ctrl.awaitControlMatrix
     } yield ()
+  }
+
+  private val ngsGuide: AltairGuideConfig =
+    AltairGuideConfig(true, AltairGuideMode.Ngs(false))
+
+  private val lgsGuide: AltairGuideConfig =
+    AltairGuideConfig(
+      true,
+      AltairGuideMode.Lgs(
+        AltairTtgsGuideConfig(15.5.some).some,
+        AltairSfoGuideConfig(TimeSpan.unsafeFromMicroseconds(2000).some).some
+      )
+    )
+
+  private val lgsDerivedGuide: AltairGuideConfig =
+    AltairGuideConfig(
+      true,
+      AltairGuideMode.Lgs(AltairTtgsGuideConfig(none).some, AltairSfoGuideConfig(none).some)
+    )
+
+  private val lgsP1Guide: AltairGuideConfig =
+    AltairGuideConfig(true, AltairGuideMode.LgsP1(true))
+
+  altairTest("Enabling the guide fails if Altair has not been configured") { (ctrl, _, _) =>
+    assertRejected(ctrl.enableGuide(ngsGuide, IO.unit))
+  }
+
+  altairTest("Enabling the guide in NGS mode accepts the NGS parameters") { (ctrl, _, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      _ <- ctrl.enableGuide(ngsGuide, IO.unit)
+      _ <- ctrl.startLgsCorrections(ngsGuide)
+    } yield ()
+  }
+
+  altairTest("Enabling the guide in LGS mode accepts the LGS parameters") { (ctrl, _, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Lgs).some)
+      _ <- ctrl.enableGuide(lgsGuide, IO.unit)
+      _ <- ctrl.startLgsCorrections(lgsGuide)
+    } yield ()
+  }
+
+  altairTest("Enabling the guide in LGS mode derives what is left out from the guide star") {
+    (ctrl, _, _) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.Lgs).some)
+        _ <- ctrl.enableGuide(lgsDerivedGuide, IO.unit)
+        _ <- ctrl.startLgsCorrections(lgsDerivedGuide)
+      } yield ()
+  }
+
+  altairTest("Enabling the guide in LGS with P1 mode accepts the LGS with P1 parameters") {
+    (ctrl, _, _) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.LgsP1).some)
+        _ <- ctrl.enableGuide(lgsP1Guide, IO.unit)
+        _ <- ctrl.startLgsCorrections(lgsP1Guide)
+      } yield ()
+  }
+
+  altairTest("The guide parameters must be for the configured Altair mode") { (ctrl, _, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      _ <- assertRejected(ctrl.enableGuide(lgsGuide, IO.unit))
+      _ <- assertRejected(ctrl.startLgsCorrections(lgsP1Guide))
+      _ <- ctrl.configure(config(AltairMode.Lgs).some)
+      _ <- assertRejected(ctrl.enableGuide(ngsGuide, IO.unit))
+    } yield ()
+  }
+
+  private val ngsGuideOff: AltairGuideConfig =
+    AltairGuideConfig(false, AltairGuideMode.Ngs(false))
+
+  altairTest("Enabling the guide in NGS stops the guiding, flattens and closes the loop") {
+    (ctrl, tcs, _) =>
+      for {
+        _       <- ctrl.configure(config(AltairMode.Ngs).some)
+        _       <- tcs.update(_.copy(aoFlatten = TestChannel.State.default))
+        seen    <- Ref.of[IO, List[(Option[String], Option[String])]](Nil)
+        stop     = tcs.get.flatMap(s => seen.update(_ :+ ((s.aoCorrect.value, s.aoFlatten.value))))
+        _       <- ctrl.enableGuide(ngsGuide, stop)
+        stopped <- seen.get
+        st      <- tcs.get
+      } yield {
+        // The guiding was stopped before the mirror was flattened and the loop closed
+        assertEquals(stopped, List((none[String], none[String])))
+        assertEquals(st.aoFlatten.value, "1".some)
+        assertEquals(st.aoCorrect.value, "ON".some)
+        assertEquals(st.aoCorrectMatrix.value, "0".some)
+        assertEquals(st.aoCorrectGains.value, "0".some)
+      }
+  }
+
+  altairTest("Enabling the guide in NGS leaves the loop alone if it is already closed") {
+    (ctrl, tcs, ao) =>
+      for {
+        _    <- ctrl.configure(config(AltairMode.Ngs).some)
+        _    <- ao.update(_.copy(aoLoopRunning = true))
+        seen <- Ref.of[IO, Int](0)
+        _    <- ctrl.enableGuide(ngsGuide, seen.update(_ + 1))
+        n    <- seen.get
+        s    <- tcs.get
+      } yield {
+        assertEquals(n, 0)
+        assertEquals(s.aoCorrect.value, none)
+      }
+  }
+
+  altairTest("Enabling the guide in NGS without correcting opens the loop if it is closed") {
+    (ctrl, tcs, ao) =>
+      for {
+        _    <- ctrl.configure(config(AltairMode.Ngs).some)
+        _    <- ao.update(_.copy(aoLoopRunning = true))
+        _    <- tcs.update(_.copy(aoFlatten = TestChannel.State.default))
+        seen <- Ref.of[IO, Int](0)
+        _    <- ctrl.enableGuide(ngsGuideOff, seen.update(_ + 1))
+        n    <- seen.get
+        s    <- tcs.get
+      } yield {
+        assertEquals(n, 0)
+        assertEquals(s.aoCorrect.value, "OFF".some)
+        assertEquals(s.aoFlatten.value, "1".some)
+      }
+  }
+
+  altairTest("Enabling the guide in NGS without correcting does nothing if the loop is open") {
+    (ctrl, tcs, _) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        _ <- ctrl.enableGuide(ngsGuideOff, IO.unit)
+        s <- tcs.get
+      } yield assertEquals(s.aoCorrect.value, none)
+  }
+
+  private def ms(v: Long): TimeSpan = TimeSpan.unsafeFromMicroseconds(v * 1000L)
+
+  altairTest("Closing the loop prepares the control matrix with the magnitude of the AO exposure") {
+    (ctrl, tcs, _) =>
+      for {
+        _    <- ctrl.configure(config(AltairMode.Ngs).some)
+        seen <- Ref.of[IO, List[Option[String]]](Nil)
+        stop  = tcs.get.flatMap(s => seen.update(_ :+ s.aoCmMagnitude.value))
+        _    <- ctrl.enableGuide(ngsGuide.copy(aoExposure = ms(10).some), stop)
+        s    <- tcs.get
+        st   <- seen.get
+      } yield {
+        // The matrix was prepared before the guiding was stopped, and the rest of its parameters
+        // are the ones of the configuration
+        assertEquals(st, List("14.0".some))
+        assertEquals(s.aoCmMagnitude.value, "14.0".some)
+        assertEquals(s.aoCmSeeing.value, AltairTestConfig.seeing.toString.some)
+        assertEquals(s.aoCmWindSpeed.value, AltairTestConfig.windSpeed.toString.some)
+        assertEquals(s.aoCorrect.value, "ON".some)
+      }
+  }
+
+  altairTest("Closing the loop derives the AO exposure from the magnitude if it is not given") {
+    (ctrl, tcs, ao) =>
+      List(
+        (14.0, "14.0"), // an exposure that TCC has for the magnitude
+        (13.5, "11.0"), // TCC only has them for whole magnitudes, the others get the shortest
+        (18.0, "11.0")
+      ).traverse_ { (magnitude, expected) =>
+        for {
+          _ <- ao.update(_.copy(aoLoopRunning = false))
+          _ <- tcs.update(_.copy(aoCorrect = TestChannel.State.default))
+          _ <- ctrl.configure(config(AltairMode.Ngs).copy(guideStarMagnitude = magnitude).some)
+          _ <- ctrl.enableGuide(ngsGuide, IO.unit)
+          s <- tcs.get
+        } yield assertEquals(s.aoCmMagnitude.value, expected.some, s"magnitude $magnitude")
+      }
+  }
+
+  altairTest("The control matrix is not prepared again if the loop is already closed") {
+    (ctrl, tcs, ao) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        _ <- ao.update(_.copy(aoLoopRunning = true))
+        _ <- ctrl.enableGuide(ngsGuide.copy(aoExposure = ms(20).some), IO.unit)
+        s <- tcs.get
+      } yield assertEquals(s.aoCmMagnitude.value, AltairTestConfig.guideStarMagnitude.toString.some)
+  }
+
+  altairTest("Closing the loop fails if the control matrix preparation failed") { (ctrl, tcs, ao) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      _ <- ao.update(_.copy(matrixPrepState = CarState.ERROR, matrixPrepMess = "bad"))
+      _ <- assertRejected(ctrl.enableGuide(ngsGuide, IO.unit))
+      s <- tcs.get
+    } yield assertEquals(s.aoCorrect.value, none)
+  }
+
+  altairTest("Closing the loop fails if it does not close in time", mirrorLoop = false) {
+    (ctrl, _, _) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        _ <- assertRejected(ctrl.enableGuide(ngsGuide, IO.unit))
+      } yield ()
+  }
+
+  altairTest("Closing the loop fails if the mirror does not flatten in time") { (ctrl, _, ao) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      _ <- ao.update(_.copy(flattenBusy = true))
+      _ <- assertRejected(ctrl.enableGuide(ngsGuide, IO.unit))
+    } yield ()
+  }
+
+  altairTest("The loop is not closed in LGS yet") { (ctrl, tcs, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Lgs).some)
+      _ <- ctrl.enableGuide(lgsGuide, IO.unit)
+      s <- tcs.get
+    } yield assertEquals(s.aoCorrect.value, none)
+  }
+
+  altairTest("Disabling the guide opens the loop in NGS and flattens the mirror") {
+    (ctrl, tcs, ao) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        _ <- ao.update(_.copy(aoLoopRunning = true))
+        _ <- tcs.update(_.copy(aoFlatten = TestChannel.State.default))
+        _ <- ctrl.disableGuide
+        s <- tcs.get
+      } yield {
+        assertEquals(s.aoCorrect.value, "OFF".some)
+        assertEquals(s.aoFlatten.value, "1".some)
+      }
+  }
+
+  altairTest("Disabling the guide does nothing if the loop is open") { (ctrl, tcs, _) =>
+    for {
+      _ <- ctrl.configure(config(AltairMode.Ngs).some)
+      _ <- tcs.update(_.copy(aoFlatten = TestChannel.State.default))
+      _ <- ctrl.disableGuide
+      s <- tcs.get
+    } yield {
+      assertEquals(s.aoCorrect.value, none)
+      assertEquals(s.aoFlatten.value, none)
+    }
+  }
+
+  altairTest("Disabling the guide opens a loop that was closed before Navigate knew the mode") {
+    (ctrl, tcs, ao) =>
+      for {
+        _ <- ao.update(_.copy(aoLoopRunning = true))
+        _ <- tcs.update(_.copy(aoFlatten = TestChannel.State.default))
+        _ <- ctrl.disableGuide
+        s <- tcs.get
+      } yield {
+        assertEquals(s.aoCorrect.value, "OFF".some)
+        assertEquals(s.aoFlatten.value, "1".some)
+      }
+  }
+
+  altairTest("Disabling the guide opens the loop also if the observation does not use Altair") {
+    (ctrl, tcs, ao) =>
+      for {
+        _ <- ctrl.configure(config(AltairMode.Ngs).some)
+        _ <- ctrl.configure(none)
+        _ <- ao.update(_.copy(aoLoopRunning = true))
+        _ <- ctrl.disableGuide
+        s <- tcs.get
+      } yield assertEquals(s.aoCorrect.value, "OFF".some)
+  }
+
+  altairTest("Disabling the guide opens the loop also in the laser modes") { (ctrl, tcs, ao) =>
+    List(AltairMode.Lgs, AltairMode.LgsP1).traverse_ { m =>
+      for {
+        _ <- ao.update(_.copy(aoLoopRunning = true))
+        _ <- tcs.update(_.copy(aoCorrect = TestChannel.State.default))
+        _ <- ctrl.configure(config(m).some)
+        _ <- ctrl.disableGuide
+        s <- tcs.get
+      } yield assertEquals(s.aoCorrect.value, "OFF".some)
+    }
   }
 
   altairScsTest("The M2 deadband is set, also when Altair is not used") { (ctrl, _, ao, scs) =>

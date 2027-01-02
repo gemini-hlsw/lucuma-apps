@@ -18,7 +18,8 @@ case class GuideState(
   p1Integrating: Boolean,
   p2Integrating: Boolean,
   oiIntegrating: Boolean,
-  acIntegrating: Boolean
+  acIntegrating: Boolean,
+  altair:        Option[AltairGuideState]
 ) derives Eq
 
 object GuideState {
@@ -30,6 +31,7 @@ object GuideState {
     false,
     false,
     false,
-    false
+    false,
+    None
   )
 }

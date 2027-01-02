@@ -59,7 +59,8 @@ object NavigateCommand {
   case class EcsEnableShutters(shutterMode: ShutterMode)                     extends NavigateCommand
   case class EcsEastVentGateMove(gateEast: IntPercent)                       extends NavigateCommand
   case class EcsWestVentGateMove(gateWest: IntPercent)                       extends NavigateCommand
-  case class EnableGuide(config: TelescopeGuideConfig)                       extends NavigateCommand
+  case class EnableGuide(config: TelescopeGuideConfig, altair: Option[AltairGuideConfig])
+      extends NavigateCommand
   case class InstSpecifics(instrumentSpecificsParams: InstrumentSpecifics)   extends NavigateCommand
   case class LightPathConfig(from: LightSource, to: LightSink)               extends NavigateCommand
   case class AltairFollow(enable: Boolean)                                   extends NavigateCommand
@@ -205,7 +206,8 @@ object NavigateCommand {
       case EcsEnableShutters(mode)                                        => s"${self.name}(mode = $mode)"
       case EcsEastVentGateMove(position)                                  => s"${self.name}(position = ${position.value}%)"
       case EcsWestVentGateMove(position)                                  => s"${self.name}(position = ${position.value}%)"
-      case EnableGuide(config)                                            => s"${self.name}(config = $config)"
+      case EnableGuide(config, altair)                                    =>
+        s"${self.name}(config = $config, altair = $altair)"
       case InstSpecifics(instrumentSpecificsParams)                       =>
         s"${self.name}(instrumentSpecificsParams = ${instrumentSpecificsParams.show})"
       case LightPathConfig(from, to)                                      => s"${self.name}(from = $from, to = $to)"

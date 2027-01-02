@@ -16,6 +16,7 @@ import lucuma.core.util.TimeSpan
 import lucuma.schemas.model.navigate.LightSource
 import navigate.model.AcMechsState
 import navigate.model.AcWindow
+import navigate.model.AltairGuideConfig
 import navigate.model.BafflesState
 import navigate.model.Distance
 import navigate.model.FocalPlaneOffset
@@ -55,51 +56,59 @@ import navigate.server.tcs.TcsBaseControllerEpics.WfsGuideStates
 
 trait TcsBaseController[F[_]] {
   def mcsPark: F[ApplyCommandResult]
-  def mcsFollow(enable:                 Boolean): F[ApplyCommandResult]
+  def mcsFollow(enable:           Boolean): F[ApplyCommandResult]
   def azimuthUnwrap: F[ApplyCommandResult]
-  def rotStop(useBrakes:                Boolean): F[ApplyCommandResult]
+  def rotStop(useBrakes:          Boolean): F[ApplyCommandResult]
   def rotPark: F[ApplyCommandResult]
   def rotUnwrap: F[ApplyCommandResult]
-  def rotFollow(enable:                 Boolean): F[ApplyCommandResult]
-  def rotMove(angle:                    RotatorAngle): F[ApplyCommandResult]
-  def tcsConfig(config:                 TcsConfig)(guide:       GuideConfig): F[ApplyCommandResult]
-  def slew(slewOptions:                 SlewOptions, tcsConfig: TcsConfig): F[ApplyCommandResult]
-  def swapTarget(swapConfig:            SwapConfig): F[ApplyCommandResult]
-  def restoreTarget(config:             TcsConfig): F[ApplyCommandResult]
-  def instrumentSpecifics(config:       InstrumentSpecifics): F[ApplyCommandResult]
-  def pwfs1Target(target:               Target): F[ApplyCommandResult]
-  def pwfs2Target(target:               Target): F[ApplyCommandResult]
-  def oiwfsTarget(target:               Target): F[ApplyCommandResult]
-  def rotIaa(angle:                     Angle): F[ApplyCommandResult]
-  def rotTrackingConfig(cfg:            RotatorTrackConfig): F[ApplyCommandResult]
-  def pwfs1ProbeTracking(config:        TrackingConfig): F[ApplyCommandResult]
+  def rotFollow(enable:           Boolean): F[ApplyCommandResult]
+  def rotMove(angle:              RotatorAngle): F[ApplyCommandResult]
+  def tcsConfig(config:           TcsConfig)(guide:       GuideConfig): F[ApplyCommandResult]
+  def slew(slewOptions:           SlewOptions, tcsConfig: TcsConfig): F[ApplyCommandResult]
+  def swapTarget(swapConfig:      SwapConfig): F[ApplyCommandResult]
+  def restoreTarget(config:       TcsConfig): F[ApplyCommandResult]
+  def instrumentSpecifics(config: InstrumentSpecifics): F[ApplyCommandResult]
+  def pwfs1Target(target:         Target): F[ApplyCommandResult]
+  def pwfs2Target(target:         Target): F[ApplyCommandResult]
+  def oiwfsTarget(target:         Target): F[ApplyCommandResult]
+  def rotIaa(angle:               Angle): F[ApplyCommandResult]
+  def rotTrackingConfig(cfg:      RotatorTrackConfig): F[ApplyCommandResult]
+  def pwfs1ProbeTracking(config:  TrackingConfig): F[ApplyCommandResult]
   def pwfs1Park: F[ApplyCommandResult]
   def pwfs1Unwrap: F[ApplyCommandResult]
-  def pwfs1Follow(enable:               Boolean): F[ApplyCommandResult]
-  def pwfs2ProbeTracking(config:        TrackingConfig): F[ApplyCommandResult]
+  def pwfs1Follow(enable:         Boolean): F[ApplyCommandResult]
+  def pwfs2ProbeTracking(config:  TrackingConfig): F[ApplyCommandResult]
   def pwfs2Park: F[ApplyCommandResult]
   def pwfs2Unwrap: F[ApplyCommandResult]
-  def pwfs2Follow(enable:               Boolean): F[ApplyCommandResult]
-  def oiwfsProbeTracking(config:        TrackingConfig): F[ApplyCommandResult]
+  def pwfs2Follow(enable:         Boolean): F[ApplyCommandResult]
+  def oiwfsProbeTracking(config:  TrackingConfig): F[ApplyCommandResult]
   def oiwfsPark: F[ApplyCommandResult]
-  def oiwfsFollow(enable:               Boolean): F[ApplyCommandResult]
-  def enableGuide(config:               TelescopeGuideConfig): F[ApplyCommandResult]
+  def oiwfsFollow(enable:         Boolean): F[ApplyCommandResult]
+
+  /**
+   * Enable the guide loops. `altair` has the Altair parameters, which are required if Altair is a
+   * source of the corrections.
+   */
+  def enableGuide(
+    config: TelescopeGuideConfig,
+    altair: Option[AltairGuideConfig]
+  ): F[ApplyCommandResult]
   def disableGuide: F[ApplyCommandResult]
   def pwfs1Observe(exposureTime:        TimeSpan): F[ApplyCommandResult]
   def pwfs1StopObserve: F[ApplyCommandResult]
   def pwfs1CircularBuffer(enable:       Boolean): F[ApplyCommandResult]
   def pwfs1QlMode(mode:                 QlMode): F[ApplyCommandResult]
-  def pwfs1Sky(exposureTime:            TimeSpan)(guide:        GuideConfig): F[ApplyCommandResult]
+  def pwfs1Sky(exposureTime:            TimeSpan)(guide: GuideConfig): F[ApplyCommandResult]
   def pwfs2Observe(exposureTime:        TimeSpan): F[ApplyCommandResult]
   def pwfs2CircularBuffer(enable:       Boolean): F[ApplyCommandResult]
   def pwfs2QlMode(mode:                 QlMode): F[ApplyCommandResult]
   def pwfs2StopObserve: F[ApplyCommandResult]
-  def pwfs2Sky(exposureTime:            TimeSpan)(guide:        GuideConfig): F[ApplyCommandResult]
+  def pwfs2Sky(exposureTime:            TimeSpan)(guide: GuideConfig): F[ApplyCommandResult]
   def oiwfsCircularBuffer(enable:       Boolean): F[ApplyCommandResult]
   def oiwfsQlMode(mode:                 QlMode): F[ApplyCommandResult]
   def oiwfsObserve(exposureTime:        TimeSpan): F[ApplyCommandResult]
   def oiwfsStopObserve: F[ApplyCommandResult]
-  def oiwfsSky(exposureTime:            TimeSpan)(guide:        GuideConfig): F[ApplyCommandResult]
+  def oiwfsSky(exposureTime:            TimeSpan)(guide: GuideConfig): F[ApplyCommandResult]
   def hrwfsObserve(exposureTime:        TimeSpan): F[ApplyCommandResult]
   def hrwfsStopObserve: F[ApplyCommandResult]
   def baffles(
@@ -107,7 +116,7 @@ trait TcsBaseController[F[_]] {
     deployable: DeployableBafflePosition
   ): F[ApplyCommandResult]
   def scsFollow(enable:                 Boolean): F[ApplyCommandResult]
-  def lightPath(from:                   LightSource, to:        LightSink): F[ApplyCommandResult]
+  def lightPath(from:                   LightSource, to: LightSink): F[ApplyCommandResult]
   def m1Park: F[ApplyCommandResult]
   def m1Unpark: F[ApplyCommandResult]
   def m1UpdateOn: F[ApplyCommandResult]
@@ -146,7 +155,7 @@ trait TcsBaseController[F[_]] {
     wfsTracking: WfsGuideStates
   ): F[ApplyCommandResult]
   def originOffsetAbsorb: F[ApplyCommandResult]
-  def originOffsetClear(openLoops:      Boolean)(guide:         GuideConfig): F[ApplyCommandResult]
+  def originOffsetClear(openLoops:      Boolean)(guide:  GuideConfig): F[ApplyCommandResult]
   def pointingAdjust(handsetAdjustment: HandsetAdjustment): F[ApplyCommandResult]
   def pointingOffsetClearLocal: F[ApplyCommandResult]
   def pointingOffsetAbsorbGuide: F[ApplyCommandResult]
