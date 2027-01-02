@@ -225,8 +225,8 @@ importers:
         specifier: 0.27.20
         version: 0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource/lato':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.2
+        version: 6.0.2
       '@fortawesome/fontawesome-svg-core':
         specifier: 7.3.1
         version: 7.3.1
@@ -382,8 +382,8 @@ importers:
         specifier: 0.27.20
         version: 0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource/lato':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.2
+        version: 6.0.2
       '@fortawesome/fontawesome-svg-core':
         specifier: 7.3.1
         version: 7.3.1
@@ -1279,8 +1279,8 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@fontsource/lato@5.3.1':
-    resolution: {integrity: sha512-3fCexcl0jgsXaKforqhq4OW8R+Fumi0hJMwQGFfbr6yOBWpKhv8HF5DeLnNMB2LKGbTnh8Mv2jvXIXSsEeZHGg==}
+  '@fontsource/lato@6.0.2':
+    resolution: {integrity: sha512-3+imT9z3aL//HXctq9Z4sEyDZir4cETVosMkTs6bNHwqoTvpEElr/PHp84CrS6IibByUYsFEVGW97n+iwG34pg==}
 
   '@fortawesome/fontawesome-common-types@7.3.1':
     resolution: {integrity: sha512-k0C0sdHmZtAo6dRDtd1Z/qcpyHbL0CKsjV8seMY/21xGhY5Wsv0XRmiI/xEEH4y2c9b1+jvgNs/3EqhV27yUEA==}
@@ -4709,7 +4709,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@fontsource/lato@5.3.1': {}
+  '@fontsource/lato@6.0.2': {}
 
   '@fortawesome/fontawesome-common-types@7.3.1': {}
 
