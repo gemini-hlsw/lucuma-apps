@@ -467,8 +467,8 @@ importers:
   schemas:
     devDependencies:
       graphql:
-        specifier: 17.1.0
-        version: 17.1.0
+        specifier: 17.2.0
+        version: 17.2.0
 
   ui/demo:
     dependencies:
@@ -2317,8 +2317,8 @@ packages:
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
 
-  graphql@17.1.0:
-    resolution: {integrity: sha512-JKCOa7rSQNrket/JFhuua86hljUO+IIpyUHfKxlKD6FEfbrLX8jc1FDrA0KPKI+s8OspBCF/5npYccAICHXPpQ==}
+  graphql@17.2.0:
+    resolution: {integrity: sha512-lK/IAo0D0XU7U9cdLRhPtcNT1YzqSf1F4sutsrZhYNDe/pro6sRWk3gWGX6bhximts3AVh7Td1sPoMNSr+w1/w==}
     engines: {node: ^22.0.0 || ^24.0.0 || >=26.0.0}
 
   has-bigints@1.1.0:
@@ -5639,7 +5639,7 @@ snapshots:
 
   graceful-fs@4.2.11: {}
 
-  graphql@17.1.0: {}
+  graphql@17.2.0: {}
 
   has-bigints@1.1.0: {}
 
